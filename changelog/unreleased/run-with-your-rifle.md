@@ -1,0 +1,15 @@
++++
+title = "Run with your rifle"
+summary = "Your weapon moves with your whole body: pumping across your chest in a sprint, hauled along in a crawl, leaned over in a slide."
+kind = "improved"
+
+[[videos]]
+file = "sprint.webm"
+poster = "sprint.jpg"
+caption = "A sprint with the M4 up across the chest, down into a slide, and up to the sights."
++++
+
+- **Sprint with weight.** The rifle comes up across your chest and swings with your shoulders, down onto every step.
+- **Longer strides.** Running takes fewer, longer steps, and you hear them that way.
+- **Up to your eye.** It swings up canted, rolls level and settles into your shoulder.
+- **Crawl and slide.** You drag it along on your elbows, and lean it over as you go down onto your hip.

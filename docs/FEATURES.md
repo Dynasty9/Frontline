@@ -3754,6 +3754,11 @@ paratroopers', `paradrop.gd`).
   hands and his player's computer runs its own, a moment ahead, for the picture. `GrenadeHands` draws it: an M67 for the
   Coalition, a ribbed F1 for the Rebels (`tools/weapons/grenades.py`). He can walk and run while he's at it, and starts
   a magazine change again if he was in the middle of one.
+- **How he carries it.** `WeaponSwing` moves what's in his hands with the rest of him: up across his chest in a sprint
+  and thrown from side to side by his shoulders, down onto each foot (his strides lengthen as he runs); low and canted
+  on its way to his eye, with a small jolt as the stock comes home; laid over and hauled along a reach at a time when he
+  crawls; leaned over in a slide. Crouching and getting up throw its weight about as a step does. Only this computer's
+  picture: where his rounds go is the host's and doesn't change.
 - **The drop.** He walks out of the door of his own nearest finished Barracks (`Pilot.walk_out`), or drops by parachute over the ground that was under the cursor: anywhere on land,
   the enemy's ground included, but not off the map or into deep water. He comes down as the paratroopers do
   (`Paradrop.fall`, the same canopy over him; in first person his own fists on its steering toggles, `ChuteHands`): out at their 75 m, a second of free fall, then down at about 5 m/s

@@ -602,6 +602,7 @@ func _feel(dt: float) -> void:
 	var sprinting := CommanderBody.sprinting(c) and not CommanderBody.in_air(s)
 	sprint = move_toward(sprint, 1.0 if sprinting and stride > 0.3 else 0.0, dt / Gunplay.SPRINT_OUT)
 	var post: int = s.posture if s.life == Soldier.Life.ALIVE else Soldier.Post.PRONE
+	var stood := eye_h
 	eye_h = lerpf(eye_h, float(EYE.get(post, EYE[Soldier.Post.STAND])), 1.0 - exp(-dt * 9.0))
 	# the stride, from how far he's gone since the last frame
 	var at := drawn()
@@ -615,7 +616,8 @@ func _feel(dt: float) -> void:
 	_last_at = at
 	var speed := moved / maxf(dt, 0.0001)
 	stride = lerpf(stride, clampf(speed / Soldier.SPEEDS[0], 0.0, 1.6) if not CommanderBody.in_air(s) else 0.0, 1.0 - exp(-dt * 8.0))
-	step = fmod(step + moved * 3.6, TAU * 2.0)
+	# (his stride lengthens as he runs: fewer, longer steps)
+	step = fmod(step + moved * lerpf(3.6, 2.6, sprint), TAU * 2.0)
 	_hear(dt, post, dropped)
 	_punch = _punch.lerp(Vector3.ZERO, 1.0 - exp(-dt * 11.0))
 	# (down in a tenth of a second and up again in three, however slow the frames)
@@ -701,7 +703,12 @@ func _feel(dt: float) -> void:
 		hands.lean = lerpf(hands.lean, c.strafe * clampf(stride, 0.0, 1.0), 1.0 - exp(-dt * 9.0))
 		hands.pulled = c.has(PilotInput.FIRE)
 		hands.empty = _mag == 0 if float(t.reload) >= 1.0 and same and _mag_told >= 0 else hands.empty
-		hands.weigh(dt, Basis(Vector3.UP, c.aim_yaw).inverse() * going)
+		var busy := _reload >= 0.0 or aiming or hands.pulled or frag.busy() or strike.busy() or (hands.pump != null and hands.pump.busy())
+		hands.crawling = move_toward(hands.crawling, 1.0 if post == Soldier.Post.PRONE and stride > 0.12 and not busy else 0.0, dt * 4.0)
+		hands.sliding = move_toward(hands.sliding, 1.0 if s.act == Soldier.Act.SLIDE and not busy else 0.0, dt * 6.0)
+		# (crouching and getting up again throw its weight about as a step does)
+		var sinks := (eye_h - stood) / maxf(dt, 0.001) * 0.4
+		hands.weigh(dt, Basis(Vector3.UP, c.aim_yaw).inverse() * going + Vector3.UP * sinks)
 		hands.pose(dt, ads, sprint, _reload, step, stride, _turn)
 	_come_down(dt)
 	if grenade_hands != null:

@@ -95,6 +95,9 @@ var _port := ViewmodelRifle.AKM_PORT  # where the empty cases leave this rifle
 var _sway := Vector2.ZERO  # the rifle lagging the turn of his head (rad)
 var lowered := 0.0  # 0 .. 1, the rifle dropped out of the way (`LOWERED`), as the view eases it
 var strike := -1.0  # how long into a blow with it he is (s; -1: he isn't): ButtStroke
+var crawling := 0.0  # 0 .. 1, hauling himself along on his elbows with it (WeaponSwing), as the view eases it
+var sliding := 0.0  # and down on his hip in a slide
+var _seated := false  # up at his eye and in his shoulder
 var over := -1.0  # and into going over a wall with a hand on it (WallHand)
 
 
@@ -326,7 +329,6 @@ func _real_shotgun() -> void:
 	flare = 1.25
 	# (a longer gun with nothing hung under it: held in closer, or it's all barrel)
 	hip_pose = [Vector3(0.145, -0.285, -0.32), Vector3(0.05, 0.17, -0.08)]
-	sprint_pose = [Vector3(0.2, -0.31, -0.36), Vector3(-0.22, 0.5, 0.3)]
 	pump = PumpGun.new(self, parts, Loadout.pick_id(weapon, kit, "magazine") == "slug")
 	first = FirstRaise.new(self)
 
@@ -373,10 +375,11 @@ func _plain_pistol(dark: Color) -> void:
 ## How the character's arms carry a rifle, kept so the cut ends of his sleeves
 ## (at the elbows) stay below the edge of the view: low at his right hip, turned
 ## in so the receiver shows its side and the muzzle is on the middle of the
-## view; across him and low to run.
+## view; up across his chest to run, muzzle high to his left (WeaponSwing
+## swings it from there).
 func _real_poses() -> void:
 	hip_pose = [Vector3(0.15, -0.31, -0.38), Vector3(0.05, 0.2, -0.06)]
-	sprint_pose = [Vector3(0.21, -0.37, -0.40), Vector3(-0.3, 0.45, 0.25)]
+	sprint_pose = [Vector3(0.135, -0.245, -0.35), Vector3(0.2, 0.85, 0.14)]
 
 
 ## An AK's open sights as the eye behind them sees them: the rear leaf with
@@ -470,6 +473,9 @@ var _going := Vector3.INF
 var _rough := Vector3.ZERO
 
 
+const SEATS := Vector3(0.09, -0.35, 0.3)  # the jolt of the stock coming home in his shoulder (as `_kick_v`)
+
+
 ## Tells it how he's going this frame, `v` in the way he's looking (right, up,
 ## back, m/s). Called before pose().
 func weigh(dt: float, v: Vector3) -> void:
@@ -542,8 +548,20 @@ func pose(dt: float, aim: float, sprint: float, reload: float, step: float, stri
 	var clear := WallHand.turn(over)
 	at += clear[0]
 	rot += clear[1]
+	# what the rest of him is doing: running, bringing it up, crawling, sliding
+	var free := 1.0 - blow
+	for moved: Array[Vector3] in [WeaponSwing.run(step, sprint * minf(stride, 1.0)), WeaponSwing.shouldered(aim),
+			WeaponSwing.crawl(step, crawling * free * (1.0 - aim)), WeaponSwing.slide(_breath, sliding * free * (1.0 - aim))]:
+		at += moved[0]
+		rot += moved[1]
+	# (home in his shoulder: a small jolt as it stops there)
+	if aim > 0.93 and not _seated:
+		_seated = true
+		_kick_v += SEATS
+	elif aim < 0.5:
+		_seated = false
 	# the stride: a figure of eight at the hip, almost nothing at the eye
-	var bob := stride * (1.0 - aim * 0.85)
+	var bob := stride * (1.0 - aim * 0.85) * (1.0 - maxf(sprint, crawling))
 	at += Vector3(sin(step) * 0.011, -absf(cos(step)) * 0.013, 0.0) * bob
 	rot.z += sin(step) * 0.02 * bob
 	# his breath under it, slower and smaller than his stride; aimed, it's what

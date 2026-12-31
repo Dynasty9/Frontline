@@ -193,12 +193,21 @@ func test_his_arms_hold_the_rifle() -> void:
 			poses.append(["with the butt", 0.0, 0.0, -1.0, blow])
 		for over: float in [0.07, 0.13, 0.25, 0.36, 0.46, 0.54]:
 			poses.append(["over a wall", 0.0, 0.0, -1.0, over])
+		for i in 8:
+			poses.append(["running", 0.0, 1.0, -1.0, (i + 0.25) * TAU / 8.0])
+			poses.append(["crawling", 0.0, 0.0, -1.0, (i + 0.25) * TAU / 8.0])
+		poses.append(["sliding", 0.0, 0.0, -1.0, 0.0])
+		for up: float in [0.25, 0.5, 0.75]:
+			poses.append(["on its way up", up, 0.0, -1.0, 0.0])
 		for i in 40:
 			poses.append(["reloading" if i < 20 else "reloading empty", 0.0, 0.0, (i % 20) * 0.05 + 0.03, 0.0])
 			poses.append(["looking it over", 0.0, 0.0, -1.0, 0.0, (i + 0.5) / 40.0])
 		for pose: Array in poses:
 			h.strike = pose[4] if pose[0] == "with the butt" else -1.0
 			h.over = pose[4] if pose[0] == "over a wall" else -1.0
+			h.crawling = 1.0 if pose[0] == "crawling" else 0.0
+			h.sliding = 1.0 if pose[0] == "sliding" else 0.0
+			var going: bool = pose[0] in ["running", "crawling"]
 			if h.change != null:
 				h.change.at = -1.0  # (each one from its beginning)
 			h.empty = pose[0] == "reloading empty"
@@ -206,7 +215,7 @@ func test_his_arms_hold_the_rifle() -> void:
 			if pose.size() > 5:
 				h.look_over.much = 1.0
 				h.look_over.at = pose[5]
-			h.pose(0.0001 if pose.size() > 5 else 1.0, pose[1], pose[2], pose[3], 0.0, 0.0, Vector2.ZERO)
+			h.pose(0.0001 if pose.size() > 5 else 1.0, pose[1], pose[2], pose[3], float(pose[4]) if going else 0.0, 1.0 if going else 0.0, Vector2.ZERO)
 			var xf := cam.global_transform.affine_inverse() * h.gun.global_transform
 			for wide: float in [62.0, 78.0]:  # (the default field of view, and a wide one)
 				var fov := wide * lerpf(1.0, 0.62, pose[1])
