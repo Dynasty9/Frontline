@@ -58,7 +58,18 @@ void vertex() {
 	}
 }
 
+// How near his eyes a leaf starts to thin away, and where it's gone (m): one
+// hanging in a man's face filled a third of the picture as a flat green sheet.
+const float LEAF_NEAR_FROM = 1.3;
+const float LEAF_NEAR_GONE = 0.5;
+
 void fragment() {
+	if (leaf_cards && !IN_SHADOW_PASS) {
+		// (pixel by pixel, in a pattern the anti-aliasing smooths into a fade;
+		// it still casts its shadow)
+		float near = smoothstep(LEAF_NEAR_GONE, LEAF_NEAR_FROM, length(VERTEX));
+		if (near < 1.0 && near <= fract(52.9829189 * fract(dot(floor(FRAGCOORD.xy), vec2(0.06711056, 0.00583715))))) { discard; }
+	}
 	// ragged, leafy edges: holes open up where the surface turns away from
 	// the eye (and from the sun, so the shadows are dappled too)
 	float rim = 1.0 - abs(dot(NORMAL, VIEW));

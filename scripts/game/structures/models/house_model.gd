@@ -370,6 +370,13 @@ static func roof(job: StructureModelJob) -> void:
 	var short_side := house.size.z if long_x else house.size.x
 	var k := house._kit(rng).at_point(Vector3.ZERO, Vector3(0, 0.0 if long_x else PI * 0.5, 0))
 	k.sink.cast_all = true
+	# what a man inside sees over his head (a storey's floor slab is a ceiling
+	# already: BuildingStoreys.upper)
+	var over := h > BuildingStoreys.GROUND + 0.5
+	if over:
+		BuildingRoofs.ceiling(k, long_side, short_side, BuildingStoreys.GROUND - 0.21, false)
+	elif material != "timber" or house.variant % 2 != 0:
+		BuildingRoofs.ceiling(k, long_side, short_side, h - 0.05)
 	if house.variant % 2 == 0:
 		# (the same draws as ever: clay or not, and how far its shade is off;
 		# which clay or slate it is comes from a stream of its own)
@@ -406,6 +413,8 @@ static func roof(job: StructureModelJob) -> void:
 		if silt.randf() < 0.35:
 			ropts["weeds"] = silt
 		var rise := BuildingRoofs.hip(k, long_side, short_side, h, pitch, 0.35, covering, tint, ropts) if hipped else BuildingRoofs.gable(k, long_side, short_side, h, pitch, 0.35, covering, tint, ropts)
+		if barn and not over:
+			BuildingRoofs.trusses(k, long_side, short_side, h, pitch, fz)
 		if barn:
 			# a loft door high in each gable end, a hoist beam over it
 			for e: float in [-1.0, 1.0]:

@@ -1,0 +1,86 @@
+extends UnitTest
+## What helps a commander looking down on the field is put away while he sees
+## it through someone's own eyes: the roofs that lift off a house with men in
+## it, and the shapes of men behind walls and trees.
+
+
+class Field extends World:
+	var men: Array[Soldier] = []
+
+	func _ready() -> void:
+		set_process(false)
+		set_physics_process(false)
+
+	func soldiers_near(_at: Vector3, _reach: float) -> Array[Soldier]:
+		return men
+
+
+var field: Field
+var man: Soldier
+var view: CommanderView
+var pilot: Pilot
+
+
+func before_each() -> void:
+	super()
+	field = Field.new()
+	field.has_view = false
+	man = Soldier.new()
+	man.world = field
+	field.men.append(man)
+	view = CommanderView.new()
+	pilot = Pilot.new()
+	pilot.cview = view
+	field.pilot = pilot
+
+
+func after_each() -> void:
+	field.pilot = null
+	pilot.cview = null
+	view.free()
+	pilot.free()
+	man.free()
+	field.free()
+	super()
+
+
+func test_a_house_keeps_its_roof_over_the_player_inside() -> void:
+	var roof := Structure.new()
+	roof.world = field
+	roof.size = Vector3(8, 3, 6)
+	roof.model = Node3D.new()
+	roof._roof_view(1.0)
+	check(not roof.model.visible, "from above it lifts off a house with men in it")
+	view.s = man
+	roof._roof_view(1.0)
+	check(roof.model.visible, "on foot in the room he has it over his head")
+	view.s = null
+	roof._roof_view(1.0)
+	check(not roof.model.visible, "back over the map it lifts off again")
+	roof.model.free()
+	roof.free()
+
+
+func test_no_shapes_through_walls_in_someones_own_eyes() -> void:
+	check(UnitSilhouette.shown(field), "seen from above, men behind a house show")
+	view.s = man
+	check(not UnitSilhouette.shown(field), "on foot nobody shines through a wall")
+
+
+## Every house a man can stand in has something over his head: a ceiling, the
+## floor above or a barn's trusses, clear of a standing man's helmet.
+func test_a_ceiling_over_every_kind_of_room() -> void:
+	for form: Array in [[true, 2.95], [false, 2.79]]:
+		var holder := Node3D.new()
+		BuildingRoofs.ceiling(BuildingKit.nodes(holder), 8.0, 6.0, form[1], form[0])
+		var boards := 0
+		for n: Node in holder.get_children():
+			var part := n as MeshInstance3D
+			var box := part.transform * part.get_aabb()
+			check(box.position.y > 2.4, "nothing hangs lower than a doorway (%.2f m)" % box.position.y)
+			check(box.size.x <= 7.61 and box.size.z <= 5.61, "it stays between the walls (%s)" % box.size)
+			if box.size.x > 7.0:
+				boards += 1
+		check(boards == (1 if form[0] else 0), "%d boards" % boards)
+		check(holder.get_child_count() >= 5, "beams across it")
+		holder.free()
