@@ -4,7 +4,7 @@
   "medium": "motion",
   "stage": "Off-screen game render on the MacBook Pro: --scenario=fire --seed=3 at dusk, a hedge and dry grass burning beside a watchtower",
   "rationale": "Fire has to be seen moving: one continuous take comes down from the whole blaze to the hedge, the creeping grass fire and the ash it leaves.",
-  "source_ref": "dines/project-thread-7zf1f8 at 58ad6e7",
+  "source_ref": "dines/project-thread-7zf1f8 at 9117ad3",
   "sources": [
     {
       "file": "changelog/unreleased/fire-and-ash/fire.webm",
@@ -19,7 +19,7 @@
   "rendered_on": "Apple M4 Pro, Forward+, Cinematic",
   "capture": {
     "renderer": "Godot 4.8 Forward+ (Metal), Cinematic preset, 1600x900 at 60 fps",
-    "command": "python3 tools/launch.py film --engine=--write-movie --engine=take.avi --engine=--fixed-fps --engine=60 -- --nohud --seed=3 --set=edge_pan:false --scenario=fire --mood=dusk \"--cam-path=7,-3,-22,16,-26,0.35;18.5,1,-21,9.5,-19,-0.05\" --quit-after=19.5",
+    "command": "python3 tools/launch.py film --engine=--write-movie --engine=take.avi --engine=--fixed-fps --engine=60 -- --nohud --seed=3 --set=edge_pan:false --scenario=fire --mood=dusk \"--cam-path=7,-3,-22,16,-26,0.35;18.5,1,-21,9.5,-27,-0.05\" --quit-after=19.5",
     "clip": "7.5 to 18.5 s, VP9, silent; poster is a frame from the clip"
   }
 }
