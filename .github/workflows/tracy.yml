@@ -118,7 +118,10 @@ jobs:
   battle:
     name: Profile a battle
     needs: linux
-    runs-on: ubuntu-24.04
+    # (the same image as check.yml, whose jobs share the simulation extension's
+    # cache: one built on a newer Ubuntu won't load on an older one's glibc.
+    # The engine built on 24.04 above runs here as it is.)
+    runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v7

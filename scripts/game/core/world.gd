@@ -1015,6 +1015,7 @@ func _register(e: Entity) -> void:
 	if e is Soldier:
 		e.body.eid = e.eid
 		soldiers.append(e)
+		Soldier.lineup_rev += 1
 		_rows.append(e.body.slot())
 		if soldier_view:
 			soldier_view.prepare(e.utype, e.team)
@@ -1097,6 +1098,7 @@ func despawn(e: Entity) -> void:
 ## (despawn) A man out of the battle's lists, his row and his squad.
 func _forget_soldier(e: Soldier) -> void:
 	soldiers.erase(e)
+	Soldier.lineup_rev += 1
 	var row := _rows.find(e.body.slot())
 	if row >= 0:
 		_rows.remove_at(row)

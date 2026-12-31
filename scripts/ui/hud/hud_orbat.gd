@@ -382,10 +382,16 @@ func _layout(teams: Array, sqs: Array, vehs: Array, by_sid: Dictionary) -> Array
 ## The sides' soldiers in squads, by squad id.
 ## (Typed, one look-up a man, and the sides as a range: [lt] or [0, 1]. Done
 ## for every man ten times a second, it was a fifth of the list's time.)
+## (Kept while nobody has joined or left the list, a squad or a side since
+## (Soldier.lineup_rev): the walk over every man was a fifth of the list's
+## time again, and in a fight the men stay in their squads for minutes.)
 func _squads_by_sid(w: World, teams: Array) -> Dictionary:
-	var by_sid := {}
 	var lo: int = teams[0]
 	var hi: int = teams[teams.size() - 1]
+	if _by_sid_key.size() == 4 and int(_by_sid_key[0]) == w.get_instance_id() and int(_by_sid_key[1]) == Soldier.lineup_rev \
+			and int(_by_sid_key[2]) == lo and int(_by_sid_key[3]) == hi:
+		return _by_sid
+	var by_sid := {}
 	for s: Soldier in w.soldiers:
 		var sid: int = s.sid
 		var t: int = s.team
@@ -396,7 +402,15 @@ func _squads_by_sid(w: World, teams: Array) -> Dictionary:
 			by_sid[sid] = [s]
 		else:
 			(mem as Array).append(s)
+	_by_sid = by_sid
+	_by_sid_key = [w.get_instance_id(), Soldier.lineup_rev, lo, hi]
 	return by_sid
+
+
+## The squads last gathered (_squads_by_sid), and what they were gathered for:
+## [the world's id, Soldier.lineup_rev, first side, last side].
+var _by_sid: Dictionary = {}
+var _by_sid_key: Array = []
 
 
 ## The squads with someone still in the fight.
