@@ -47,6 +47,7 @@ var pump: PumpGun  # the shotgun's works, if that's what it is
 var change: RifleReload  # and how he changes a rifle's magazine (null on the simple rifle)
 var pistol: PistolWorks  # the same, if it's his pistol: its slide too
 var look_over: WeaponLook  # and a look at what he's carrying
+var signals := HandSignal.new()  # and what he tells the others with his free hand
 var first: FirstRaise  # and how it first comes up (null on the pistol)
 var reload_time := 2.0  # how long the change he's at takes him (s)
 var quiet := false  # a suppressor: no flame at the muzzle to speak of, more smoke
@@ -473,6 +474,12 @@ var _going := Vector3.INF
 var _rough := Vector3.ZERO
 
 
+## Is his free hand free, to tell the others something with (HandSignal)?
+func can_signal(aim: float, sprint: float, reload: float) -> bool:
+	return support != null and reload < 0.0 and aim < 0.3 and sprint < 0.3 and lowered < 0.05 and strike < 0.0 and over < 0.0 and not pulled \
+			and (pump == null or not pump.busy())
+
+
 const SEATS := Vector3(0.09, -0.35, 0.3)  # the jolt of the stock coming home in his shoulder (as `_kick_v`)
 
 
@@ -540,6 +547,11 @@ func pose(dt: float, aim: float, sprint: float, reload: float, step: float, stri
 		var seen := look_over.turn(dt)
 		at += seen[0]
 		rot += seen[1]
+	if not can_signal(aim, sprint, reload):
+		signals.stop()
+	var told := signals.turn(dt)
+	at += told[0]
+	rot += told[1]
 	at = at.lerp(lowered_pose[0], lowered)
 	rot = rot.lerp(lowered_pose[1], lowered)
 	var struck := ButtStroke.turn(strike, carried == "pistol")
@@ -603,6 +615,7 @@ func pose(dt: float, aim: float, sprint: float, reload: float, step: float, stri
 		pistol.join(maxf(lowered, blow))  # (a blow with it is struck one-handed)
 	_work(dt, reload, aim)
 	WallHand.work(self, over)
+	signals.work(self)
 	flash.going = eye().basis * _going if _going != Vector3.INF else Vector3.ZERO
 	flash.step(dt, eye(), gun.transform)
 	light.light_energy = 0.0 if quiet else flash.brightness * lerpf(2.0, 0.4, aim)

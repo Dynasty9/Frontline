@@ -411,6 +411,8 @@ func _unhandled_input(ev: InputEvent) -> void:
 			take_in_hand(true)
 		"foot_supply":
 			buying = not buying and not HudTrench.state(world).is_empty()
+			if buying:
+				tell("call")
 		"foot_mark":
 			mark()
 		"foot_light":
@@ -461,7 +463,18 @@ func _buy(ev: InputEvent) -> bool:
 ## He marks what he's looking at, for his side (`FieldMarks`): never
 ## himself, nor the vehicle he's beside.
 func mark() -> Dictionary:
+	tell("point")
 	return FieldMarks.mark(world, world.cam.cam, [s])
+
+
+## Shows him telling the others something with his free hand (HandSignal), if it is free.
+func tell(what: String) -> void:
+	if hands != null and hands.visible and hands.can_signal(ads, sprint, _reload):
+		if hands.look_over != null:
+			hands.look_over.stop()
+		if hands.first != null:
+			hands.first.stop()
+		hands.signals.give(what)
 
 
 ## Turn his head: left and up are positive (radians).

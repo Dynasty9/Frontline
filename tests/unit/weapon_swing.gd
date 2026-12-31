@@ -1,5 +1,6 @@
 extends UnitTest
-## How his weapon moves with the rest of him (WeaponSwing).
+## How his weapon moves with the rest of him (WeaponSwing), and what his free
+## hand tells the others (HandSignal).
 
 
 func test_it_moves_without_a_jump() -> void:
@@ -30,3 +31,19 @@ func test_the_sights_arrive_level() -> void:
 	for aim: float in [0.0, 1.0]:
 		var off := WeaponSwing.shouldered(aim)
 		check(off[0].length() < 0.0001 and off[1].length() < 0.0001, "aim %.0f: nothing left of the swing up" % aim)
+
+
+func test_a_signal_ends_by_itself() -> void:
+	var told := HandSignal.new()
+	for what: String in HandSignal.SIGNALS:
+		told.give(what)
+		var frames := 0
+		var most := 0.0
+		var last := Vector3.ZERO
+		while told.what != "" and frames < 200:
+			var now := told.turn(1.0 / 60.0)[0]
+			most = maxf(most, now.distance_to(last))
+			last = now
+			frames += 1
+		check(frames > 30 and frames < 90, "%s: over in a second or so (%d frames)" % [what, frames])
+		check(most < 0.01, "%s: the weapon doesn't jump under it (%.3f m)" % [what, most])
