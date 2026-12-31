@@ -256,6 +256,17 @@ HOLDS = {
     "akm bolt": dict(side=RIGHT, on=["akm/bolt", "akm/body"], along=(-0.95, 0.05, -0.05), back=(-0.05, 0.35, -0.93), at=(0.165, 0.062, -0.150), settle=False, keep=("Thumb", "Middle", "Ring", "Pinky"),
         tips={"Index": (0.024, 0.094, -0.142)},
         bend={"Index": (0.0, 0.35, 0.65, 0.35), "Middle": (0.0, 0.75, 1.15, 0.6), "Ring": (0.0, 0.9, 1.3, 0.7), "Pinky": (0.0, 1.0, 1.35, 0.75), "Thumb": (0.0, 0.2, 0.2, 0.2)}, elbow=(0.27, -0.120, 0.130)),
+    # the shotgun: its grip, its fore-end (a hand under it, to haul it back and
+    # throw it forward), and a shell pinched along his first two fingers, his
+    # thumb on its base to push it home
+    "shotgun grip": dict(side=RIGHT, on=["shotgun/body", "shotgun/trigger"], along=(-0.30, -0.16, -0.94), back=(0.95, 0.05, -0.30), at=(0.064, -0.030, 0.090), free=(1, 0, 2), swing=0.04, least=0.6,
+        palm=((0.02, 0.09), (-0.03, 0.045)), tips={"Index": (-0.006, 0.020, -0.040), "Thumb": (-0.033, 0.020, 0.004)}, elbow=(0.10, -0.200, 0.345)),
+    "shotgun ready": dict(like="shotgun grip", tips={"Index": (0.030, 0.052, -0.082), "Thumb": (-0.033, 0.020, 0.004)}, bend={"Index": (0.0, -0.1, 0.12, 0.08)}),
+    "shotgun guard": dict(side=LEFT, on=["shotgun/pump"], along=(-0.80, 0.25, -0.55), back=(0.10, -0.97, -0.20), at=(0.046, -0.030, -0.350), free=(2, 1, 2),
+        palm=((0.02, 0.10), (-0.03, 0.045)), tips={"Thumb": (0.032, 0.052, -0.430)}, elbow=(0.215, -0.135, -0.140)),
+    "shell": dict(side=LEFT, on=["shotgun/shell"], along=(-0.10, 0.20, -0.97), back=(0.25, -0.94, -0.22), at=(0.034, -0.060, 0.128), settle=False, keep=("Ring", "Pinky"), wrap={"Index": 0.5, "Middle": 0.5},
+        tips={"Thumb": (0.000, 0.004, 0.041), "Index": (-0.011, -0.018, -0.026), "Middle": (0.010, -0.018, -0.030)},
+        bend={"Index": (0.0, 0.05, 0.30, 0.2), "Middle": (0.0, 0.05, 0.35, 0.2), "Ring": (0.0, 0.45, 0.8, 0.5), "Pinky": (0.0, 0.6, 0.9, 0.55), "Thumb": (0.0, 0.3, 0.3, 0.2)}, elbow=(0.16, -0.17, 0.33)),
     # a helicopter's stick, its middle a little under its head
     "stick": dict(side=RIGHT, on=["stick"], along=(-0.35, -0.10, -0.93), back=(0.93, 0.05, -0.35), at=(0.078, -0.055, 0.085), free=(1, 0, 2), swing=0.06,
         palm=((0.02, 0.09), (-0.03, 0.045)), tips={"Thumb": (-0.010, 0.030, 0.040)}, least=0.4, elbow=(0.36, -0.20, 0.42)),

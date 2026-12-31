@@ -39,6 +39,9 @@ const CARTRIDGES := {
 	# 9 mm from a sub-machine gun's longer barrel, and from a pistol's
 	"9mm": [390.0, 0.0017, 50.0, 0.0, 100.0, 300.0, 25.0],
 	"pistol": [360.0, 0.0018, 25.0, 0.0, 40.0, 200.0, 15.0],
+	# 12 gauge: nine 8.4 mm balls, or one 28 g slug, both slow and blunt
+	"12 gauge": [400.0, 0.006, 25.0, 0.0, 35.0, 110.0, 12.0],
+	"12 gauge slug": [475.0, 0.0032, 50.0, 0.0, 80.0, 250.0, 35.0],
 	# 7.62 x 51 mm from a belt-fed gun: the long-range work of a section's gun
 	"7.62": [840.0, 0.00095, 300.0, 900.0, 450.0, 1100.0, 200.0],
 	# a sniper's magnum (.300 Win Mag, M2010) or the SVD's 7.62x54R: match rounds, no tracer, the scope set by a laser rangefinder
@@ -54,7 +57,7 @@ const CARTRIDGES := {
 ## A gun's table row names its cartridge (`cart`); one that doesn't, or a
 ## screen that only knows how a shot sounded, goes by its sound.
 const SOUND_CART := {
-	"pistol": "pistol", "rifle": "5.56", "quiet": "5.56", "smg": "9mm", "mg": "7.62", "minigun": "7.62", "hmg": "12.7", "ac": "cannon", "sniper": ".300",
+	"pistol": "pistol", "rifle": "5.56", "quiet": "5.56", "smg": "9mm", "mg": "7.62", "minigun": "7.62", "hmg": "12.7", "ac": "cannon", "sniper": ".300", "shotgun": "12 gauge", "pellet": "12 gauge",
 }
 ## A round keeps this share of its punch however spent it is (a hit still
 ## wounds), the rest going with the energy it has left.

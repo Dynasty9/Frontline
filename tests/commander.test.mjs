@@ -368,8 +368,8 @@ test("killed, he can be dropped again after the wait", async () => {
   assert.equal(alive[0].ctl, -1);
 });
 
-// (what he picked, a number a slot as Loadout lists them: a red dot, a suppressor, a vertical grip, 40 rounds, a laser, heavy plates, grenadier's pouches)
-const KIT = [1, 1, 1, 2, 1, 2, 1];
+// (what he picked, a number a slot as Loadout lists them: his side's rifle, a red dot, a suppressor, a vertical grip, 40 rounds, a laser, heavy plates, grenadier's pouches)
+const KIT = [0, 1, 1, 1, 2, 1, 2, 1];
 
 test("he goes in with what he took from the barracks, by its door or by parachute", async () => {
   await game.load({ scenario: "tank", seed: 3, static: true });
@@ -399,4 +399,56 @@ test("he goes in with what he took from the barracks, by its door or by parachut
   // nobody walks out of somebody else's
   await game.order(1, "drop", { from: hut.id, pos: v3(...DROP) });
   assert.equal(await commander(1), undefined);
+});
+
+test("a shotgun strikes with nine pellets and is loaded a shell at a time", async () => {
+  await game.load({ scenario: "lineup", seed: 3, static: true });
+  const man = (await game.query("soldiers", { team: 1 })).soldiers.filter((s) => s.life === "ALIVE")[7];
+  const us = async () => (await commanders(0)).find((s) => s.ctl !== 0);
+  await game.order(0, "drop", { pos: v3(man.pos[0], man.pos[1] + Math.sign(-60 - man.pos[1]) * 9), kit: [1] });
+  await game.step(DESCENT);
+  let he = await us();
+  assert.equal(he.mag, 8, "eight shells");
+  const lay = () => {
+    const [x, z] = [man.pos[0] - he.pos[0], man.pos[1] - he.pos[1]];
+    return { aim: true, aim_yaw: Math.atan2(-x, -z), aim_pitch: Math.atan2(man.height + 1.1 - he.height - 1.62, Math.hypot(x, z)) };
+  };
+  await game.order(0, "pilot_input", lay());
+  await game.step(0.6);
+  await game.order(0, "pilot_input", { ...lay(), fire: true });
+  await game.step(0.1);
+  await game.order(0, "pilot_input", lay());
+  await game.step(0.5);
+  const { counters } = await game.stats();
+  assert.equal(counters.commander_shot, 1, "one shot");
+  assert.equal(counters.commander_kill, 1, `at nine metres it puts a man down (${JSON.stringify(counters)})`);
+
+  // the trigger held: a shell each time the pump is home, till there are none
+  await game.order(0, "pilot_input", { aim_yaw: Math.PI, fire: true });
+  await game.step(0.82 * 3);
+  he = await us();
+  assert.ok(he.mag === 4 || he.mag === 3, `no faster than he can pump it (${he.mag})`);
+  await game.step(0.82 * 4);
+  he = await us();
+  assert.equal(he.mag, 0, "dry");
+  // loaded: one at the open port, then up the tube one after another
+  await game.order(0, "pilot_input", { aim_yaw: Math.PI });
+  await game.step(0.1);
+  await game.order(0, "pilot_input", { aim_yaw: Math.PI, missile: true });
+  await game.step(0.1);
+  await game.order(0, "pilot_input", { aim_yaw: Math.PI });
+  const seen = [];
+  for (let i = 0; i < 12; i++) {
+    await game.step(0.25);
+    seen.push((await us()).mag);
+  }
+  assert.ok(seen[2] === 0 && seen.includes(1) && seen.includes(2) && seen.includes(3), `one at a time (${seen})`);
+  assert.ok(seen.at(-1) < 5, `and no quicker than his hand (${seen})`);
+  // he'd rather shoot: that shell and no more, and it goes off
+  const loaded = seen.at(-1);
+  const before = (await game.stats()).counters.commander_shot;
+  await game.order(0, "pilot_input", { aim_yaw: Math.PI, fire: true });
+  await game.step(1.1);
+  assert.ok((await game.stats()).counters.commander_shot > before, "he shoots without filling it");
+  assert.ok((await us()).mag <= loaded, "with what was in it");
 });

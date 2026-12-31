@@ -161,6 +161,7 @@ func stream(sname: String) -> AudioStream:
 func _recipes() -> Array:
 	return [
 		["rifle", SynthBattle.gun.bind(0.16, 0.9, 1400.0, 0.55)],
+		["shotgun", SynthBattle.gun.bind(0.4, 1.0, 800.0, 1.2)],
 		["quiet", SynthBattle.gun.bind(0.09, 0.4, 900.0, 0.3)],
 		["smg", SynthBattle.gun.bind(0.12, 0.7, 1800.0, 0.4)],
 		["mg", SynthBattle.gun.bind(0.14, 0.95, 1100.0, 0.6)],
@@ -279,6 +280,14 @@ func _recipes() -> Array:
 		["own_quiet_0", SynthBattle.gun.bind(0.1, 0.5, 800.0, 0.35)],
 		["own_quiet_1", SynthBattle.gun.bind(0.1, 0.5, 860.0, 0.35)],
 		["own_quiet_2", SynthBattle.gun.bind(0.1, 0.5, 760.0, 0.35)],
+		["own_shotgun_0", SynthBattle.gun.bind(0.5, 1.0, 800.0, 1.4)],
+		["own_shotgun_1", SynthBattle.gun.bind(0.5, 1.0, 760.0, 1.4)],
+		["own_shotgun_2", SynthBattle.gun.bind(0.5, 1.0, 840.0, 1.4)],
+		# and its works in his hands (own_works): a shell up the tube or in at the port, the pump hauled back and slammed home
+		["shell_in", SynthBattle.mag.bind(true)],
+		["shell_drop", SynthBattle.mag.bind(false)],
+		["pump_back", SynthBattle.mag.bind(false)],
+		["pump_home", SynthBattle.mag.bind(true)],
 		["own_action", SynthBattle.mag.bind(true)],
 		["own_tail", SynthBattle.far_gun],
 		["brass", SynthBattle.grenade_bounce],
@@ -593,6 +602,15 @@ func own_shot(cart: String, low: float, quiet := false) -> void:
 		_own_play("own_quiet_%d" % _own_take, -9.0, randf_range(0.97, 1.03))
 		_own_play("own_action", lerpf(-13.0, -6.0, low), lerpf(1.0, 1.1, low) * randf_range(0.97, 1.03))
 		return
+	if cart.begins_with("12 gauge"):
+		# (nothing works in it till he works the pump himself)
+		_own_play("own_shotgun_%d" % _own_take, -3.0, randf_range(0.97, 1.03))
+		_own_tail.stream = stream("own_tail")
+		_own_tail.volume_db = -10.0
+		_own_tail.pitch_scale = randf_range(0.8, 0.88)
+		_own_tail.play()
+		duck(6.0)
+		return
 	var gun := ("own_ak_%d" if cart == "7.62x39" else "own_m4_%d") % _own_take
 	_own_play(gun, -5.0, randf_range(0.97, 1.03))
 	_own_play("own_action", lerpf(-22.0, -9.0, low), lerpf(1.0, 1.12, low) * randf_range(0.97, 1.03))
@@ -601,6 +619,17 @@ func own_shot(cart: String, low: float, quiet := false) -> void:
 	_own_tail.pitch_scale = randf_range(0.94, 1.06)
 	_own_tail.play()
 	duck(4.0)
+
+
+## His own weapon being worked in his hands, right under his ears.
+func own_works(what: String) -> void:
+	if not enabled:
+		return
+	if _own_pool.is_empty():
+		for i in 10:
+			_own_pool.append(_own_player())
+		_own_tail = _own_player()
+	_own_play(what, -7.0, randf_range(0.96, 1.04))
 
 
 func _own_player() -> AudioStreamPlayer:

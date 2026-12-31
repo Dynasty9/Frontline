@@ -10,8 +10,9 @@ extends RefCounted
 ## nodes of their own: the bolt behind the open port, the trigger, the
 ## magazine, and the M4's charging handle (the AKM's is part of its bolt).
 
+const ALL: Array[String] = ["m4", "akm", "shotgun"]
 const FOLDER := "res://assets/arms/first_person/%s/%s"
-const PARTS: Array[String] = ["body", "bolt", "trigger", "handle", "magazine"]
+const PARTS: Array[String] = ["body", "bolt", "trigger", "handle", "magazine", "pump", "lifter", "shell", "slug"]
 ## And everything that can be hung on them.
 const FITTED: Array[String] = ["holo", "irons_down", "irons_up", "dot", "acog", "kobra", "scope", "suppressor", "brake", "upright", "angled", "mag_short", "mag_long", "torch", "laser"]
 
@@ -27,6 +28,17 @@ const AKM_SIGHT := Vector3(0.0, 0.138, -0.175)
 const AKM_MUZZLE := Vector3(0.0, 0.088, -0.655)
 const AKM_PORT := Vector3(0.022, 0.096, -0.095)
 const AKM_TRIGGER := Vector3(0.0, 0.034, -0.021)
+## The shotgun: the ring behind and the post's tip, then the same places. The
+## line its magazine tube lies on, and how far the pump comes back.
+const SHOTGUN_SIGHT := Vector3(0.0, 0.128, -0.021)
+const SHOTGUN_MUZZLE := Vector3(0.0, 0.084, -0.635)
+const SHOTGUN_PORT := Vector3(0.018, 0.085, -0.113)
+const SHOTGUN_TRIGGER := Vector3(0.0, 0.040, -0.023)
+const SHOTGUN_TUBE := 0.0555
+const PUMP_BACK := 0.088
+const SHOTGUN_SIGHTS := {
+	"ring": {"eye": SHOTGUN_SIGHT.y, "at": SHOTGUN_SIGHT.z, "aim_z": -0.115},
+}
 ## How far the bolt runs back with each round, and the trigger's pull.
 const BOLT_BACK := 0.058
 const TRIGGER_PULL := 0.24
@@ -69,7 +81,17 @@ static func has(rifle: String) -> bool:
 
 ## The rifle's name here (`FOLDER`), from a unit's weapon key.
 static func of(weapon: String) -> String:
-	return "akm" if weapon == "ak" else "m4"
+	return String({"ak": "akm", "shotgun": "shotgun"}.get(weapon, "m4"))
+
+
+## The sights that go on it, by their ids.
+static func sights(weapon: String) -> Dictionary:
+	return {"ak": AKM_SIGHTS, "shotgun": SHOTGUN_SIGHTS}.get(weapon, M4_SIGHTS)
+
+
+## Where its muzzle is with nothing on it.
+static func muzzle_of(weapon: String) -> Vector3:
+	return {"ak": AKM_MUZZLE, "shotgun": SHOTGUN_MUZZLE}.get(weapon, M4_MUZZLE)
 
 
 ## Is there a kit of fittings for it in this build?
@@ -104,6 +126,8 @@ static func fit(gun: Node3D, rifle: String, part: String) -> MeshInstance3D:
 ## order they go on. The magazine is `add`'s.
 static func fittings(weapon: String, kit: PackedInt32Array) -> Array:
 	var out := []
+	if Loadout.carried(weapon, kit) == "shotgun":
+		return out  # (everything on it is its own)
 	for slot: String in ["sight", "muzzle", "grip", "rail"]:
 		var id := Loadout.pick_id(weapon, kit, slot)
 		if weapon != "ak" and slot == "sight":
@@ -209,6 +233,24 @@ static func glass(gun: Node3D, at: Vector3, size: Vector2, tube := false) -> voi
 	mi.position = at
 	mi.rotation.x = -0.12 + (PI * 0.5 if tube else 0.0)  # (leant, as they're made, so it doesn't show him his own face)
 	gun.add_child(mi)
+
+
+## How far back a pump is `t` seconds after a round (0 forward, 1 all the way):
+## hauled back once the kick has gone through him, held an instant against its
+## stop and slammed home.
+static func pump_at(t: float) -> float:
+	if t < PUMP_FROM:
+		return 0.0
+	if t < PUMP_OPEN:
+		# (it starts stiff and then flies)
+		return pow((t - PUMP_FROM) / (PUMP_OPEN - PUMP_FROM), 1.7)
+	return 1.0 - pow(clampf((t - PUMP_SHUT) / (PUMP_HOME - PUMP_SHUT), 0.0, 1.0), 1.7)
+
+
+const PUMP_FROM := 0.19
+const PUMP_OPEN := 0.33
+const PUMP_SHUT := 0.39
+const PUMP_HOME := 0.51
 
 
 ## How far back the bolt is `t` seconds after a round (0 home, 1 all the way),

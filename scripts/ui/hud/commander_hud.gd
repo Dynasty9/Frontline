@@ -256,8 +256,10 @@ func _draw_ammo(ci: CanvasItem, size: Vector2) -> void:
 	if loading:
 		var bar := Rect2(right - 160.0 * k, y + 10.0 * k, 160.0 * k, 3.0 * k)
 		ci.draw_rect(bar, UiKit.RULE2)
-		ci.draw_rect(Rect2(bar.position, Vector2(bar.size.x * clampf(float(t.reload), 0.0, 1.0), bar.size.y)), UiKit.ACCENT)
-		UiKit.caps_at(ci, Vector2(right - 160.0 * k, y + 26.0 * k), "reloading", fs(10), UiKit.ACCENT)
+		# (a gun loaded a shell at a time: how full it is, not how far he is with the one)
+		var done := float(mag) / full if w.has("shells") else clampf(float(t.reload), 0.0, 1.0)
+		ci.draw_rect(Rect2(bar.position, Vector2(bar.size.x * done, bar.size.y)), UiKit.ACCENT)
+		UiKit.caps_at(ci, Vector2(right - 160.0 * k, y + 26.0 * k), "loading" if w.has("shells") else "reloading", fs(10), UiKit.ACCENT)
 	# grenades: a pip each
 	var frags := int(t.frags)
 	var gx := right - 160.0 * k

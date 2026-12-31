@@ -208,6 +208,8 @@ static func _use_weapon(s: Soldier, inp: PilotInput, moved: bool) -> void:
 	var w := s.cur_weapon()
 	if w.is_empty():
 		return
+	if s.reload_t > 0.0 and s.load_step != ShellLoad.Step.NONE and s.mag > 0 and (inp.has(PilotInput.FIRE) or sprinting(inp)):
+		s.load_stop = true  # (that shell and no more)
 	if inp.has(PilotInput.MISSILE) and s.reload_t <= 0.0 and s.mag < int(w.mag):
 		s._start_reload()
 	if inp.has(PilotInput.MELEE) and world.time >= s.melee_cd and s.reload_t <= 0.0:
@@ -225,10 +227,13 @@ static func _use_weapon(s: Soldier, inp: PilotInput, moved: bool) -> void:
 		var late := s.fire_t
 		var c := Gunplay.cone(s.posture, s.ctl_ads, 1.0 if moved else 0.0, s.hop_h > 0.0, s.ctl_bloom, float(w.get("hip", 1.0)))
 		var dir := Gunplay.scatter(aim_dir(inp), c, world.rng.randf(), world.rng.randf())
-		var seen := fire_sight(s, dir, w)
 		var before := s.ctl_hits
-		s._shoot(seen[0], seen[1], moved, false, 1.0, seen[2])
-		if s.ctl_hits > before and float(seen[2]) > 1.0:
+		var headed := _charge(s, dir, w, moved) if w.has("pellets") else false
+		if not w.has("pellets"):
+			var seen := fire_sight(s, dir, w)
+			s._shoot(seen[0], seen[1], moved, false, 1.0, seen[2])
+			headed = float(seen[2]) > 1.0
+		if s.ctl_hits > before and headed:
 			s.ctl_heads += 1
 			world.stat("commander_headshot")
 		s.ctl_bloom = minf(1.0, s.ctl_bloom + Gunplay.BLOOM_ROUND)
@@ -239,6 +244,30 @@ static func _use_weapon(s: Soldier, inp: PilotInput, moved: bool) -> void:
 		s.burst_left = 0
 		s.fire_t = maxf(late, -World.SIMULATION_STEP) + Gunplay.interval(w)
 		world.stat("commander_shot")
+
+
+## (host) One shell of a shotgun along `dir`: each pellet goes its own way inside
+## the pattern and does its share of the harm to whoever it finds. The first of
+## them is the shot, as any other is; the rest go with it. True if any went to a head.
+static func _charge(s: Soldier, dir: Vector3, w: Dictionary, moved: bool) -> bool:
+	var world := s.world
+	var n := int(w.pellets)
+	var headed := false
+	var rest := w.duplicate()
+	rest["snd"] = "pellet"
+	rest["supp"] = float(w.supp) * 0.15
+	for i in n:
+		# (spread evenly over the pattern, not heaped in its middle: the square root)
+		var one := Gunplay.scatter(dir, float(w.spread), sqrt(world.rng.randf()), world.rng.randf())
+		var seen := fire_sight(s, one, w)
+		var share := (Gunplay.HEAD_PELLET if n > 1 else 2.0) if float(seen[2]) > 1.0 else 1.0
+		headed = headed or share > 1.0 and seen[1] is Soldier
+		if i == 0:
+			s._shoot(seen[0], seen[1], moved, false, 1.0, share / n)
+			continue
+		var from := eye(s)
+		world.combat.fire_bullet(s, from + one * 0.3 - Vector3(0, 0.05, 0), seen[0], seen[1], rest, 1.0, share / n)
+	return headed
 
 
 ## (host) Something of his hurt the man `o` (who `was` alive, or down
