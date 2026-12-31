@@ -237,15 +237,21 @@ const TRUSSES := 2.4
 ## The ceiling of the rooms under a roof over walls `length` by `width` (their
 ## middles; they are 0.4 m thick), its underside at `y`: limewashed plaster on
 ## dark beams across the house. `board` false: beams alone, under a slab that
-## is there already.
-static func ceiling(k: BuildingKit, length: float, width: float, y: float, board := true) -> void:
+## is there already. `turned`: the beams run along the map's x rather than its
+## z (nearer), for the grain underneath them.
+static func ceiling(k: BuildingKit, length: float, width: float, y: float, board := true, turned := false) -> void:
 	var span := length - 0.4
 	var deep := width - 0.4
 	if board:
-		k.plate(Vector3(span, 0.05, deep), Vector3(0, y + 0.025, 0), "plaster", Color(0.8, 0.78, 0.74))
+		k.plate(Vector3(span, 0.05, deep), Vector3(0, y + 0.025, 0), "curbstone", Color(0.8, 0.78, 0.74))
+	var wood := Color(0.27, 0.2, 0.14)
 	var n := maxi(2, ceili(span / BEAMS))
 	for i in range(1, n):
-		k.plate(Vector3(0.13, 0.15, deep), Vector3((float(i) / n - 0.5) * span, y - 0.07, 0), "wood_dark", Color(0.27, 0.2, 0.14))
+		# (boards' grain stands upright on a wall: a rail's lies along it, and
+		# underneath it's whichever runs the beam's way)
+		var x := (float(i) / n - 0.5) * span
+		k.plate(Vector3(0.13, 0.15, deep), Vector3(x, y - 0.07, 0), "fence_rail", wood)
+		k.plate(Vector3(0.126, 0.004, deep), Vector3(x, y - 0.146, 0), "fence_rail" if turned else "wood_dark", wood)
 
 
 ## What holds a barn's open roof up, seen from its floor: trusses of a tie
@@ -259,7 +265,7 @@ static func trusses(k: BuildingKit, length: float, width: float, eave: float, pi
 	var n := maxi(2, ceili((length - 0.4) / TRUSSES))
 	for i in range(1, n):
 		var x := (float(i) / n - 0.5) * (length - 0.4)
-		k.plate(Vector3(0.16, 0.2, half * 2.0), Vector3(x, eave - 0.1, 0), "wood_dark", col)
+		k.plate(Vector3(0.16, 0.2, half * 2.0), Vector3(x, eave - 0.1, 0), "fence_rail", col)
 		k.plate(Vector3(0.14, peak - eave, 0.14), Vector3(x, (peak + eave) * 0.5, 0), "wood_dark", col)
 		for s: float in [-1.0, 1.0]:
 			k.bar(Vector3(x, foot, s * half), Vector3(x, peak, 0), 0.12, 0.15, "wood_dark", col, false)

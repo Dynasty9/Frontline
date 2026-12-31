@@ -6,6 +6,7 @@ extends UnitTest
 
 class Field extends World:
 	var men: Array[Soldier] = []
+	var houses: Array[Structure] = []
 
 	func _ready() -> void:
 		set_process(false)
@@ -13,6 +14,9 @@ class Field extends World:
 
 	func soldiers_near(_at: Vector3, _reach: float) -> Array[Soldier]:
 		return men
+
+	func structures_near(_at: Vector3, _reach: float, _floors_only := false) -> Array:
+		return houses
 
 
 var field: Field
@@ -54,6 +58,7 @@ func test_a_house_keeps_its_roof_over_the_player_inside() -> void:
 	view.s = man
 	roof._roof_view(1.0)
 	check(roof.model.visible, "on foot in the room he has it over his head")
+	check(roof.men_under, "and the room's lamp still knows he's there")
 	view.s = null
 	roof._roof_view(1.0)
 	check(not roof.model.visible, "back over the map it lifts off again")
@@ -65,6 +70,23 @@ func test_no_shapes_through_walls_in_someones_own_eyes() -> void:
 	check(UnitSilhouette.shown(field), "seen from above, men behind a house show")
 	view.s = man
 	check(not UnitSilhouette.shown(field), "on foot nobody shines through a wall")
+
+
+## His eyes open to a dim room and close to the daylight again, never for a
+## commander looking in from above, nor under the eaves.
+func test_eyes_open_in_a_room() -> void:
+	var roof := Structure.new()
+	roof.world = field
+	roof.skind = StructureKind.ROOF
+	roof.size = Vector3(8, 3, 6)
+	roof.yaw = 0.5
+	roof.radius = 5.0
+	roof.position = Vector3(20, 1, 20)
+	field.houses.append(roof)
+	check(Atmosphere.in_room(field, Vector3(20, 2.7, 20)), "standing in the room")
+	check(not Atmosphere.in_room(field, Vector3(20, 5.0, 20)), "not up on the roof")
+	check(not Atmosphere.in_room(field, Vector3(20, 2.7, 24.5)), "not outside its walls")
+	roof.free()
 
 
 ## Every house a man can stand in has something over his head: a ceiling, the
@@ -82,5 +104,5 @@ func test_a_ceiling_over_every_kind_of_room() -> void:
 			if box.size.x > 7.0:
 				boards += 1
 		check(boards == (1 if form[0] else 0), "%d boards" % boards)
-		check(holder.get_child_count() >= 5, "beams across it")
+		check(holder.get_child_count() > 8, "beams across it")
 		holder.free()

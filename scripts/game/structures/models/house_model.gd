@@ -373,10 +373,13 @@ static func roof(job: StructureModelJob) -> void:
 	# what a man inside sees over his head (a storey's floor slab is a ceiling
 	# already: BuildingStoreys.upper)
 	var over := h > BuildingStoreys.GROUND + 0.5
+	# (the beams run across the house: along its z, or its x where it's deeper than wide)
+	var across := Vector2(0, 1).rotated(-house.yaw) if long_x else Vector2(1, 0).rotated(-house.yaw)
+	var turned := absf(across.x) > absf(across.y)
 	if over:
-		BuildingRoofs.ceiling(k, long_side, short_side, BuildingStoreys.GROUND - 0.21, false)
+		BuildingRoofs.ceiling(k, long_side, short_side, BuildingStoreys.GROUND - 0.21, false, turned)
 	elif material != "timber" or house.variant % 2 != 0:
-		BuildingRoofs.ceiling(k, long_side, short_side, h - 0.05)
+		BuildingRoofs.ceiling(k, long_side, short_side, h - 0.05, true, turned)
 	if house.variant % 2 == 0:
 		# (the same draws as ever: clay or not, and how far its shade is off;
 		# which clay or slate it is comes from a stream of its own)

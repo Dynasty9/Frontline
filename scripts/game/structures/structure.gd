@@ -1139,6 +1139,9 @@ static func preview_parts(kind: String, sz: Vector3, v := 0) -> Array:
 
 
 var _roof_t := 0.0
+## (view) Men are in the house under this roof, whether it's lifted off them or
+## not (its lamp shows in the room: WindowLights.open_rooms).
+var men_under := false
 ## A house roof's form as its model was built, for what it keeps dry
 ## (RainCover): its pitch (degrees; 0 flat, -1 not built yet) and whether
 ## it's hipped rather than gabled.
@@ -1174,6 +1177,7 @@ func _roof_view(dt: float) -> void:
 			inside_v = false
 			break
 		inside_v = true
+	men_under = inside_v
 	inside_v = inside_v and not FogView.in_person(world)
 	if model.visible == inside_v:
 		model.visible = not inside_v

@@ -179,7 +179,8 @@ func _light_rooms(glow: float) -> void:
 
 
 ## The roofs among `structures`, nearest `focus` first (at most n), that are
-## lifted away (men inside) over a house with a lamp lit in it: a lit window
+## lifted away (men inside), or have men under them while the player sees
+## through someone's own eyes, over a house with a lamp lit in it: a lit window
 ## of a wall under the roof's footprint.
 static func open_rooms(structures: Array, focus: Vector3, n: int) -> Array:
 	var roofs: Array = []
@@ -188,7 +189,7 @@ static func open_rooms(structures: Array, focus: Vector3, n: int) -> Array:
 		var s := st as Structure
 		if s == null or s.gone or s.dark or s.model == null:
 			continue
-		if s.skind == StructureKind.ROOF and not s.model.visible and not s.burnt:
+		if s.skind == StructureKind.ROOF and (s.men_under or not s.model.visible) and not s.burnt:
 			roofs.append(s)
 		elif not s.lamps.is_empty():
 			walls.append(s)

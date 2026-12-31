@@ -33,6 +33,21 @@ float n3(vec3 p) {
 		mix(mix(h13(i + vec3(0, 0, 1)), h13(i + vec3(1, 0, 1)), f.x), mix(h13(i + vec3(0, 1, 1)), h13(i + vec3(1, 1, 1)), f.x), f.y), f.z);
 }
 
+// Leaves give way to his eyes as if he brushed them aside: none hangs nearer
+// than LEAF_CLEAR, those out to LEAF_ASIDE make room (m). One in a man's face
+// filled a third of the picture. What of a wide spray still comes nearer than
+// LEAF_NEAR_FROM is gone by LEAF_NEAR_GONE.
+const float LEAF_CLEAR = 1.0;
+const float LEAF_ASIDE = 2.6;
+const float LEAF_NEAR_FROM = 0.55;
+const float LEAF_NEAR_GONE = 0.4;
+
+vec3 aside(vec3 at, vec3 eye) {
+	vec3 from = at - eye;
+	float d = max(length(from), 0.001);
+	return eye + from / d * mix(LEAF_CLEAR, LEAF_ASIDE, d / LEAF_ASIDE);
+}
+
 void vertex() {
 	vec3 wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	if (!leaf_cards) {
@@ -43,6 +58,9 @@ void vertex() {
 	float sway = (sin(t) * 0.6 + sin(t * 2.3 + 1.7) * 0.3) * wind * 0.06 * clamp(VERTEX.y + 1.0, 0.0, 2.0);
 	VERTEX.x += sway;
 	VERTEX.z += sway * 0.6;
+	if (leaf_cards && !IN_SHADOW_PASS && distance(wp, CAMERA_POSITION_WORLD) < LEAF_ASIDE) {
+		VERTEX = (inverse(MODEL_MATRIX) * vec4(aside((MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz, CAMERA_POSITION_WORLD), 1.0)).xyz;
+	}
 	lpos = wp;
 	shade = clamp(NORMAL.y * 0.35 + 0.65, 0.0, 1.0);
 	// No two trees in a wood are one green, and a stand on wet ground is a
@@ -58,15 +76,8 @@ void vertex() {
 	}
 }
 
-// How near his eyes a leaf starts to thin away, and where it's gone (m): one
-// hanging in a man's face filled a third of the picture as a flat green sheet.
-const float LEAF_NEAR_FROM = 1.3;
-const float LEAF_NEAR_GONE = 0.5;
-
 void fragment() {
 	if (leaf_cards && !IN_SHADOW_PASS) {
-		// (pixel by pixel, in a pattern the anti-aliasing smooths into a fade;
-		// it still casts its shadow)
 		float near = smoothstep(LEAF_NEAR_GONE, LEAF_NEAR_FROM, length(VERTEX));
 		if (near < 1.0 && near <= fract(52.9829189 * fract(dot(floor(FRAGCOORD.xy), vec2(0.06711056, 0.00583715))))) { discard; }
 	}
@@ -162,6 +173,12 @@ void fragment() {
 	AO = 0.55 + 0.45 * shade;
 	AO_LIGHT_AFFECT = 0.6;
 	if (leaf_cards) {
+		// Looked up at from below, a leaf shows the light coming through it, not
+		// the sky lying on top: lit as if from above (canopy_normal), the inside
+		// of a crown shone slate blue.
+		float under = smoothstep(0.05, 0.4, -(INV_VIEW_MATRIX * vec4(VIEW, 0.0)).y) * (1.0 - snowed);
+		ALBEDO *= mix(vec3(1.0), vec3(1.25, 1.15, 0.55), under);
+		SPECULAR *= 1.0 - 0.85 * under;
 		vec3 canopy_normal = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz;
 		canopy_normal.y = abs(canopy_normal.y);
 		NORMAL = normalize((VIEW_MATRIX * vec4(mix(canopy_normal, vec3(0.0, 1.0, 0.0), 0.35), 0.0)).xyz);

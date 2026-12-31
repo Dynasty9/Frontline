@@ -1087,7 +1087,8 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   Inside, the rooms are furnished (a wardrobe, a bookcase, a kitchen, a settee, a table and chairs) and the shops
   fitted out (shelving down the middle and along the walls stocked with goods, a cooler of drinks, a greengrocer's
   crates, a counter and till), seen when the roof lifts as men go in. Through someone's own eyes the roof stays on,
-  and there is a beamed ceiling (a barn's trusses) over the room. The floors above a ground floor are looks
+  and there is a beamed ceiling (a barn's trusses) over the room, his eyes opening to its dimmer light
+  (`Atmosphere.ROOM_LIFT`). The floors above a ground floor are looks
   only: they lift off with the roof when men go in, and come down when a wall under them is blown in.
 - The middle of town is built up as a high street (`TownGen._terrace`): along both main streets, from the
   crossroads out to the side streets, terraces of shops with flats over them and the odd house among them stand

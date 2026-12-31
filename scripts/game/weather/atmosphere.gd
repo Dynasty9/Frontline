@@ -1972,9 +1972,48 @@ var ground_lift := 1.0:
 			env.tonemap_exposure = base_exposure()
 
 
-## The exposure the time of day and the player's brightness give.
+## How far a man's eyes open in a room, seen through them: with its roof on
+## (Structure._roof_view) and the windows' light alone, it was near black by
+## day. By night they're open already, and a dark house stays dark. They take
+## ROOM_EASE seconds to it, in or out.
+const ROOM_LIFT := {"night": 1.15, "rain_night": 1.15, "dusk": 1.7, "rain_dusk": 1.7, "sand_dusk": 1.7}
+const ROOM_LIFT_ELSE := 2.3  # (by day)
+const ROOM_EASE := 0.9
+var _in_room := 0.0  # 0 outside, 1 used to the room
+var _room_t := 0.0  # the next look at what's over him
+var _roofed := false
+
+
+## Whether `p` is in a room: inside a house's walls, under its roof.
+static func in_room(w: World, p: Vector3) -> bool:
+	for e: Structure in w.structures_near(p, 1.0):
+		if e.skind == StructureKind.ROOF and p.y < e.position.y + e.size.y \
+				and Defs.point_in_obb(Vector2(p.x, p.z), Vector2(e.position.x, e.position.z), Vector2(e.size.x, e.size.z) * 0.5, e.yaw):
+			return true
+	return false
+
+
+## Eases the eyes to the room or back to the daylight (never while a picture
+## is being taken: photo mode sets the exposure itself).
+func _ease_room(dt: float) -> void:
+	if world == null or (world.photo != null and world.photo.active):
+		return
+	_room_t -= dt
+	if _room_t <= 0.0:
+		_room_t = 0.15
+		var cam := get_viewport().get_camera_3d()
+		_roofed = cam != null and FogView.in_person(world) and in_room(world, cam.global_position)
+	var to := move_toward(_in_room, 1.0 if _roofed else 0.0, dt / ROOM_EASE)
+	if to != _in_room:
+		_in_room = to
+		env.tonemap_exposure = base_exposure()
+
+
+## The exposure the time of day, the player's brightness and the room he's in
+## give.
 func base_exposure() -> float:
-	return float(_d.exposure) * ground_lift * by_mood(EXPOSURE_LIFT, EXPOSURE_LIFT_ELSE) * float(Settings.get_v("brightness"))
+	var room := lerpf(1.0, by_mood(ROOM_LIFT, ROOM_LIFT_ELSE), smoothstep(0.0, 1.0, _in_room)) if _in_room > 0.0 else 1.0
+	return room * float(_d.exposure) * ground_lift * by_mood(EXPOSURE_LIFT, EXPOSURE_LIFT_ELSE) * float(Settings.get_v("brightness"))
 
 
 ## A part of the dents and craters map is on the graphics card (TerrainTexture):
@@ -1990,6 +2029,7 @@ func _deform_uploaded(rect: Rect2i) -> void:
 func _process(_dt: float) -> void:
 	var t0 := Time.get_ticks_usec()
 	_view_process(_dt)
+	_ease_room(_dt)
 	_ground_lod()
 	if ground_cache:
 		var cam := get_viewport().get_camera_3d()
