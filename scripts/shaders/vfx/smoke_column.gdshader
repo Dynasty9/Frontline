@@ -35,8 +35,12 @@ varying flat vec2 v_steps; // how fine and how many
 
 #if CURRENT_RENDERER == RENDERER_COMPATIBILITY
 #define NDC_Z(d) ((d) * 2.0 - 1.0)
+#define DDX(v) dFdx(v)
+#define DDY(v) dFdy(v)
 #else
 #define NDC_Z(d) (d)
+#define DDX(v) dFdxFine(v)
+#define DDY(v) dFdyFine(v)
 #endif
 
 // The column's frame: x down the wind, y up, z across it, from the fire.
@@ -61,55 +65,32 @@ vec2 middle(float h) {
 		(sin(turn * 0.83 + 2.0) + 0.5 * sin(turn * 1.9)) * h * 0.045);
 }
 
-// The billows at a place `off` from its middle. They go up with the smoke, and
-// as it broadens the small ones give way to ones twice the size.
-// x: the great ones. y, with `fine`: the small ones on them, rounded heads with
-// creases between, as smoke boils off a fire
-float billows(vec3 q, float grain, float k) {
-	float a = textureLod(noise_tex, q * grain, 0.0).r;
-	float b = textureLod(noise_tex, q * grain * 0.5, 0.0).r;
+// Where in the noise a place `off` from its middle is: the billows go up with
+// the smoke, its middle faster than its sides, which roll over and under.
+// (Turned against the noise's own grain, or its rows show.)
+vec3 inside(vec2 off, float h, float r, float far2) {
+	vec3 q = vec3(off.x, h - reach.z + 0.2 * r * far2, off.y) + seed * 57.0;
+	return vec3(0.8 * q.x + 0.6 * q.y, 0.8 * q.y - 0.6 * q.x, q.z + 0.3 * q.y);
+}
+
+// The great billows. As it broadens they give way to ones twice the size (k).
+float billows(vec3 q, float k) {
+	float a = textureLod(noise_tex, q, 0.0).r;
+	float b = textureLod(noise_tex, q * 0.5, 0.0).r;
 	return (mix(a, b, k) - 0.5) / sqrt(k * k + (1.0 - k) * (1.0 - k));
 }
 
-float heads(vec3 q, float grain, float k) {
-	float c = textureLod(noise_tex, q * grain * 2.7 + 0.31, 0.0).r;
-	float d = textureLod(noise_tex, q * grain * 1.35 + 0.31, 0.0).r;
+// The small ones on them, rounded heads with creases between, as smoke boils
+// off a fire.
+float heads(vec3 q, float k) {
+	float c = textureLod(noise_tex, q * 2.7 + 0.31, 0.0).r;
+	float d = textureLod(noise_tex, q * 1.35 + 0.31, 0.0).r;
 	return (abs(mix(c, d, k) - 0.5) * 3.0 - 0.3) * 0.5;
 }
 
-// how thick it is at p, 0 to 1, how far from its middle (in radii), and how deep
-// that is under the skin of its great billows (below 0: out in the small ones)
-float smoke(vec3 p, bool fine, out float far, out float r, out float deep) {
-	deep = -1.0;
-	float h = p.y;
-	r = girth(max(h, 0.0));
-	vec2 off = p.xz - middle(max(h, 0.0));
-	far = length(off) / r;
-	if (far > 1.5 || h < -0.3 || h > form.x) {
-		return 0.0;
-	}
-	// (its middle goes faster than its sides, which roll over and under)
-	vec3 q = vec3(off.x, h - reach.z + 0.2 * r * far * far, off.y) + seed * 57.0;
-	float size = log2(max(r, 0.2));
-	float k = fract(size);
-	float grain = exp2(-floor(size)) * 0.2;
-	// (turned against the noise's own grain, or its rows show)
-	q = vec3(0.8 * q.x + 0.6 * q.y, 0.8 * q.y - 0.6 * q.x, q.z + 0.3 * q.y);
-	float u = h / form.x;
-	// young smoke is solid to its edge; further up the air gets into it
-	float torn = mix(2.4, 4.0, u);
-	float body = 0.74 - far * far * (0.8 + 0.4 * far * far) + billows(q, grain, k) * torn - u * u * 1.15 - smoothstep(0.7, 1.0, u) * 2.6;
-	// (its head as it first climbs, and its foot when the fire is out)
-	body -= smoothstep(reach.y - r * 1.6, reach.y, h) * 3.5 + (1.0 - smoothstep(reach.x, reach.x + r * 1.6, h)) * 3.5 * step(0.01, reach.x);
-	deep = body;
-	float edge = mix(0.3, 0.95, u);
-	// (the small ones cost as much again, and only show near its skin)
-	if (fine && body > -0.5 * torn && body < edge + 0.15 * torn) {
-		body += heads(q, grain, k) * torn;
-	}
-	// (what is still flame isn't smoke yet)
-	// (nothing of it reaches the end of what is searched, which would cut it off)
-	return smoothstep(0.0, edge, body) * smoothstep(1.35, 1.05, far) * smoothstep(form.y * 0.1, form.y * 1.3 + 0.4, h);
+// how solid it is by how far from its middle, in radii, squared
+float girdle(float far2) {
+	return 0.74 - far2 * (0.8 + 0.4 * far2);
 }
 
 void vertex() {
@@ -124,7 +105,7 @@ void vertex() {
 	v_eye = inward(INV_VIEW_MATRIX[3].xyz - origin);
 	v_sun = normalize(inward(sun_dir));
 	float away = length(v_eye - vec3(form.w * 0.3, form.x * 0.4, 0.0));
-	v_steps = vec2(mix(0.24, 0.38, smoothstep(40.0, 260.0, away)), mix(52.0, 34.0, smoothstep(60.0, 260.0, away)));
+	v_steps = vec2(mix(0.44, 0.6, smoothstep(40.0, 260.0, away)), mix(34.0, 24.0, smoothstep(60.0, 260.0, away)));
 	v_lamp = vec4(0.0, 0.0, 0.0, 1.0);
 	v_lamp_col = vec3(0.0);
 	int lights = int(air_light_info.x);
@@ -152,9 +133,12 @@ void fragment() {
 	vec4 scene = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, NDC_Z(textureLod(depth_tex, SCREEN_UV, 0.0).r), 1.0);
 	float solid = length(scene.xyz / scene.w);
 	float until = min(leave, solid);
-	if (until <= t) {
-		discard;
-	}
+	// Four neighbours share the work: each takes long steps, a quarter of one on
+	// from the last, and what they find is averaged below. That is as smooth as
+	// steps a quarter as long, for the price of the long ones. (So none of them
+	// may be dropped before then.)
+	ivec2 corner = ivec2(FRAGCOORD.xy) & ivec2(1);
+	float turn = corner.y == 0 ? float(corner.x) * 0.5 : 0.75 - float(corner.x) * 0.5;
 	int count = int(v_steps.y);
 	float through = 1.0;
 	vec3 color = vec3(0.0);
@@ -165,7 +149,7 @@ void fragment() {
 	float outside = 0.0; // how far outside it the last place looked at was
 	float short = 0.0; // and how far on from there this one is
 	float before = 0.0; // how thick it was a step nearer the eye
-	for (int i = 0; i < count; i++) {
+	for (int i = 0; i < count && t < until; i++) {
 		vec3 p = eye + ray * t;
 		float h = max(p.y, 0.0);
 		float r = girth(h);
@@ -176,60 +160,76 @@ void fragment() {
 			short = max(gap * 0.75, r * 0.15);
 			outside = gap;
 			t += short;
-			if (t >= until) {
-				break;
-			}
 			continue;
 		}
 		// (short steps right in front of the eye, where a whole one covers half the
 		// picture and its ends showed as lines across the smoke)
-		float stride = min(r * v_steps.x, 0.2 + t * 0.08);
+		float stride = min(r * v_steps.x, 0.35 + t * 0.14);
 		if (!started) {
 			started = true;
 			// (back to where the line came in: started from wherever the last leap
 			// landed, the leaps showed as rings across the smoke)
-			t -= short * -gap / max(outside - gap, 1e-4);
+			t += stride * turn - short * -gap / max(outside - gap, 1e-4);
 			p = eye + ray * t;
+			h = max(p.y, 0.0);
+			r = girth(h);
+			off = p.xz - middle(h);
 		}
-		float far;
-		float rr;
-		float deep;
-		float d = smoke(p, true, far, rr, deep);
+		float u = min(h / form.x, 1.0);
+		float far2 = dot(off, off) / (r * r);
+		float size = log2(max(r, 0.2));
+		float k = fract(size);
+		float grain = exp2(-floor(size)) * 0.2;
+		// young smoke is solid to its edge; further up the air gets into it
+		float torn = mix(2.4, 4.0, u);
+		// (its head as it first climbs, and its foot when the fire is out)
+		float cut = u * u * 1.15 + smoothstep(0.7, 1.0, u) * 2.6 + smoothstep(reach.y - r * 1.6, reach.y, h) * 3.5
+			+ (1.0 - smoothstep(reach.x, reach.x + r * 1.6, h)) * 3.5 * step(0.01, reach.x);
+		float edge = mix(0.3, 0.95, u);
+		vec3 q = inside(off, h, r, far2) * grain;
+		// how deep this is under the skin of its great billows (below 0: out in
+		// the small ones)
+		float deep = girdle(far2) + billows(q, k) * torn - cut;
+		float body = deep;
+		// (the small ones cost as much again, and only show near its skin)
+		if (body > -0.5 * torn && body < edge + 0.15 * torn) {
+			body += heads(q, k) * torn;
+		}
+		// (what is still flame isn't smoke yet, and nothing of it reaches the end
+		// of what is searched, which would cut it off)
+		float d = smoothstep(0.0, edge, body) * smoothstep(1.82, 1.1, far2) * smoothstep(form.y * 0.1, form.y * 1.3 + 0.4, h);
 		if (d > 0.01) {
-			if (before < 0.12) {
-				// (the smoke began somewhere in the step just taken: one look
-				// halfway back finds its edge, which came out as dots without)
-				float f0;
-				float r0;
-				float e0;
-				before = mix(smoke(p - ray * stride * 0.5, true, f0, r0, e0), before, before / 0.12);
-			}
-			float u = clamp(p.y / form.x, 0.0, 1.0);
 			// (the same soot in more and more air)
-			float thick = young.a * mix(1.0, old.a, sqrt(u)) * 5.0 / rr;
+			float thick = young.a * mix(1.0, old.a, sqrt(u)) * 5.0 / r;
 			// (the mean of this step and the last: where black smoke begins between
 			// two of them, whole steps came out as grain along its outline)
 			float gone = 1.0 - exp(-0.5 * (d + before) * thick * min(stride, until - t + stride));
-			// the sun through what lies between: the body of it, then the billow
+			// The sun through what lies between: the body of it, then the billow
 			// this is in, which gives each a lit side and a dark one. Only what the
 			// eye still sees well is worth that second look; for the rest, how deep
 			// it is does (a crease is deep and dark, a head stands out).
-			float f1;
-			float r1;
-			float e1;
+			// (sideways to the sun is measured from its middle, which leans)
+			vec3 on = vec3(v_sun.x - v_sun.y * 1.5 * form.w / form.x * sqrt(u), v_sun.y, v_sun.z) * r;
 			float under = smoothstep(-1.1, 1.2, deep);
 			float beside = under;
 			float seen = smoothstep(0.2, 0.5, through);
 			if (seen > 0.0) {
-				beside = mix(under, smoke(p + v_sun * rr * 0.15, true, f1, r1, e1), seen);
+				vec2 o = off + on.xz * 0.15;
+				float f = dot(o, o) / (r * r);
+				vec3 n = inside(o, h + on.y * 0.15, r, f) * grain;
+				float b = girdle(f) + (billows(n, k) + heads(n, k)) * torn - cut;
+				beside = mix(under, smoothstep(0.0, edge, b), seen);
 			}
-			float shade = smoke(p + v_sun * rr * 0.5, false, f1, r1, e1) * 0.68 + beside * 0.32;
-			float depth = shade * min(thick * rr, 3.2);
+			vec2 o = off + on.xz * 0.5;
+			float f = dot(o, o) / (r * r);
+			float b = girdle(f) + billows(inside(o, h + on.y * 0.5, r, f) * grain, k) * torn - cut;
+			float shade = smoothstep(0.0, edge, b) * 0.68 + beside * 0.32;
+			float depth = shade * min(thick * r, 3.2);
 			float sun = max(exp(-depth), 0.3 * exp(-depth * 0.25));
 			// the sky, from above and round it, less the deeper in
-			float sky = mix(0.28, 1.0, clamp(far * far * 0.55 + (1.0 - under) * 0.2 + (1.0 - beside) * 0.22, 0.0, 1.0));
+			float sky = mix(0.28, 1.0, clamp(far2 * 0.55 + (1.0 - under) * 0.2 + (1.0 - beside) * 0.22, 0.0, 1.0));
 			vec3 stuff = mix(young.rgb, old.rgb, smoothstep(0.0, 0.85, u));
-			vec3 light = stuff * (sun_col * sun_energy * sun * glare * 3.4 + amb_col * amb_energy * sky * 1.25);
+			vec3 light = stuff * (sun_col * sun_energy * sun * glare * 4.2 + amb_col * amb_energy * sky * 1.25);
 			// the fire lights the foot of it, brightest in the folds between billows
 			float lit = exp(-p.y / (form.y * 0.8 + 0.4));
 			light += local_light * lit * (0.08 + 0.5 * under) * mix(0.35, 1.0, stuff.r * 3.0);
@@ -244,11 +244,11 @@ void fragment() {
 		}
 		before = d;
 		t += stride;
-		if (t >= until) {
-			break;
-		}
 	}
-	float alpha = 1.0 - through;
+	vec4 found = vec4(color, 1.0 - through);
+	found += (0.5 - float(corner.x)) * DDX(found);
+	found += (0.5 - float(corner.y)) * DDY(found);
+	float alpha = clamp(found.a, 0.0, 1.0);
 	if (alpha < 0.004) {
 		discard;
 	}
@@ -256,6 +256,6 @@ void fragment() {
 	// of it, it only dimmed the sky behind to a deep blue. Told by all the eye
 	// looks through, or the thin billows in front of it stood out as pale spots.)
 	float thin = 1.0 - alpha;
-	ALBEDO = color / alpha + vec3(0.09, 0.08, 0.07) * thin * (sun_col * sun_energy * 1.6 + amb_col * amb_energy);
+	ALBEDO = max(found.rgb, vec3(0.0)) / alpha + vec3(0.105, 0.094, 0.082) * thin * (sun_col * sun_energy * 1.6 + amb_col * amb_energy);
 	ALPHA = alpha;
 }
