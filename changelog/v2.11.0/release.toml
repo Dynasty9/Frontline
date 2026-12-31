@@ -1,0 +1,4 @@
+version = "2.11.0"
+name = "Fight the Battle of 73 Easting"
+date = "2026-12-31"
+pull_requests = [1278, 1381, 1396, 1398, 1410]
