@@ -107,7 +107,11 @@ func prewarm(at: Vector3) -> void:
 		vehicles.make_dust(1.0, track).free()
 	var grille := fire_views.make_burner(0.7, true)
 	fire_views.burners.erase(grille)
-	grille.free()
+	# (lit and drawn: it keeps the smoke of puffs, which a standing fire no
+	# longer has, and the first of those stopped the picture)
+	add_child(grille)
+	grille.global_position = p
+	fire_views.burn_for(grille, 1.0, 1.0)
 	add_child(b)
 	b.global_position = p
 	fire_views.burn_for(b, 1.0, 1.0)
@@ -128,7 +132,7 @@ func prewarm(at: Vector3) -> void:
 	var flare := projectiles.make_flare_trail()
 	add_child(flare)
 	flare.global_position = p
-	var burnt := ground_fires.prewarm(p)
+	var grass := ground_fires.prewarm(p)
 	_shockwave(p, 1.0)
 	scorch(p, 1.0)
 	# hide everything again once compiled: the prewarm smoke would otherwise
@@ -147,7 +151,9 @@ func prewarm(at: Vector3) -> void:
 		b.queue_free()
 		ss.queue_free()
 		cm.queue_free()
-		burnt.queue_free()
+		grille.queue_free()
+		for lit: Node3D in grass:
+			lit.queue_free()
 		trail.queue_free())
 	Vfx.when_drawn(get_tree(), flare.queue_free)
 
