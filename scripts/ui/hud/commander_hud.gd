@@ -190,7 +190,7 @@ func controls() -> Array:
 			["foot_right", "right"], ["foot_sprint", "sprint"], ["foot_jump", "jump, vault"], ["foot_crouch", "crouch (sprinting: slide)"],
 			["foot_crouch_hold", "crouch (hold)"], ["foot_prone", "go prone"]]],
 		["fighting", [["foot_fire", "fire"], ["foot_aim", "aim down the sights"], ["foot_reload", "reload"],
-			["foot_grenade", "grenade"], ["foot_melee", "rifle butt"], ["foot_sidearm", "your pistol"], ["foot_primary", "your main weapon"], ["foot_inspect", "look over your weapon"]]],
+			["foot_grenade", "grenade (hold: burn the fuze)"], ["foot_melee", "rifle butt"], ["foot_sidearm", "your pistol"], ["foot_primary", "your main weapon"], ["foot_inspect", "look over your weapon"]]],
 		["the rest", [["foot_mark", "mark for your side (an enemy: spotted)"], ["foot_use", "get in a vehicle"], ["foot_view", "first / third person"], ["foot_map", "back to the map"],
 			["foot_light", "torch on or off (with one on the rifle)"], ["help", "this card"], ["@W A S D", "under the canopy: steer it"]]],
 	]
@@ -346,10 +346,21 @@ func _draw_cross(ci: CanvasItem, size: Vector2) -> void:
 			ci.draw_line(c + d * gap, c + d * (gap + arm), UiKit.fa(SHADE, 0.5 * a), 3.0)
 			ci.draw_line(c + d * (gap + 0.5), c + d * (gap + arm - 0.5), UiKit.fa(UiKit.TEXT, a), 1.5)
 		ci.draw_circle(c, 1.2, UiKit.fa(UiKit.TEXT, a * 0.8))
+	if cv.frag.live():
+		_draw_fuze(ci, c)
 	if eyes and cv.ads > 0.6 and cv.hands != null and cv.hands.reflex:
 		_draw_reflex(ci, size)
 	if cv.scoped():
 		_draw_scope(ci, size)
+
+
+## What's left of the fuze of the grenade in his hand: a ring round the cross that burns away.
+func _draw_fuze(ci: CanvasItem, c: Vector2) -> void:
+	var left := clampf(1.0 - cv.frag.burnt / HandGrenade.FUZE, 0.0, 1.0)
+	var col := UiKit.BAD if left < 0.35 else (UiKit.WARN if left < 0.65 else UiKit.TEXT)
+	var r := 30.0 * k
+	ci.draw_arc(c, r, 0.0, TAU, 48, UiKit.fa(SHADE, 0.35), 3.0 * k, true)
+	ci.draw_arc(c, r, -PI * 0.5, -PI * 0.5 + TAU * left, 48, col, 2.0 * k, true)
 
 
 ## A lit sight's mark (a ring and dot, a dot, a chevron) is a light a long way off: however the window

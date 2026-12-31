@@ -11,8 +11,9 @@ extends RefCounted
 ## magazine, and the M4's charging handle (the AKM's is part of its bolt).
 
 const ALL: Array[String] = ["m4", "akm", "shotgun", "pistol"]
+const THROWN: Array[String] = ["m67", "f1"]  # each side's grenade (GrenadeHands)
 const FOLDER := "res://assets/arms/first_person/%s/%s"
-const PARTS: Array[String] = ["body", "bolt", "trigger", "handle", "magazine", "pump", "slide", "lifter", "shell", "slug"]
+const PARTS: Array[String] = ["body", "bolt", "trigger", "handle", "magazine", "pump", "slide", "lifter", "shell", "slug", "lever", "pin"]
 ## And everything that can be hung on them.
 const FITTED: Array[String] = ["holo", "irons_down", "irons_up", "dot", "acog", "kobra", "scope", "suppressor", "brake", "upright", "angled", "mag_short", "mag_long", "torch", "laser"]
 

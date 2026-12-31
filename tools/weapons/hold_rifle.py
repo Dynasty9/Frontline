@@ -282,6 +282,15 @@ HOLDS = {
         bend={n: (0.0, 0.12, 0.22, 0.12) for n in ("Index", "Middle", "Ring", "Pinky")} | {"Thumb": (0.0, 0.1, 0.1, 0.05)}, elbow=(-0.02, -0.30, 0.36)),
     "pistol slide": dict(side=LEFT, on=["pistol/slide", "pistol/body"], along=(-0.93, -0.12, -0.30), back=(-0.10, 0.99, 0.10), at=(0.096, 0.108, 0.046), free=(2, 1, 2), swing=0.10,
         palm=((0.06, 0.10), (-0.03, 0.045)), tips={"Thumb": (0.020, 0.064, 0.030)}, elbow=(0.23, -0.190, 0.270)),
+    # a grenade: round it from his right with his thumb on the lever; and his other hand's
+    # first finger through the ring, the rest shut, to haul the pin out
+    "m67 grip": dict(side=RIGHT, on=["m67/body", "m67/lever"], along=(-0.42, 0.02, -0.90), back=(0.90, 0.10, -0.42), at=(0.078, -0.012, 0.062), free=(2, 1, 2), swing=0.12,
+        palm=((0.03, 0.10), (-0.03, 0.045)), tips={"Thumb": (-0.010, 0.014, 0.042)}, elbow=(0.17, -0.200, 0.330)),
+    "f1 grip": dict(side=RIGHT, on=["f1/body", "f1/lever"], along=(-0.42, 0.02, -0.90), back=(0.90, 0.10, -0.42), at=(0.074, -0.012, 0.060), free=(2, 1, 2), swing=0.12,
+        palm=((0.03, 0.10), (-0.03, 0.045)), tips={"Thumb": (-0.008, 0.014, 0.038)}, elbow=(0.17, -0.200, 0.330)),
+    "m67 ring": dict(side=LEFT, on=["m67/pin"], along=(-0.62, 0.05, -0.78), back=(0.10, 0.99, -0.10), at=(0.0, 0.0, 0.0), through=(0.0226, 0.0420, -0.0030), settle=False, keep=NAMES,
+        bend={"Index": (0.0, 0.35, 0.80, 0.55), "Middle": (0.0, 0.95, 1.35, 0.7), "Ring": (0.0, 1.05, 1.4, 0.75), "Pinky": (0.0, 1.1, 1.4, 0.75), "Thumb": (0.0, 0.25, 0.35, 0.35)}, elbow=(0.36, -0.13, 0.25)),
+    "f1 ring": dict(like="m67 ring", on=["f1/pin"], through=(0.0245, 0.0471, 0.0)),
     # a helicopter's stick, its middle a little under its head
     "stick": dict(side=RIGHT, on=["stick"], along=(-0.35, -0.10, -0.93), back=(0.93, 0.05, -0.35), at=(0.078, -0.055, 0.085), free=(1, 0, 2), swing=0.06,
         palm=((0.02, 0.09), (-0.03, 0.045)), tips={"Thumb": (-0.010, 0.030, 0.040)}, least=0.4, elbow=(0.36, -0.20, 0.42)),
@@ -314,6 +323,10 @@ def fit(name, spec, rifles, glove):
         all_ = all_.reshape(-1, 3, 3)[:, ::-1].reshape(-1, 3)
     thing = Thing(all_)
     hand = (frame(spec["along"], spec["back"]), np.array(spec["at"], dtype=float))
+    if "through" in spec:
+        # (put so that the last joint of his first finger is in a ring's middle)
+        joints, _ = laid("Index", spec["bend"]["Index"])
+        hand = (hand[0], np.array(spec["through"]) - hand[0] @ (joints[2] * 0.7 + joints[3] * 0.3))
     if spec.get("settle", True):
         hand = settle(hand, thing, glove.palm(*spec["palm"]), free=spec.get("free", (1, 1, 1)), swing=spec.get("swing", 0.12))
     bends = {}

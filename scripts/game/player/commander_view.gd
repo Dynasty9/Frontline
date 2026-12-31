@@ -95,6 +95,9 @@ const LANDED_AFTER := 0.05  # level this long, he has landed (s)
 var _was_reload := false
 var _was_slide := false
 var _was_throw := false
+var frag := HandGrenade.new()  # the grenade in his hand, as this computer reckons it
+var grenade_hands: GrenadeHands  # his hands on it (null in the browser's build)
+var _frag_doubt := 0.0  # how long the host has said there's none (s)
 var _jab_t := 0.0  # into a stroke with the rifle's butt (s), as it's drawn
 var _dry := false  # the trigger held on an empty magazine
 var _punch := Vector3.ZERO  # the camera knocked off his line (pitch, yaw, roll, rad), by a shot or a hit, springing back
@@ -150,6 +153,11 @@ func enter(soldier: Soldier) -> void:
 			h.pump.sounded.connect(_pumped)
 		elif h.change != null:
 			h.change.sounded.connect(Sfx.own_works)
+	frag = HandGrenade.new()
+	if GrenadeHands.has():
+		grenade_hands = GrenadeHands.make(s.team, worn)
+		grenade_hands.sounded.connect(Sfx.own_works)
+		cam.add_child(grenade_hands)
 	hands = _side_hands if pistol_out else _long_hands
 	# (held somewhere from the first frame: he brings it up as he steps out)
 	hands.lowered = 1.0
@@ -178,6 +186,9 @@ func leave() -> void:
 	if _spot:
 		_spot.queue_free()
 		_spot = null
+	if grenade_hands:
+		grenade_hands.queue_free()
+		grenade_hands = null
 	if hands:
 		_long_hands.queue_free()
 		_side_hands.queue_free()
@@ -352,7 +363,7 @@ func _unhandled_input(ev: InputEvent) -> void:
 		return
 	if ev.is_pressed() and not ev.is_echo() and not _typing():
 		# (a click can be over before the next frame reads the keys)
-		for pair: Array in [["foot_fire", PilotInput.FIRE], ["foot_reload", PilotInput.MISSILE], ["foot_jump", PilotInput.JUMP], ["foot_melee", PilotInput.MELEE]]:
+		for pair: Array in [["foot_fire", PilotInput.FIRE], ["foot_reload", PilotInput.MISSILE], ["foot_jump", PilotInput.JUMP], ["foot_melee", PilotInput.MELEE], ["foot_grenade", PilotInput.SMOKE]]:
 			if Keys.is_event(ev, String(pair[0])):
 				_taps |= int(pair[1])
 				if int(pair[1]) == PilotInput.FIRE:
@@ -543,7 +554,7 @@ func scoped() -> bool:
 func can_aim() -> bool:
 	var t := kit()
 	return not CommanderBody.in_air(s) and float(t.reload) >= 1.0 and not _changing and not CommanderBody.sprinting(pilot.controls) \
-			and s.act != Soldier.Act.THROW
+			and not frag.busy()
 
 
 ## How far through changing his magazine his hands are drawn, 0 to 1 (-1: they
@@ -557,6 +568,7 @@ static func reload_after(now: float, told: float, by: float) -> float:
 	return clampf(maxf(now, now + by + (told - now) * minf(by * 4.0, 1.0)), 0.0, 1.0)
 
 
+const FRAG_DOUBT := 0.8  # the host's this long behind at most (s)
 var _reload := -1.0
 
 
@@ -608,7 +620,8 @@ func _feel(dt: float) -> void:
 	# his rifle, as this computer reckons it fires with the trigger held (the
 	# host fires the very rounds: these are the kick, the flash and the crack of
 	# them, at the instant he pulls it rather than when the host's word is back)
-	var loaded := _mag > 0 and float(t.reload) >= 1.0 and same
+	_grenade(dt, heard)
+	var loaded := _mag > 0 and float(t.reload) >= 1.0 and same and not frag.busy()
 	_shot_t = maxf(_shot_t - dt, -dt)
 	if sprint > 0.0 and sprinting:
 		_shot_t = maxf(_shot_t, Gunplay.SPRINT_OUT)
@@ -630,14 +643,16 @@ func _feel(dt: float) -> void:
 		_burst = 0
 	_climb(dt, w)
 	# the trigger pulled on an empty chamber: the hammer falls on nothing
-	var dry := c.has(PilotInput.FIRE) and _mag <= 0 and same and not CommanderBody.in_air(s)
+	var dry := c.has(PilotInput.FIRE) and _mag <= 0 and same and not CommanderBody.in_air(s) and not frag.busy()
 	if dry and not _dry:
 		Sfx.play("click", s.global_position + Vector3.UP * 1.3, -4.0, 0.8)
 	_dry = dry
 	# how wide his rounds may go, as the host reckons it
 	spread = lerpf(spread, Gunplay.cone(post, _ads_t, stride + sprint, s.act == Soldier.Act.VAULT, _bloom, float(w.get("hip", 1.0))), 1.0 - exp(-dt * 22.0))
 	if hands:
-		if hands.pump != null and not same:
+		if frag.busy():
+			_reload = -1.0  # (the magazine he was changing he'll begin on again)
+		elif hands.pump != null and not same:
 			_reload = -1.0
 		elif hands.pump != null:
 			_reload = -1.0  # (a shell at a time: his hands follow it themselves)
@@ -650,12 +665,14 @@ func _feel(dt: float) -> void:
 			hands.dress(s.model.skinned)
 		hands.visible = view_name() == EYES and not CommanderBody.in_air(s) and s.life == Soldier.Life.ALIVE and not scoped()
 		# a grenade in his hand: the rifle dropped out of the way till it's gone
-		var throwing := s.act == Soldier.Act.THROW
+		var throwing := frag.busy() and (frag.step != HandGrenade.Step.AFTER or frag.t < HandGrenade.AFTER * 0.55)
 		if _changing:
 			_swap(dt)
 			hands.visible = hands.visible or view_name() == EYES and not CommanderBody.in_air(s) and s.life == Soldier.Life.ALIVE
 		else:
-			hands.lowered = move_toward(hands.lowered, 1.0 if throwing else 0.0, dt * (7.0 if throwing else 4.0))
+			hands.lowered = move_toward(hands.lowered, 1.0 if throwing else 0.0, dt * (8.0 if throwing else 4.0))
+			if throwing and hands.lowered >= 1.0 and grenade_hands != null:
+				hands.visible = false
 		# a stroke with the butt: out hard, back slower
 		if s.act == Soldier.Act.MELEE:
 			_jab_t += dt
@@ -668,6 +685,25 @@ func _feel(dt: float) -> void:
 		hands.empty = _mag == 0 if float(t.reload) >= 1.0 and same and _mag_told >= 0 else hands.empty
 		hands.weigh(dt, Basis(Vector3.UP, c.aim_yaw).inverse() * going)
 		hands.pose(dt, ads, sprint, _reload, step, stride, _turn)
+	if grenade_hands != null:
+		if not grenade_hands.dressed and s.model != null and s.model.skinned != null:
+			grenade_hands.dress(s.model.skinned)
+		grenade_hands.pose(dt, frag, step, stride, _turn)
+		grenade_hands.visible = grenade_hands.visible and view_name() == EYES
+
+
+## The grenade in his hand this frame, begun here as the key goes down and not a
+## moment later, when the host's word on it is back. If the host never has him
+## at it, it's put away again.
+func _grenade(dt: float, heard: Dictionary) -> void:
+	var down := pilot.controls.has(PilotInput.SMOKE) or _taps & PilotInput.SMOKE != 0
+	var may := float(heard.frags) >= 1.0 and not CommanderBody.in_air(s) and not _changing and s.life == Soldier.Life.ALIVE and s.gun_override.is_empty()
+	if frag.asked(down, may):
+		_frag_doubt = 0.0
+	frag.run(dt, down)
+	_frag_doubt = _frag_doubt + dt if frag.busy() and float(heard.frag) == 0.0 else 0.0
+	if s.life != Soldier.Life.ALIVE or (_frag_doubt > FRAG_DOUBT and frag.step != HandGrenade.Step.AFTER):
+		frag.drop()
 
 
 ## What he hears of himself: a footfall each time a foot comes down (soft
@@ -714,9 +750,9 @@ func _hear(dt: float, post: int, dropped: float) -> void:
 				Sfx.play("splash", feet, vol - 4.0, 1.4)
 			else:
 				Sfx.play("step" if foot & 1 == 0 else "step2", feet, vol, 0.95 if post == Soldier.Post.PRONE else 1.0)
-	# the grenade's lever springing off as it leaves his hand
+	# the grenade's lever springing off as it leaves his hand (GrenadeHands says so for itself)
 	var throwing := s.act == Soldier.Act.THROW
-	if throwing and not _was_throw:
+	if grenade_hands == null and throwing and not _was_throw:
 		Sfx.play("spoon", feet + Vector3.UP * 1.4, -6.0)
 	_was_throw = throwing
 	# his hands on the magazine: out as the change begins, home as it ends

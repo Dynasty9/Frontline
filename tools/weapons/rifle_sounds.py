@@ -1,7 +1,7 @@
 """What's heard of a rifle worked in the player's own hands (assets/audio/sfx), cut from the game's own recordings: no new ones are fetched.
 
 A magazine pulled out of its well or driven home, an empty one on the ground, the M4's bolt let go on a new round and the AKM's
-hauled back and let fly; and a pistol: its report and its slide. Each is short and hard, and is heard at the very moment it happens (RifleReload).
+hauled back and let fly; a pistol: its report and its slide; and a grenade got ready and thrown. Each is short and hard, and is heard at the very moment it happens (RifleReload).
 
     pip install numpy
     python tools/weapons/rifle_sounds.py
@@ -44,6 +44,22 @@ def main() -> None:
     # the slide drawn back with his hand over it, and let fly on a new round: lighter and higher than a rifle's bolt
     write("own_slide_back", lay(0.22, (scrape(0.07, 1.35), 0, 0.3), (slowed(rack, 1.25), 0.06, 0.6), (slowed(clack, 1.2), 0.066, 0.4)), 0.6)
     write("own_slide_home", lay(0.24, (slowed(clack, 1.02), 0, 0.95), (slowed(rack, 1.22), 0.003, 0.85), (slowed(action, 1.15), 0.014, 0.4)), 0.85)
+
+    # a grenade: his glove at the pouch, the pin's wire dragged out of its hole with the ring ringing on it, the lever
+    # struck off by its spring, and his sleeve as his arm comes over
+    write("own_frag_up", lay(0.26, (rush(0.2, 300, 1800), 0, 0.5), (low(land, 500), 0.03, 0.35), (slowed(click, 0.7), 0.13, 0.12)), 0.35)
+    ring = fade(slowed(read("brass"), 1.7), 0.05, 0.12)
+    write("own_pin", lay(0.36, (scrape(0.05, 1.7), 0, 0.5), (slowed(click, 1.5), 0.045, 0.9), (ring, 0.05, 0.5), (ring, 0.13, 0.16)), 0.6)
+    write("own_spoon", lay(0.4, (slowed(click, 1.05), 0, 0.8), (fade(slowed(read("brass"), 0.95), 0.08, 0.16), 0.004, 0.75), (slowed(clack, 1.6), 0.002, 0.35)), 0.65)
+    write("own_throw", lay(0.36, (rush(0.3, 250, 1500), 0, 1.0), (rush(0.12, 900, 4200), 0.11, 0.3)), 0.5)
+
+
+def rush(seconds: float, lowest: float, highest: float) -> np.ndarray:
+    """Cloth and air: a soft rush of noise that swells and is gone."""
+    n = int(seconds * RATE)
+    hiss = np.random.default_rng(11).normal(size=n)
+    hiss = low(hiss, highest) - low(hiss, lowest)
+    return hiss / np.abs(hiss).max() * np.sin(np.pi * np.linspace(0, 1, n) ** 0.8) ** 2
 
 
 if __name__ == "__main__":

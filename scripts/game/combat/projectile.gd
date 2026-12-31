@@ -179,7 +179,7 @@ func on_spawned() -> void:
 		elif ptype in [ProjectileKind.ROCKET, ProjectileKind.ATGM, ProjectileKind.RECOILLESS, ProjectileKind.SAM]:
 			Sfx.play("launch", position, -2.0)
 			_unlit = _ignite_after() > 0.0  # (kicked out of its tube dark: see _burning)
-		elif ptype == ProjectileKind.FRAG and thrower_id != 0:
+		elif ptype == ProjectileKind.FRAG and thrower_id != 0 and not _from_these_hands():
 			_spoon_off()
 
 
@@ -1067,6 +1067,12 @@ var _seen_vel := Vector3.ZERO  # how fast it was seen to be going,
 var _bounce_wait := 0.0  # and how long since it was last heard to land
 var _wisp_t := 0.0
 var _hiss := -1.0  # (view) a smoke grenade: seconds since it began to burn
+
+
+## (view) Thrown by the soldier this player is, who saw and heard its lever go in his own hand (GrenadeHands).
+func _from_these_hands() -> bool:
+	var view: CommanderView = world.pilot.cview if world.pilot != null else null
+	return view != null and view.grenade_hands != null and is_instance_valid(view.s) and view.s.eid == thrower_id
 
 
 ## (view) The safety lever springs off as it leaves his hand.

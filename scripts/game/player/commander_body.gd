@@ -29,8 +29,6 @@ const SLIDE_START := 1.15  # of a sprint
 ## How high his eyes are for each `Soldier.Post`: where his player looks from
 ## (`CommanderView`), and so where his rounds are laid from.
 const EYE := {Soldier.Post.STAND: 1.62, Soldier.Post.CROUCH: 1.05, Soldier.Post.PRONE: 0.36}
-const THROW_NEAR := 8.0  # a grenade goes no nearer than this, and no further than THROW_FAR
-const THROW_FAR := 26.0
 const MELEE_REACH := 2.0  # how near a man must be for the butt of his rifle to reach him (m)
 const MELEE_CONE := 0.5  # and how square in front of him (the cosine off his look)
 const MELEE_CD := 0.8  # between strokes (s)
@@ -163,7 +161,8 @@ static func tick(s: Soldier, dt: float) -> void:
 		s.reload_t -= dt
 		if s.reload_t <= 0.0:
 			s._finish_reload()
-	if s.act != Soldier.Act.THROW and s.act != Soldier.Act.MELEE:
+	var full := HandGrenade.tick(s, inp, dt)  # (his hands: a grenade in them)
+	if not full and s.act != Soldier.Act.MELEE:
 		Sidearm.wanted(s, inp.has(PilotInput.SIDEARM) and s.life == Soldier.Life.ALIVE)
 	s.ctl_pull_t = Sidearm.PULL_KEPT if inp.has(PilotInput.FIRE) and not s.ctl_held else s.ctl_pull_t - dt
 	s.ctl_held = s.ctl_in != null and s.ctl_in.has(PilotInput.FIRE)
@@ -184,12 +183,13 @@ static func tick(s: Soldier, dt: float) -> void:
 	s.ctl_ran = moved and sprinting(inp) and s.hop_h <= 0.0
 	# his rifle coming up to his eye and going down again, as his player sees it
 	var up_time := Gunplay.aim_time(s.cur_weapon())
-	s.ctl_ads = move_toward(s.ctl_ads, 1.0 if inp.has(PilotInput.AIM) and s.reload_t <= 0.0 else 0.0, dt / up_time)
+	s.ctl_ads = move_toward(s.ctl_ads, 1.0 if inp.has(PilotInput.AIM) and s.reload_t <= 0.0 and not full else 0.0, dt / up_time)
 	s.ctl_bloom = maxf(0.0, s.ctl_bloom - dt * Gunplay.BLOOM_SETTLE)
 	if s.ctl_ran:
 		s.fire_t = maxf(s.fire_t, Gunplay.SPRINT_OUT)  # (the rifle's across him: round to fire first)
 	s.act = _act(s, inp, moved)
-	_use_weapon(s, inp, moved)
+	if not full:
+		_use_weapon(s, inp, moved)
 
 
 ## What he's seen doing this tick, from how he moved.
@@ -201,14 +201,18 @@ static func _act(s: Soldier, inp: PilotInput, moved: bool) -> Soldier.Act:
 	if moved and s.posture == Soldier.Post.PRONE:
 		# flat on his belly he crawls (a man walking prone is stood back up)
 		return Soldier.Act.CRAWL
+	if s.ctl_frag != null and s.ctl_frag.step >= HandGrenade.Step.ARM:
+		return Soldier.Act.THROW
 	if moved:
 		return Soldier.Act.RUN if sprinting(inp) else Soldier.Act.WALK
+	if s.ctl_frag != null and s.ctl_frag.busy():
+		return Soldier.Act.COOK
 	if s.reload_t > 0.0:
 		return Soldier.Act.RELOAD
 	return Soldier.Act.IDLE
 
 
-## His weapon: reload, a rifle-butt, a grenade, or the trigger.
+## His weapon: reload, a rifle-butt, or the trigger.
 static func _use_weapon(s: Soldier, inp: PilotInput, moved: bool) -> void:
 	var world := s.world
 	var w := s.cur_weapon()
@@ -227,9 +231,6 @@ static func _use_weapon(s: Soldier, inp: PilotInput, moved: bool) -> void:
 		s.melee_cd = world.time + MELEE_CD
 		s._begin_action("melee", 0.45, {"target": mark})
 		world.stat("commander_melee")
-		return
-	if inp.has(PilotInput.SMOKE) and s.frags > 0 and world.time >= s.grenade_cd:
-		_throw(s, inp)
 		return
 	var pulled := s.ctl_pull_t > 0.0 if w.has("semi") else inp.has(PilotInput.FIRE)
 	if pulled and s.fire_t <= 0.0 and s.reload_t <= 0.0:
@@ -459,19 +460,3 @@ static func man_struck(world: World, s: Soldier, from: Vector3, dir: Vector3, fa
 		best = hit[0]
 		out = [from + dir * (best + 0.1), o, hit[1]]
 	return out
-
-
-## A grenade where he is looking, no nearer than is safe and no further than
-## an arm can put one.
-static func _throw(s: Soldier, inp: PilotInput) -> void:
-	var world := s.world
-	var at: Vector3 = sight(s, inp, THROW_FAR)[0]
-	var flat := Defs.flat(at - s.position)
-	var dist := clampf(flat.length(), THROW_NEAR, THROW_FAR)
-	var dir := flat.normalized() if flat.length() > 0.1 else Defs.dir_of(inp.aim_yaw)
-	at = s.position + dir * dist
-	at.y = world.ground_y(at)
-	s.frags -= 1
-	s.grenade_cd = world.time + 1.5
-	s._begin_action("throw", 0.6, {"pos": at, "kind": "frag"})
-	world.stat("commander_frag")

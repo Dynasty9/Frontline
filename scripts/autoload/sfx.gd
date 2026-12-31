@@ -301,6 +301,11 @@ func _recipes() -> Array:
 		["own_pistol_2", SynthBattle.gun.bind(0.2, 0.7, 1800.0, 0.5)],
 		["own_slide_back", SynthBattle.mag.bind(false)],
 		["own_slide_home", SynthBattle.mag.bind(true)],
+		# and a grenade in it: got out of its pouch, the pin drawn, the lever flying off, his arm coming over
+		["own_frag_up", SynthBattle.step.bind(0.2)],
+		["own_pin", SynthBattle.mag.bind(false)],
+		["own_spoon", SynthBattle.spoon],
+		["own_throw", SynthBattle.step.bind(0.3)],
 		["own_action", SynthBattle.mag.bind(true)],
 		["own_tail", SynthBattle.far_gun],
 		["brass", SynthBattle.grenade_bounce],

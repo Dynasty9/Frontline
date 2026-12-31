@@ -404,6 +404,7 @@ var ctl_slide_t := 0.0  # (host) a slide on his hip out of a sprint: how long it
 var ctl_slide_dir := Vector3.ZERO  # and the way it carries him
 var ctl_held := false  # (host) the trigger was down last tick, and
 var ctl_pull_t := 0.0  # how long a pull of it is still good for (Sidearm.PULL_KEPT)
+var ctl_frag: HandGrenade = null  # (host) the grenade in his player's hand, once he's reached for one
 var ctl_ran := false  # (host) he was sprinting last tick (a crouch now is a slide)
 var detached := false  # under a direct order of his own until the squad is given one
 # Coming down by parachute (Paradrop.fall flies him; clients know it by Act.CHUTE).

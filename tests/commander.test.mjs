@@ -489,3 +489,33 @@ test("his pistol comes out, fires once a pull and keeps its own rounds", async (
   await hands({ sidearm: true }, 1.9);
   assert.equal((await us()).mag, 15, "loaded again");
 });
+
+test("he pulls the pin and throws a grenade the way he looks, or keeps it back while it burns", async () => {
+  await game.load({ scenario: "lineup", seed: 3, static: true });
+  await game.order(0, "drop", { pos: v3(...DROP) });
+  await game.step(DESCENT);
+  const us = async () => (await commanders(0)).find((s) => s.ctl !== 0);
+  const hands = async (more, seconds) => {
+    await game.order(0, "pilot_input", { aim_yaw: Math.PI, aim_pitch: 0.2, ...more });
+    await game.step(seconds);
+  };
+  const thrown = async () => (await game.stats()).counters.commander_frag ?? 0;
+  const before = await us();
+  assert.equal(before.frags, 2);
+  await hands({ smoke: true, fire: true }, 0.1);
+  await hands({ fire: true }, 0.3);
+  assert.equal(await thrown(), 0, "the pin first");
+  assert.equal((await us()).mag, before.mag, "and no hand for his rifle meanwhile");
+  await hands({}, 0.7);
+  assert.equal(await thrown(), 1, "away");
+  assert.equal((await us()).frags, 1);
+  await hands({}, 0.6);
+  await hands({ smoke: true }, 2.5);
+  assert.equal(await thrown(), 1, "held back");
+  assert.equal((await us()).frags, 1, "still in his hand");
+  await hands({}, 0.6);
+  assert.equal(await thrown(), 2, "thrown as he lets go");
+  assert.equal((await us()).frags, 0);
+  await hands({ smoke: true }, 1.5);
+  assert.equal(await thrown(), 2, "and that was the last");
+});
