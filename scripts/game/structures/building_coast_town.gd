@@ -450,7 +450,8 @@ static func minaret(k: BuildingKit, size: Vector3, col: Color) -> void:
 
 ## The kinds of Decor made here: "coast_far" (a house of the city past the
 ## edge of the map, `ex` its size), "coast_palm" (`ex` its height),
-## "coast_barrow", "coast_heap" (rubbish nobody collects, `ex` its size).
+## "coast_barrow", "coast_heap" (rubbish nobody collects, `ex` its size),
+## "coast_tyres" (a waist-high heap of tyres, dragged there to be set alight).
 static func dress(k: BuildingKit, kind: String, ex: Variant, rng: RandomNumberGenerator) -> void:
 	match kind:
 		"coast_far":
@@ -461,6 +462,28 @@ static func dress(k: BuildingKit, kind: String, ex: Variant, rng: RandomNumberGe
 			_barrow(k, rng)
 		"coast_heap":
 			_heap(k, float(ex), rng)
+		"coast_tyres":
+			_tyre_heap(k, rng)
+
+
+## Tyres thrown on a heap: laid two and three deep in the middle, the rest
+## leaning against it at every angle or rolled off to the side. (Wide enough
+## to be seen round the foot of the fire they feed.)
+static func _tyre_heap(k: BuildingKit, rng: RandomNumberGenerator) -> void:
+	for i: int in 17:
+		var out := sqrt(float(i) / 17.0) * 1.9 * rng.randf_range(0.85, 1.15)
+		var a := i * 2.4 + rng.randf_range(-0.4, 0.4)
+		var truck := rng.randf() < 0.3
+		var size := Vector2(0.25, 0.54) if truck else Vector2(0.16, 0.37)
+		# (thickness: half of what the ring is across its rubber)
+		var thick := (size.y - size.x) * 0.5
+		var leans := out > 0.7 and out < 1.5
+		var up := thick + maxf(0.0, 0.75 - out * 0.55) * rng.randf_range(0.5, 1.0)
+		var tip := rng.randf_range(0.5, 1.1) if leans else rng.randf_range(-0.16, 0.16)
+		if leans:
+			up = thick + sin(tip) * size.y * 0.75
+		var lie := Basis(Vector3.UP, -a) * Basis(Vector3.BACK, tip)
+		k.part(BuildingKit.ring(size.x, size.y), "rubber", Transform3D(lie, Vector3(cos(a) * out, up, sin(a) * out)), Color(0.055, 0.053, 0.05).lightened(rng.randf_range(0.0, 0.05)))
 
 
 ## A house too far off to be more than its shape, its paint and its windows.

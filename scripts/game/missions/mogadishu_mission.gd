@@ -458,6 +458,27 @@ func _after_dark(d: MissionDirector) -> void:
 	# down among them, along the street to the wreck
 	shots.append({"at": crash, "secs": 6.4, "up": 3.4, "fov": 48.0, "path": "0,0,0,30,-7,1.6;6.4,0,0,17,-6,1.42"})
 	scene(d, shots, ["The crash site", "3 October 1993  2210 hours", "Ninety men, no way out"])
+	_unharmed(d, birds, shots)
+
+
+## The aircraft in a film come through it: one brought down half way would fall
+## in front of the camera, and the player couldn't have done a thing about it.
+## Once it's over they can be lost again.
+func _unharmed(d: MissionDirector, flying: Array[Vehicle], shots: Array) -> void:
+	var secs := 0.0
+	for shot: Dictionary in shots:
+		secs += float(shot.secs)
+	for v: Variant in flying:
+		if not _live(v):
+			continue
+		var bird := v as Vehicle
+		var was := bird.max_hp
+		bird.max_hp = CHARMED
+		bird.hp = CHARMED
+		d.after(secs + 1.0, func() -> void:
+			if _live(bird):
+				bird.max_hp = was
+				bird.hp = was)
 
 
 ## One Black Hawk goes in, in the dark, with what they've run out of.

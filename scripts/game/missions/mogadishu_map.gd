@@ -409,7 +409,7 @@ static func _dress(mg: MapGen, decor: Array, rng: RandomNumberGenerator) -> void
 	_pitches(mg, decor, rng)
 	for heaps: Array in TYRES.values():
 		for p: Vector3 in heaps:
-			_put(mg, decor, "oil_tyres", p, p.x, 0.0)
+			_put(mg, decor, "coast_tyres", p, p.x)
 	# (thorn and dry weed along the foot of every wall nobody sweeps)
 	for i: int in 7000:
 		var p := Vector3(rng.randf_range(-248.0, 248.0), 0, rng.randf_range(-248.0, 248.0))
