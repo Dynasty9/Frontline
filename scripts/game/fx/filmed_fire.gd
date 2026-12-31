@@ -10,12 +10,16 @@ extends MultiMeshInstance3D
 ## Sheets are ranked: from far off only the lowest ranks are drawn, wider
 ## (film_fire.gdshader works that out from how big the flame is on the screen).
 
-const MOST := 10
+const MOST := 7
 ## A fire's sheets by how much of the film's width each shows (`narrow` to
 ## `wide`), how far a tongue draws in to a point (`torn`, 0 to 1) and how tall
 ## it stands for its width (`tall`).
 const BLAZE := {"narrow": 0.45, "wide": 0.95, "torn": 0.25, "tall": 1.05}
 const TONGUE := {"narrow": 0.28, "wide": 0.55, "torn": 0.8, "tall": 1.25}
+
+## The film's two maps, held from the first fire on: let go with the last of one
+## lot of fires, they'd be read off the disk again as the next one was lit.
+static var _maps := {}
 
 ## Whether it burns.
 var emitting := false:
@@ -55,10 +59,16 @@ func _init() -> void:
 	material_override = ShaderMaterial.new()
 	(material_override as ShaderMaterial).shader = load("res://scripts/shaders/film_fire.gdshader")
 	for map: String in ["color", "shape"]:
-		_say(StringName(map + "_map"), load(FilmedBlasts.FOLDER + FilmedBlasts.BURN + "_" + map + ".webp"))
+		_say(StringName(map + "_map"), _film_map(map))
 	_say(&"wind", Fires.WIND)
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	visibility_range_end = 1400.0
+
+
+static func _film_map(map: String) -> Texture2D:
+	if not _maps.has(map):
+		_maps[map] = load(FilmedBlasts.FOLDER + FilmedBlasts.BURN + "_" + map + ".webp")
+	return _maps[map]
 
 
 func _say(what: StringName, value: Variant) -> void:
@@ -134,9 +144,9 @@ func creep(r: float, low: float, high: float, burn: ShaderMaterial, rises: Calla
 func _climb(ext: Vector3) -> void:
 	var across := maxf(minf(ext.x, ext.z), 0.3)
 	# (standing out as far as the leaves do, or they'd hide it)
-	_say(&"bulk", minf(across * 2.4, 3.4))
+	_say(&"bulk", minf(across * 2.0, 2.8))
 	var span := clampf(1.6 + ext.y * 1.1 + across * 0.6, 1.4, 6.0)
-	var count := clampi(roundi(6.0 + ext.y * across * 3.2), 8, 18)
+	var count := clampi(roundi(6.0 + ext.y * across * 2.2), 7, 13)
 	multimesh.instance_count = count
 	for i: int in count:
 		var up := (float(i) + randf()) / float(count)
@@ -159,7 +169,7 @@ func _lay_out(ext: Vector3) -> void:
 	# (half as much fuel again behind the same front stands it higher, a lick
 	# out of a window only a little way up the wall)
 	var span := clampf(1.2 + 2.3 * sqrt(along * across), 1.3, 6.5)
-	var count := clampi(roundi(along * 2.0 / (span * 0.17)), 4, MOST)
+	var count := clampi(roundi(along * 2.0 / (span * 0.22)), 3, MOST)
 	multimesh.instance_count = count
 	for i: int in count:
 		var u := (float(i) + randf_range(0.2, 0.8)) / float(count) * 2.0 - 1.0
