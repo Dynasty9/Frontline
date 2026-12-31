@@ -42,6 +42,7 @@ var _roads_img: Image  # the biome map with the road field packed in (BlockedJob
 var _wear := PackedByteArray()  # the wear map (BlockedJob.wear), RGBA a metre
 var _water := PackedByteArray()  # the water's mask (RGBA a metre), for what grows and lies along it (Waterside)
 var waterside: Waterside
+var turf: Turf  # the short turf round an eye near the ground
 var wear_tex: ImageTexture
 var canopy_img: Image
 var _shrub_noise := FastNoiseLite.new()
@@ -109,7 +110,9 @@ func _ready() -> void:
 	# (FL_GRASS_PACK=0: every number to the pixels a float of its own, to compare)
 	if OS.get_environment("FL_GRASS_PACK") != "0":
 		ground_map += "#define GRASS_PACKED\n#define PROBE_V_LOCAL\n"
-	mat.shader = CloudShadow.make(MapDims.shader(_cost_defines() + ground_map + GRASS_SHADER), CloudShadow.BACKLIGHT | CloudShadow.NO_SPECULAR | CloudShadow.FOLD | probes)
+	var code := _cost_defines() + ground_map + GRASS_SHADER
+	var light := CloudShadow.BACKLIGHT | CloudShadow.NO_SPECULAR | CloudShadow.FOLD | probes
+	mat.shader = CloudShadow.make(MapDims.shader(code), light)
 	if _light_map() and atmo != null and atmo.world != null:
 		var gl := GrassLight.new()
 		gl.name = "GrassLight"
@@ -123,6 +126,9 @@ func _ready() -> void:
 		var cols: Array = Biomes.GRASS[country]
 		for k in 4:
 			mat.set_shader_parameter(["base_col", "mid_col", "tip_col", "dry_col"][k], cols[k])
+	turf = Turf.new()
+	turf.setup(self, code, light)
+	add_child(turf)
 	# (reeds: the grass's shader in a rush's own dark, bluish green, its tips
 	# browning rather than curing to straw)
 	reed_mat = ShaderMaterial.new()
@@ -134,6 +140,8 @@ func _ready() -> void:
 	reed_mat.set_shader_parameter("dry_col", Color(0.4, 0.33, 0.19))
 	reed_mat.set_shader_parameter("wind", 0.2)
 	reed_mat.set_shader_parameter("grass_reach", REED_REACH)
+	reed_mat.set_shader_parameter("thin_from", 8.0)
+	reed_mat.set_shader_parameter("thin_to", 50.0)
 	if country == Biomes.MARSH:
 		# (a fen's common reed stands tawny most of the year, this summer's
 		# shoots a dull grey green among last year's bleached stems)
@@ -156,6 +164,7 @@ func _ready() -> void:
 
 func set_deform(t: Texture2DArray) -> void:
 	mat.set_shader_parameter("deform_tex", t)
+	turf.mat.set_shader_parameter("deform_tex", t)
 	reed_mat.set_shader_parameter("deform_tex", t)
 	bush_mat.set_shader_parameter("deform_tex", t)
 	if woodland:
@@ -166,11 +175,13 @@ func set_deform(t: Texture2DArray) -> void:
 ## Snow drifted against walls and hedges (SnowDrift): the grass in a drift is buried.
 func set_drift(t: Texture2D) -> void:
 	mat.set_shader_parameter("drift_tex", t)
+	turf.mat.set_shader_parameter("drift_tex", t)
 	reed_mat.set_shader_parameter("drift_tex", t)
 
 
 func set_trench_mask(t: Texture2D) -> void:
 	mat.set_shader_parameter("trench_mask", t)
+	turf.mat.set_shader_parameter("trench_mask", t)
 	reed_mat.set_shader_parameter("trench_mask", t)
 	bush_mat.set_shader_parameter("trench_mask", t)
 	if woodland:
@@ -287,7 +298,7 @@ func _warm_kinds(camera: Camera3D) -> void:
 		reach = clampf((eye.y - atmo.world.ground_y(eye)) / -ahead.y, 4.0, 150.0)
 	var at := eye + ahead * reach
 	at.y = atmo.world.ground_y(at)
-	var pairs: Array = [[clump, mat, false], [reed, reed_mat, false], [bush, bush_mat, true], [stone, stone_mat, true], [stone, stone_mat, false]]
+	var pairs: Array = [[clump, mat, false], [turf.meshes[0], turf.mat, false], [reed, reed_mat, false], [bush, bush_mat, true], [stone, stone_mat, true], [stone, stone_mat, false]]
 	if woodland:
 		for i in mini(woodland.meshes.size(), woodland.materials.size()):
 			pairs.append([woodland.meshes[i], woodland.materials[i], false])
@@ -345,6 +356,8 @@ func _view_process(dt: float) -> void:
 	if _warm_frames != 0:
 		_warm_kinds(camera)
 	_stream(camera.global_position)
+	if level == 2 and atmo.world.loaded:
+		turf.follow(camera.global_position, atmo.world.ground_y(camera.global_position))
 	_stone_shadow_t -= dt
 	if _stone_shadow_t <= 0.0:
 		_stone_shadow_t = 0.25
@@ -443,6 +456,8 @@ func _lay_out() -> void:
 	if not partial:
 		_clear()
 		return
+	if turf != null:
+		turf.regrow(dirty)
 	_generation += 1  # (the chunks being placed from the old maps are placed again)
 	_in_flight.clear()
 	_placed.clear()
@@ -578,6 +593,16 @@ static func _run_jobs(jobs: Array[ChunkJob]) -> void:
 ## replace the originals while it runs).
 func _job_for(cell: Vector2i) -> ChunkJob:
 	var j := ChunkJob.new()
+	ground_for(j, cell)
+	j.clutter = GroundClutter.sources_near(atmo.world, cell)
+	if woodland:
+		j.trees = Woodland.trees_near(self, cell)
+		j.wood_aabbs = woodland.aabbs
+	return j
+
+
+## What the ground is like, for a job that grows something on it.
+func ground_for(j: ChunkJob, cell: Vector2i) -> void:
 	var w := atmo.world
 	j.cell = cell
 	j.generation = _generation
@@ -595,7 +620,6 @@ func _job_for(cell: Vector2i) -> ChunkJob:
 	j.surface = atmo._surface_img
 	j.detail = atmo._detail_img
 	j.habitat = atmo._habitat
-	j.clutter = GroundClutter.sources_near(w, cell)
 	j.roads = _roads_img
 	j.wear = _wear
 	j.water = _water
@@ -612,10 +636,6 @@ func _job_for(cell: Vector2i) -> ChunkJob:
 	j.noise = FastNoiseLite.new()
 	j.noise.seed = _shrub_noise.seed
 	j.noise.frequency = _shrub_noise.frequency
-	if woodland:
-		j.trees = Woodland.trees_near(self, cell)
-		j.wood_aabbs = woodland.aabbs
-	return j
 
 
 func _clear() -> void:
@@ -632,6 +652,8 @@ func _clear() -> void:
 	_in_flight.clear()
 	_placed.clear()
 	_running.clear()
+	if turf != null:
+		turf.clear()
 	_center = Vector2i(999999, 999999)
 
 
@@ -1719,6 +1741,10 @@ func _make_clump() -> ArrayMesh:
 		for index: int in [0, 1, 2, 1, 3, 2, 2, 3, 4]:
 			st.set_normal(Vector3.UP)
 			st.set_uv(Vector2(0.5, heights[index]))
+			# (how far each corner stands out from the blade's middle: under the
+			# eye the shader draws it in to a real blade's width)
+			var off: Vector3 = [-side, side, side * -0.65, side * 0.65, Vector3.ZERO][index]
+			st.set_uv2(Vector2(off.x, off.z))
 			st.add_vertex(points[index])
 	# (each blade's corners shared by its triangles: 150 vertices for the
 	# graphics card to place, not 270, a clump a square metre for 100 m round)
@@ -1863,6 +1889,8 @@ uniform vec3 tip_col : source_color = vec3(0.38, 0.45, 0.23);
 uniform vec3 dry_col : source_color = vec3(0.55, 0.49, 0.3);
 uniform vec3 head_col : source_color = vec3(0.3, 0.2, 0.12);  // (a reed's seed head)
 uniform float wind = 0.11;
+uniform float thin_from = 2.5;  // a blade is drawn at its real width nearer than this (m)
+uniform float thin_to = 9.0;  // and as broad as it's modelled, to show from a height, past this
 uniform float grass_reach = 75.0;  // where the last blades stand (Grass.GRASS_REACH)
 uniform sampler2DArray scar : filter_linear, repeat_disable;
 uniform sampler2D drift_tex : hint_default_black, filter_linear, repeat_disable;  // (SnowDrift)
@@ -1899,6 +1927,17 @@ varying float cloud_v;  // the sunlight the clouds let through at the blade
 varying vec4 fat_a;  // (eight more numbers a corner, to price what each costs)
 varying vec4 fat_b;
 #endif
+// over how many metres it shrinks away at its reach, how far apart one tuft
+// does it from the next, and how far a tuft is laid over (Turf's is a hand high)
+#ifdef TURF
+#define BAND 7.0
+#define JITTER 4.0
+#define LAID 0.05
+#else
+#define BAND 30.0
+#define JITTER 12.0
+#define LAID 0.35
+#endif
 #define PROBE_V_SKIP gone
 #ifndef PROBE_AT_CORNER
 #define PROBE_V_AT o
@@ -1923,8 +1962,8 @@ void vertex() {
 	// A tuft shrunk away altogether is drawn as nothing and skips the rest
 	// (its texture reads and its light probes): the tufts between the reach
 	// and the end of their patch's range, drawn but no longer standing
-	float far = distance(o, CAMERA_POSITION_WORLD) + (fract(rnd * 13.71) - 0.5) * 12.0;
-	bool gone = far >= grass_reach - 6.0;
+	float far = distance(o, CAMERA_POSITION_WORLD) + (fract(rnd * 13.71) - 0.5) * JITTER;
+	bool gone = far >= grass_reach - JITTER * 0.5;
 #ifdef COST_NOVERT
 	VERTEX *= gone ? 0.0 : 1.0;
 	ground_v = vec4(0.0);
@@ -1948,9 +1987,9 @@ void vertex() {
 		cloud_v = cloud_sun(o);
 #endif
 #endif
-		// (a reed is broader than life to show from a commander's height: close by
-		// it would be a lath, so there it thins to a stem. Grass has no UV2.)
-		VERTEX.xz -= UV2 * 0.5 * (1.0 - smoothstep(8.0, 50.0, distance(o, CAMERA_POSITION_WORLD)));
+		// (a blade is broader than life to show from a commander's height, and a
+		// reed more so: close by it would be a lath, so there it's drawn in)
+		VERTEX.xz -= UV2 * 0.5 * (1.0 - smoothstep(thin_from, thin_to, distance(o, CAMERA_POSITION_WORLD)));
 		// shell holes and blast scars flatten and scorch the grass
 		vec2 at = (o.xz + __MAP_HALF__) / __MAP_SIZE__;
 		// what the ground under the clump says: its scars, whether a trench has
@@ -1986,8 +2025,12 @@ void vertex() {
 		// buried under the earth thrown out; at the edge of it a tussock still
 		// stands here and there, its blades caked with soil
 		VERTEX *= 1.0 - smoothstep(0.32, 0.72, marks.b + (rnd - 0.5) * 0.55);
-		VERTEX *= 1.0 - smoothstep(grass_reach - 30.0, grass_reach - 6.0, far);
+		VERTEX *= 1.0 - smoothstep(grass_reach - BAND, grass_reach - JITTER * 0.5, far);
+#ifdef TURF
+		float edge = 0.0;
+#else
 		float edge = smoothstep(grass_reach - 60.0, grass_reach - 6.0, far);
+#endif
 		// nothing grows in a trench
 		if (trenched > 0.1) {
 			VERTEX *= 0.0;
@@ -2015,7 +2058,7 @@ void vertex() {
 		// each tuft laid over its own way and as far as it was (trodden, rained
 		// on, grown towards the light), so the one clump never stands twice alike
 		float lay = rnd * 43.7;
-		VERTEX.xz += vec2(cos(lay), sin(lay)) * fract(rnd * 7.31) * 0.35 * h * h;
+		VERTEX.xz += vec2(cos(lay), sin(lay)) * fract(rnd * 7.31) * LAID * h * h;
 		float t = TIME * 1.7 + o.x * 0.21 + o.z * 0.13;
 		float gust = 0.6 + 0.4 * sin(TIME * 0.35 + o.x * 0.02 + o.z * 0.015);
 		float sway = (sin(t) + 0.45 * sin(t * 2.7 + 1.3)) * wind * gust * h * h;
