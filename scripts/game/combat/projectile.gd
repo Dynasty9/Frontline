@@ -606,7 +606,11 @@ func _atgm(dt: float) -> void:
 	elif life_t > 7.0 or position.distance_to(target) < 0.8:
 		boom = np
 	if boom != Vector3.INF:
-		world.combat.explode(boom, {"dmg": 90.0, "radius": 3.5, "fling": 7.0, "at": 520.0, "dir": vel.normalized(), "top": vel.y < -0.3, "track": 0.25, "src": src, "team": team, "by": by, "size": 1.1, "struct_mult": 2.0})
+		var blast := {"dmg": 90.0, "radius": 3.5, "fling": 7.0, "at": 520.0, "dir": vel.normalized(), "top": vel.y < -0.3, "track": 0.25, "src": src, "team": team, "by": by, "size": 1.1, "struct_mult": 2.0}
+		var hull := world.combat.ent_of(r.get("collider")) as Vehicle
+		if hull != null and hull.is_tracked() and hull.weight() >= 2:
+			blast["hull_normal"] = r.normal  # (it bursts on her plate: no earth is thrown up)
+		world.combat.explode(boom, blast)
 		world.despawn(self)
 		return
 	position = np

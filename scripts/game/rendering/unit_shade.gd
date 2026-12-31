@@ -267,29 +267,29 @@ func _gather(origin: Vector2, eye: Vector3) -> void:
 	var later_ids := PackedInt64Array()
 	var near2 := NEAR * NEAR
 	var terrain := world.terrain
-	for e: Variant in world.soldiers:
+	# Most of an army is off the grid: the men inside it, still there, alive or
+	# down and on their feet rather than riding, are found from their rows in
+	# one call (in the army's order), and only they are looked at here.
+	var men := world.soldiers
+	var rows := world.soldier_rows()
+	for k: int in SoldierBody.shade_near(rows, lo, hi):
+		var e: Variant = men[k]
 		if not is_instance_valid(e):
 			continue
 		var s: Soldier = e
-		# where he stands first: most of an army is off the grid, and the rest
-		# of the test is the same whichever part of it turns him away
 		var p := s.position
-		if p.x < lo.x or p.z < lo.y or p.x > hi.x or p.z > hi.y:
-			continue
-		if s.gone or s.life == Soldier.Life.DEAD or s.life == Soldier.Life.HIDDEN or s.riding != null:
-			continue
-		# (_ground, without the call: this is the walk over every man)
+		# (_ground, without the call)
 		if p.y - (terrain.deform_at(p) if terrain else 0.0) > ABOVE:
 			continue
 		if eye.distance_squared_to(p) < near2:
 			_near.append(s)
 			_hull.append(Vector3.ZERO)
-			_slots.append(s.body.slot())
+			_slots.append(rows[k])
 			_ids.append(s.get_instance_id())
 		else:
 			later.append(s)
 			later_hull.append(Vector3.ZERO)
-			later_slots.append(s.body.slot())
+			later_slots.append(rows[k])
 			later_ids.append(s.get_instance_id())
 	_runs[0] = _near.size()
 	var later_men := later.size()
