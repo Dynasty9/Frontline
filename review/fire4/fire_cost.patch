@@ -1,0 +1,26 @@
+diff --git a/scripts/game/fx/ash_fall.gd b/scripts/game/fx/ash_fall.gd
+index 530c83c..9fb591d 100644
+--- a/scripts/game/fx/ash_fall.gd
++++ b/scripts/game/fx/ash_fall.gd
+@@ -41,7 +41,7 @@ func _init(effects: Vfx) -> void:
+ 
+ ## Whether this computer draws it: the browser and the lowest effects go without.
+ static func wanted() -> bool:
+-	return not Vfx.gl and Settings.fx_mult() > 0.4
++	return not OS.get_environment("FL_FIRE_COST").contains("noash") and not Vfx.gl and Settings.fx_mult() > 0.4
+ 
+ 
+ ## Which fires are near enough, a few times a second.
+diff --git a/scripts/game/fx/filmed_fire.gd b/scripts/game/fx/filmed_fire.gd
+index 9780f36..fb4d1dd 100644
+--- a/scripts/game/fx/filmed_fire.gd
++++ b/scripts/game/fx/filmed_fire.gd
+@@ -62,7 +62,7 @@ func _init() -> void:
+ 		_say(StringName(map + "_map"), _film_map(map))
+ 	_say(&"wind", Fires.WIND)
+ 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+-	visibility_range_end = 1400.0
++	visibility_range_end = 0.01 if OS.get_environment("FL_FIRE_COST").contains("noflames") else 1400.0
+ 
+ 
+ static func _film_map(map: String) -> Texture2D:
