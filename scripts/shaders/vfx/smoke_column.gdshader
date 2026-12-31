@@ -196,7 +196,7 @@ void fragment() {
 		float k = fract(size);
 		float grain = exp2(-floor(size)) * 0.2;
 		// young smoke is solid to its edge; further up the air gets into it
-		float torn = mix(2.4, 4.0, u);
+		float torn = mix(3.1, 4.4, u);
 		// (its head as it first climbs, and its foot when the fire is out)
 		float cut = u * u * 1.15 + smoothstep(0.7, 1.0, u) * 2.6 + smoothstep(reach.y - r * 1.6, reach.y, h) * 3.5
 			+ (1.0 - smoothstep(reach.x, reach.x + r * 1.6, h)) * 3.5 * step(0.01, reach.x);
