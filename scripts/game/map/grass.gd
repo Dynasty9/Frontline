@@ -53,6 +53,8 @@ var _blocked := PackedByteArray()
 var _wash := PackedFloat32Array()  # the helipads, for the grass round them (wash_at)
 var _bounds := {}  # local terrain heights for chunks still waiting to be built
 var _built := {}  # Vector2i -> Array of nodes
+var built_total := 0  # (chunks made and let go since the start: PerfRun's trace)
+var freed_total := 0
 var _stones: Dictionary[Vector2i, MultiMeshInstance3D] = {}  # each built chunk's stones, if it has any (_shade_stones)
 var _stale := {}  # Vector2i -> Array of nodes: a changed chunk's old grass, shown till its new grass is made
 var _center := Vector2i(999999, 999999)
@@ -475,6 +477,7 @@ func _stream(pos: Vector3) -> void:
 				node.queue_free()
 			_built.erase(key)
 			_stones.erase(key)
+			freed_total += 1
 	for key: Vector2i in _stale.keys():
 		if absi(key.x - center.x) > REACH + 2 or absi(key.y - center.y) > REACH + 2:
 			_free_stale(key)
@@ -1511,6 +1514,7 @@ func _finish(job: ChunkJob) -> void:
 	if absi(c.x - _center.x) > REACH + 2 or absi(c.y - _center.y) > REACH + 2:
 		return  # (the camera has gone on: queued again if it comes back)
 	_built[c] = _nodes_for(job)
+	built_total += 1
 	_free_stale(c)
 
 
@@ -1630,6 +1634,11 @@ static func instance_buffer(xf: Array, cd: Array) -> PackedFloat32Array:
 	return buf
 
 
+## (measuring, FL_GRASS_FADE=0: patches come and go at their reach at once,
+## with no stretch of fading in between)
+static var RANGE_FADE := OS.get_environment("FL_GRASS_FADE") != "0"
+
+
 ## (`label`: the node's name, so a draw census can tell blades from bushes)
 func _mm(mesh: Mesh, m: Material, xf: Array, cd: Array, vis: float, label := &"") -> MultiMeshInstance3D:
 	var mm := MultiMesh.new()
@@ -1667,7 +1676,7 @@ func _mm(mesh: Mesh, m: Material, xf: Array, cd: Array, vis: float, label := &""
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.visibility_range_end = vis
 	mi.visibility_range_end_margin = 12.0
-	mi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+	mi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF if RANGE_FADE else GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
 	if label != &"":
 		mi.name = label
 	add_child(mi, label != &"")  # (readable names: Blades2, not @MultiMeshInstance3D@123)

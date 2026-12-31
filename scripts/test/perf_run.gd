@@ -30,6 +30,9 @@ var _physics: Array[float] = []
 var _render_cpu: Array[float] = []
 var _render_gpu: Array[float] = []
 var _process_ms: Array[float] = []
+# (FL_PERF_FRAMES, frame_trace.gd: loaded once a run is measured, since it names
+# the game's classes and this script is on the way to the menu)
+var _trace: RefCounted = null
 var _anatomy: Node = null  # frame_anatomy.gd: the frame split by the engine's phases
 
 
@@ -494,6 +497,8 @@ func _sample_frame() -> void:
 			_render_gpu.append(RenderingServer.viewport_get_measured_render_time_gpu(viewport))
 			_process_ms.append(Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0)
 			_physics.append(Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0)
+		if _trace != null:
+			_trace.call("frame", world, main.get_viewport(), Time.get_ticks_msec() - _t0, (frame_now - _frame_us) / 1000.0)
 	_frame_us = frame_now
 
 
@@ -503,6 +508,8 @@ func _start() -> void:
 	_started = true
 	if OS.has_environment("FL_DEBUG_GRASS_KINDS"):
 		_grass_kinds()
+	if OS.has_environment("FL_PERF_FRAMES") and world.has_view:
+		_trace = (load("res://scripts/test/frame_trace.gd") as GDScript).new()
 	Engine.time_scale = 1.0
 	_t0 = Time.get_ticks_msec()
 	_frames = Engine.get_frames_drawn()
@@ -544,6 +551,8 @@ func _report() -> void:
 	for s: Variant in world.soldiers:
 		if s.life != s.Life.DEAD:
 			alive += 1
+	if _trace != null:
+		_trace.call("write", OS.get_environment("FL_PERF_FRAMES"))
 	print("PERF fps=%.1f server_tick_ms=%.2f entities=%d soldiers_alive=%d total_soldiers=%d vehicles=%d" % [fps, world.tick_ms, world.entities.size(), alive, world.soldiers.size(), world.vehicles.size()])
 	print("PERF systems_ms=", JSON.stringify(world.prof))
 	print("PERF nested_total_ms=", JSON.stringify(world.measured_details))
