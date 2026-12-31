@@ -6463,3 +6463,34 @@ change: there wasn't time in this run to split `_emit` and measure it. Next:
 let `Bake.commit` hand back between the meshes it writes (`Mats.breathe`, as
 the truck tilt does) and time each slice before and after, as #1381 did.
 Rendered spikes were not measured: no reference PC was reachable from this run.
+
+## Update: scenery construction's CI spikes are spread over the battle (main at 82a5d89, 31 December, morning)
+
+**The hitch guard on CI**, the last 14 battles: scenery construction's worst
+frame was 57 to 92 ms in 11 of them, and it came at a different moment each
+time (27, 35, 51, 66, 66, 76, 105, 114, 116, 160, 193, 197, 232 and 236 s).
+So no single moment of the battle explains it. Street furniture's worst was
+41 to 68 ms in 8 of them, always in the first 60 s (#1401 works on that).
+Vehicle models reached 37 to 55 ms three times (4.3 s, 176 s, 210 s).
+
+**On this machine** (cloud, 2 cores, 8 GB, Godot 4.8, native extension built
+with the installed stable cargo), the hitch guard's battle at 1024 m,
+`--local-server --map-size=1024 --team=-1 --seed=3 --hitch-ms=30
+--quit-after=200`, dummy renderer under xvfb, the hitch guard's memory
+settings, `FL_DEBUG_SLOW_BUILD=1`, one run. It reached only 142 s in nine
+minutes:
+
+| battle time | worst scenery frame | made of |
+| --- | --- | --- |
+| 2 to 131 s | 21.0 ms at 10.6 s | in view 19.6 |
+| 131.3 s | 114.0 ms | slicing 107.5: one `SLICE GAP` of 103.8 ms between `Bake.commit`'s `_emit` and a shadow proxy's `lod_surface` |
+| 131.6 to 142 s | every view system at once, frames up to 97 s | the machine out of memory |
+
+The 104 ms stretch came 0.3 s before the memory swamp, like the 117 ms frame
+at 178 s on 30 December (seven seconds before its swamp). So both are most
+likely this machine, not the code, and neither was changed. No code change.
+Next: CI's spikes need CI's own log (`FL_HITCH_LOG`, uploaded only when the
+guard fails) or a machine with the memory for the 2048 m battle, run with
+`FL_DEBUG_SLOW_BUILD=1`, to see which kind of piece or step each 60 ms frame
+is. Rendered spikes were not measured: no reference PC was reachable from
+this run.
