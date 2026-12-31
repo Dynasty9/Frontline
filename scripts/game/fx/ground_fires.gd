@@ -161,7 +161,7 @@ func _ground_fire_flames(h: Node3D, r: float, fuel: float, oily: bool) -> void:
 		var burn: MeshInstance3D = h.get_meta(&"burn")
 		var at := h.global_position
 		film.position.y = -0.25
-		film.creep(r, 0.25 + 0.4 * fuel if fuel >= GRASS_FLAME_FUEL else 0.0, 0.5 + 2.2 * fuel if fuel >= GRASS_FLAME_FUEL else 0.7, burn.material_override as ShaderMaterial, func(way: Vector2) -> float:
+		film.creep(r, 0.25 + 0.4 * fuel if fuel >= GRASS_FLAME_FUEL else 0.3, 0.8 + 2.2 * fuel if fuel >= GRASS_FLAME_FUEL else 1.2, burn.material_override as ShaderMaterial, func(way: Vector2) -> float:
 			var out := Vector3(way.x, 0.0, way.y) * r
 			return (vfx.world.ground_y(at + out) - vfx.world.ground_y(at)) / r if vfx.world else 0.0)
 		return

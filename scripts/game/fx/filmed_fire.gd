@@ -113,7 +113,7 @@ func pool(r: float) -> void:
 
 
 ## A line of fire creeping out to `r` through grass or brush, its flames
-## `low` to `high` metres tall (`low` 0: only here and there), along the front the burnt ground draws
+## `low` to `high` metres tall, along the front the burnt ground draws
 ## (`burn`, its material); `rises(way)` is how steeply the ground climbs along it.
 func creep(r: float, low: float, high: float, burn: ShaderMaterial, rises: Callable) -> void:
 	clean()
@@ -135,7 +135,7 @@ func creep(r: float, low: float, high: float, burn: ShaderMaterial, rises: Calla
 		var rich := clampf(0.5 + thick.get_noise_2dv(way) * 1.3 + randf_range(-0.22, 0.22), 0.0, 1.0)
 		var steep: float = rises.call(way)
 		# (one with no flame to speak of is left out, not drawn as a speck)
-		var tall := lerpf(low, high, pow(rich, 1.5))
+		var tall := lerpf(low, high, pow(rich, 1.2))
 		_flame(i, Vector3(way.x, steep, way.y), tall if tall > 0.12 else 0.0001, BLAZE if rich > 0.5 else TONGUE, _rank(i, count))
 	var reach := r * 1.6 + high
 	_filled(AABB(Vector3(-reach, -r - 1.0, -reach), Vector3(reach * 2.0, r * 2.0 + high + 2.0, reach * 2.0)))
@@ -162,7 +162,7 @@ func _climb(ext: Vector3) -> void:
 
 ## Flames along the box's length, broad ones for a broad fire, none in line.
 func _lay_out(ext: Vector3) -> void:
-	_say(&"bulk", minf(minf(ext.x, ext.z) * 1.3, 1.1))
+	_say(&"bulk", minf(minf(ext.x, ext.z) * 1.1, 0.9))
 	var along := maxf(ext.x, ext.z)
 	if ext.y > along * 0.95 and ext.y > 1.2:
 		_climb(ext)

@@ -86,7 +86,7 @@ void vertex() {
 	float a = mix(hash(own + turn * 1.37), hash(own + (turn + 1.0) * 1.37), next);
 	float b = mix(hash(own + turn * 2.71 + 5.0), hash(own + (turn + 1.0) * 2.71 + 5.0), next);
 	float c = mix(hash(own + turn * 3.17 + 9.0), hash(own + (turn + 1.0) * 3.17 + 9.0), next);
-	float life = lick ? smoothstep(0.0, 0.3, age) * (1.0 - smoothstep(0.55, 1.0, age)) : 1.0;
+	float life = lick ? smoothstep(0.0, 0.25, age) * (1.0 - smoothstep(0.65, 1.0, age)) : 1.0;
 	float self = lick ? own + turn : own;
 	vec3 foot = MODEL_MATRIX[3].xyz;
 	vec2 axis = vec2(cos(own * 5.0 + a), sin(own * 5.0 + a));
@@ -128,8 +128,10 @@ void vertex() {
 	broad = lick ? broad * mix(0.3, 1.0, sqrt(life)) : max(broad, height * grown * 0.3 * COLOR.a);
 	// (nor does one lie down: sunk low, it is as much narrower)
 	broad = min(broad, max(span * 0.45, 0.03));
-	// (a flame no thicker than a pole can't stand as tall as a tree)
-	span = min(span, broad * 4.5);
+	// (a flame no thicker than a pole can't stand as tall as a tree. A lick is
+	// as tall as it is and filled out to it: held to its width, grass fires all but went out)
+	broad = lick ? max(broad, span * 0.24) : broad;
+	span = min(span, broad * 5.0);
 	v_size = vec4(broad, line ? broad * 0.45 : (bed.y > 0.0 ? min(broad * 0.75, bed.y) : broad * 0.75), max(span, 0.001), self);
 	v_axis = axis;
 	v_foot = foot;
@@ -236,7 +238,7 @@ void fragment() {
 		if (high <= 0.0 || high >= 1.0) {
 			continue;
 		}
-		float over = dot(p.xz, right) - (hash(own + 13.0) - 0.5) * broad * 1.1 * abs(place);
+		float over = dot(p.xz, right) - (hash(own + 13.0) - 0.5) * broad * 0.8 * abs(place);
 		// (its top sways as the air rolls past, all of a piece)
 		over += (textureLod(noise_tex, vec2(own * 0.31, high * 0.1 - TIME * 0.2 / sqrt(max(span, 0.2))), 4.0).r - 0.5) * high * span * 0.3;
 		vec2 at = vec2(over / (broad * narrow), high);
@@ -253,6 +255,9 @@ void fragment() {
 			curl *= 0.012 * v_near / max(span, 1.0);
 		}
 		vec4 flame = slice_at(at, n, narrow, log2(max(texel * t, 1.0)), curl);
+		// (its foot is in tatters too: cut off level, it hung before a window like a cloth)
+		float hem = 0.01 + 0.13 * textureLod(noise_tex, vec2(over / max(broad, 0.05) * 0.21 + own, TIME * 0.23), 1.0).r;
+		flame.a *= smoothstep(hem - 0.02, hem + 0.05, high);
 		flame.a *= smoothstep(0.0, span * 0.1, solid - t);
 		color += flame.rgb * flame.a * through;
 		through *= 1.0 - flame.a;
