@@ -543,6 +543,12 @@ side and dull on the other, the distance closing in a few hundred metres past th
 streaming downwind (`weather/blowing_sand.gd`), and a trailing plume behind every vehicle. It changes only the look. A
 burning well's smoke is one ribbon along the way the wind takes it, its billows drawn in its shader (`oil_smoke.gdshader`).
 
+**Smoke off fires**, in every battle, with effects on High and up: whatever burns where it stands (a wreck, a house, a
+tree) and the ground a fuel blast went up on send up one body of smoke (`fx/smoke_column.gd`), marched through from the
+eye in `shaders/vfx/smoke_column.gdshader`: it climbs, broadens, leans over with the wind, shades itself and glows over
+its flames, and leaves the ground whole once its fire is out. Moving vehicles, grass fires, Low and the browser keep the
+particles. `FL_NO_SMOKE_COLUMNS=1` shows the particles everywhere, for comparing the two.
+
 ### Holdout, the wave defence
 
 A valley of its own (the small hand-laid arena): FOB Bastion, the HQ, at the south end with a Barracks beside it,

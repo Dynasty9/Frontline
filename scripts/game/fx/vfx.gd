@@ -107,7 +107,11 @@ func prewarm(at: Vector3) -> void:
 		vehicles.make_dust(1.0, track).free()
 	var grille := fire_views.make_burner(0.7, true)
 	fire_views.burners.erase(grille)
-	grille.free()
+	# (lit and drawn: it keeps the smoke of puffs, which a standing fire no
+	# longer has, and the first of those stopped the picture)
+	add_child(grille)
+	grille.global_position = p
+	fire_views.burn_for(grille, 1.0, 1.0)
 	add_child(b)
 	b.global_position = p
 	fire_views.burn_for(b, 1.0, 1.0)
@@ -128,6 +132,7 @@ func prewarm(at: Vector3) -> void:
 	var flare := projectiles.make_flare_trail()
 	add_child(flare)
 	flare.global_position = p
+	var grass := ground_fires.prewarm(p)
 	_shockwave(p, 1.0)
 	scorch(p, 1.0)
 	# hide everything again once compiled: the prewarm smoke would otherwise
@@ -146,6 +151,9 @@ func prewarm(at: Vector3) -> void:
 		b.queue_free()
 		ss.queue_free()
 		cm.queue_free()
+		grille.queue_free()
+		for lit: Node3D in grass:
+			lit.queue_free()
 		trail.queue_free())
 	Vfx.when_drawn(get_tree(), flare.queue_free)
 
@@ -367,7 +375,9 @@ func apply_lighting() -> void:
 	var zn: Color = mood.zenith
 	var amb := _desat(hz.lerp(zn, 0.4), 0.55 * at.by_mood(SMOKE_GREY, 1.0))
 	# (and the copies of it carrying a smoke's own density, in the browser build)
-	for material: Variant in [smoke_mat, spray_mat, flare_smoke_mat, dust_smoke_mat, dust_haze_mat, screen_volume_mat]:
+	for material: Variant in [smoke_mat, spray_mat, flare_smoke_mat, dust_smoke_mat, dust_haze_mat, screen_volume_mat, SmokeColumn.material() if SmokeColumn.wanted() else null]:
+		if material == null:
+			continue
 		Mats.set_shared(material, &"sun_dir", sd)
 		Mats.set_shared(material, &"sun_col", sc)
 		Mats.set_shared(material, &"sun_energy", at.sun.light_energy * at.by_mood(SMOKE_SUN, 0.75))
@@ -724,6 +734,9 @@ func explode(p: Vector3, size: float, kind := "he", on_hull := false) -> void:
 		_fire_layer(layers.flaming, fx * clampf((size - 0.9) / 2.4, 0.12, 0.4), sv + 6.0)
 	if ground:
 		_blast_on_ground(p, size, kind, gy, layers, fx, detail, sv)
+	elif kind == "fuel" and size >= 0.9 and detail > 0.35 and SmokeColumn.wanted():
+		# (a hull's fuel going up leaves its smoke climbing off it too)
+		strike_plumes.start(p, size)
 	if not on_hull and fx >= 0.6 and kind != "frag":
 		_shockwave(p + Vector3(0, 0.3, 0), size)
 
@@ -735,7 +748,9 @@ func _filmed_burst(p: Vector3, foot: Vector3, size: float, kind: String, ground:
 		return films.blast(foot, size, kind)
 	if kind == "fuel":
 		return films.play(FilmedBlasts.FUEL, p - Vector3(0, 0.8, 0), 7.0 * pow(size, 0.8), false)
-	if on_hull and world and world.fx and world.fx.armour_at(p):
+	# (a missile bursts a little short of what it hits: right by a tank it is
+	# the tank it went off against, not the air)
+	if world and world.fx and world.fx.armour_at(p, 6.0 if on_hull else 4.5):
 		return films.strike(p, size)
 	return films.burst_aloft(p, size)
 

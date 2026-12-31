@@ -41,7 +41,7 @@ var burners: Array = []  # [node, target, t, life]
 ## Continuous fire + smoke for burning vehicles and wrecks. Returns a holder whose
 ## children are the emitters; call set_burning(holder, fire, smoke) to tune.
 func make_burner(size: float, engine_grille := false) -> Node3D:
-	return make_fire(Vector3(0.55, 0.45, 0.55) * size, Vfx.SMOKE_FUEL, engine_grille)
+	return make_fire(Vector3(0.55, 0.45, 0.55) * size, Vfx.SMOKE_FUEL, engine_grille, false, engine_grille)
 
 
 var _smoulders: Array = []  # [holder, t, secs]
@@ -51,7 +51,8 @@ var _smoulders: Array = []  # [holder, t, secs]
 ## sparks, smoke, light and sound, all off until set_burning / set_fire.
 ## Add it to the tree and place it where the fire is. `ground`: a grass fire
 ## (ground_fire), which throws up flecks of burning grass, not sparks.
-func make_fire(ext: Vector3, smoke_kind := Vfx.SMOKE_WOOD, engine_grille := false, ground := false) -> Node3D:
+## `rides`: it burns on something that may drive on, and leaves its smoke behind.
+func make_fire(ext: Vector3, smoke_kind := Vfx.SMOKE_WOOD, engine_grille := false, ground := false, rides := false) -> Node3D:
 	var h := Node3D.new()
 	var area := maxf(ext.x * ext.z * 4.0, 0.4)
 	var k := clampf(sqrt(area) * 0.5, 0.45, 2.6)
@@ -59,7 +60,13 @@ func make_fire(ext: Vector3, smoke_kind := Vfx.SMOKE_WOOD, engine_grille := fals
 	_fire_flames(h, ext, smoke_kind, area, aabb, ground)
 	if k >= 1.0 and not engine_grille and not ground:
 		_fire_brands(h, ext, area)
-	_fire_smoke(h, ext, smoke_kind, k, area, engine_grille, aabb)
+	if SmokeColumn.wanted() and not rides and not ground and smoke_kind != Vfx.SMOKE_GRASS:
+		var column := SmokeColumn.new(smoke_kind, clampf(maxf(ext.x, ext.z) * 0.8, 0.45, 5.0))
+		column.position.y = ext.y * 0.6
+		h.set_meta(&"smoke_kind", smoke_kind)
+		h.add_child(column)
+	else:
+		_fire_smoke(h, ext, smoke_kind, k, area, engine_grille, aabb)
 	_fire_glow(h, ext, k)
 	_fire_sound(h, smoke_kind, k)
 	h.set_meta("fire", 0.0)
@@ -466,6 +473,10 @@ func _catch_smoke() -> void:
 	for b: Variant in burners:
 		if not is_instance_valid(b):
 			continue
+		var column := (b as Node3D).get_node_or_null(^"Smoke") as SmokeColumn
+		if column and column.emitting and not _caught.has(column):
+			_caught[column] = true
+			column.run_on(CATCH_UP)
 		var s := (b as Node3D).get_node_or_null(^"Smoke") as GPUParticles3D
 		if s and s.emitting and s.is_visible_in_tree() and not _caught.has(s):
 			_caught[s] = true
@@ -572,6 +583,11 @@ func _burn_brands(h: Node3D, fire: float, fx: float) -> void:
 ## A burning thing's smoke: black while it burns, paling as it goes out.
 func _burn_smoke(h: Node3D, s: GeometryInstance3D, fire: float, smoke: float, fx: float) -> void:
 	Vfx.set_emitting(s, smoke > 0.02)
+	if s is SmokeColumn:
+		if smoke > 0.02:
+			var left := float(h.get_meta(&"left", 1.0))
+			(s as SmokeColumn).burn(smoke * left, clampf(1.0 - fire / 0.15, 0.0, 1.0) * 0.8 * (1.0 - left if h.has_meta(&"left") else 1.0))
+		return
 	if Vfx.is_emitting(s) and h.has_meta(&"smoke_kind"):
 		# a fire going out stops pouring soot: what smoulders on after it is
 		# thin pale smoke, grey-white off wood and even off a burnt-out hulk
