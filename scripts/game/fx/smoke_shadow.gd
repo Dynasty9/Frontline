@@ -325,7 +325,7 @@ func _strike_pillars(vfx: Variant, w3: Vector3) -> void:
 		var t: float = c[1]
 		var amount: float = c[2]
 		var big: float = c[3]
-		var tall := minf(4.0 + t * 1.6, 22.0) * big
+		var tall := minf(4.0 + t * (3.0 if SmokeColumn.wanted() else 1.6), 22.0) * big
 		puff(at + Vector3.UP * tall * 0.6 + w3 * tall * 0.4, (2.5 + t * 0.2) * big, (2.0 + t * 0.12) * big, tall * 0.3, _wind_theta, 0.9 * amount, at.x * 0.11 + at.z * 0.05)
 
 

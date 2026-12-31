@@ -368,7 +368,9 @@ func cook(st: Structure) -> void:
 	world.stat("wreck_cook_off")
 	var l := Vector3(world.rng.randf_range(-0.6, 0.6) * st.foot.x, maxf(st.size.y, 1.2) * 0.75, world.rng.randf_range(-0.5, 0.5) * st.foot.y)
 	var p := st.position + Basis(Vector3.UP, st.yaw) * l
-	p.y += world.ground_y(st.position)
+	# (from the ground up, not from the hulk's own height as well: a wreck on a rise
+	# had its flame hanging in the sky as far over it as it stood above the plain)
+	p.y = world.ground_y(st.position) + l.y
 	if not first and world.rng.randf() < st.cook_big:
 		# a whole round goes up: a fireball out of the hull, and the
 		# fragments of it

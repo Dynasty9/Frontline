@@ -52,7 +52,11 @@ void fragment() {
 		ALBEDO = v_col.rgb * light;
 		ALPHA = clamp((1.0 - smoothstep(0.3, 1.0, abs(x))) * v_col.a * min(v_k * 1.6, 1.0) * (1.0 - UV.y * 0.6), 0.0, 1.0);
 	} else {
-		float core = exp(-x * x * 5.0);
+		// (round at its head and drawn out to a point behind: square at both ends,
+		// one close to the camera was a glowing bar)
+		float head = smoothstep(0.0, 0.1, UV.y);
+		float slim = max(sqrt(head * (2.0 - head)) * (1.0 - UV.y * 0.85), 0.04);
+		float core = exp(-x * x * 5.0 / (slim * slim)) * smoothstep(0.0, 0.05, UV.y);
 		// (a spark cools as it flies: yellow-white at its head while it is
 		// new, orange, then a dull red as it goes out)
 		vec3 c = mix(vec3(1.0, 0.2, 0.04), v_col.rgb, smoothstep(0.05, 0.6, v_k));
