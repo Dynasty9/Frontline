@@ -22,7 +22,7 @@ const CASES := 8
 const CASE_LIFE := 0.7
 const SHUTTER := 1.0 / 150.0  # how long a picture is open: what a case flies in that time is its smear (s)
 
-const FLASH_SHADER := "shader_type spatial;
+const FLASH_SHADER := """shader_type spatial;
 render_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabled, fog_disabled;
 uniform float age;      // 0 as the round leaves, 1 when it has burnt out
 uniform float seed;
@@ -82,11 +82,11 @@ void fragment() {
 	float shine = gas * 2.0 + gas * gas * 9.0;
 	ALBEDO = hot * shine / (1.0 + shine / BRIGHTEST) * heat;
 }
-"
+"""
 
 ## Smoke takes its light from the sky and the sun like the ground does, from
 ## whichever side, so it's no brighter than what's behind it at dusk.
-const SMOKE_SHADER := "shader_type spatial;
+const SMOKE_SHADER := """shader_type spatial;
 render_mode cull_disabled, depth_draw_never, shadows_disabled, specular_disabled;
 uniform sampler2D puff : source_color, hint_default_white;
 uniform float thick = 0.0;
@@ -106,12 +106,12 @@ void fragment() {
 void light() {
 	DIFFUSE_LIGHT += LIGHT_COLOR * ATTENUATION * (0.34 + 0.16 * dot(LIGHT, VIEW)) / PI;
 }
-"
+"""
 
 ## A case crosses the view in a few frames: drawn as the streak a camera would
 ## see, drawn out along its way, fading to its ends and thinner for being
 ## spread out.
-const CASE_SHADER := "shader_type spatial;
+const CASE_SHADER := """shader_type spatial;
 render_mode world_vertex_coords, shadows_disabled;
 uniform vec3 smear;     // what it moves in the time a picture is open (m, drawn size)
 uniform vec2 size;      // how thick and how long it is (m, drawn size)
@@ -137,7 +137,7 @@ void fragment() {
 	float middle = smoothstep(0.0, 0.7, abs(dot(NORMAL, VIEW)));  // (and to its sides)
 	ALPHA = mix(1.0, ends * ends * middle, smoothstep(0.1, 1.5, drawn_out)) / (1.0 + drawn_out * 0.25) * focus;
 }
-"
+"""
 
 static var _flash_shader: Shader
 static var _smoke_shader: Shader
