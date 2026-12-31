@@ -116,6 +116,8 @@ var WEAPONS := {
 	# a pump shotgun, only in a player's own hands (Loadout): `dmg` is the whole charge's, shared among its pellets, `spread` how wide they
 	# go (rad), and it's loaded a shell at a time (`shells`, ShellLoad)
 	"shotgun": {"name": "Shotgun", "dmg": 162.0, "pellets": 9, "spread": 0.03, "range": 40.0, "interval": 0.82, "burst": Vector2i(1, 1), "acc": 0.6, "mag": 8, "ammo": 48, "reload": 0.56, "shells": true, "supp": 14.0, "cart": "12 gauge", "snd": "shotgun"},
+	# the pistol on a player's own hip (Sidearm): one round for each pull of the trigger (`semi`)
+	"sidearm": {"name": "9 mm pistol", "dmg": 25.0, "range": 35.0, "interval": 0.12, "burst": Vector2i(1, 1), "acc": 0.45, "mag": 15, "ammo": 75, "reload": 1.75, "semi": true, "supp": 5.0, "cart": "9x19 pistol", "snd": "pistol"},
 	"smg": {"name": "SMG", "dmg": 21.0, "range": 38.0, "interval": 0.08, "burst": Vector2i(3, 6), "acc": 0.55, "mag": 30, "ammo": 180, "reload": 2.0, "supp": 8.0, "cart": "9mm", "snd": "smg"},
 	"lmg": {"name": "LMG", "dmg": 26.0, "range": 72.0, "interval": 0.075, "burst": Vector2i(6, 12), "acc": 0.42, "mag": 100, "ammo": 500, "reload": 4.5, "supp": 22.0, "cart": "5.56", "snd": "mg"},
 	# a section's general-purpose machine gun on its tripod (M240B / PKM): it fires only once it's set up (deploy, s), sends long

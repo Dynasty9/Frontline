@@ -40,11 +40,17 @@ var s: Soldier
 var view_i := 0
 var hud: CommanderHud
 var _spot: MeshInstance3D  # the laser's dot on what the rifle points at
-var hands: CommanderHands
+var hands: CommanderHands  # on whichever of his weapons is out
+var _long_hands: CommanderHands  # his rifle's (or whatever he picked)
+var _side_hands: CommanderHands  # and his pistol's
+var pistol_out := false  # he wants his pistol out (Sidearm)
+var _changing := false  # the one going down, the other coming up
+var _pull_t := 0.0  # how long this pull of a pistol's trigger is still good for (Sidearm.PULL_KEPT)
+var _pulling := false  # it was down last frame
 ## A test's hands instead of the keys (--pilot-hold): {"throttle", "strafe",
 ## "lift", "aim" (where he looks, a bearing on the map, radians to the left of
 ## up it), "pitch", "fire", "missile" (reload), "smoke" (a grenade), "ads"
-## (aiming), "jump", "look" (over his weapon)}.
+## (aiming), "jump", "side" (his pistol out), "look" (over his weapon)}.
 var test_hold := {}
 var buying := false  # (Trench Assault) what supply buys is up
 ## The controls card (the help key).
@@ -123,6 +129,9 @@ func enter(soldier: Soldier) -> void:
 	_climb_due = Vector2.ZERO
 	_climbed = Vector2.ZERO
 	_mag_told = -1
+	pistol_out = s.side_out
+	_changing = false
+	_pull_t = 0.0
 	eye_h = EYE[Soldier.Post.STAND]
 	_last_at = Vector3.INF
 	_at = Vector3.INF
@@ -131,12 +140,17 @@ func enter(soldier: Soldier) -> void:
 	var cam := world.cam.cam
 	_saved = PilotView.take_camera(world)
 	var worn: SkinnedRifleman = s.model.skinned if s.model != null else null
-	hands = CommanderHands.make(s.team, String(Defs.UNITS.get(s.utype, {}).get("weapon", "rifle")), worn, s.loadout)
-	cam.add_child(hands)
-	if hands.pump != null:
-		hands.pump.sounded.connect(_pumped)
-	elif hands.change != null:
-		hands.change.sounded.connect(Sfx.own_works)
+	var weapon := String(Defs.UNITS.get(s.utype, {}).get("weapon", "rifle"))
+	_long_hands = CommanderHands.make(s.team, weapon, worn, s.loadout)
+	_side_hands = CommanderHands.make_sidearm(s.team, weapon, worn)
+	for h: CommanderHands in [_long_hands, _side_hands]:
+		cam.add_child(h)
+		h.visible = false
+		if h.pump != null:
+			h.pump.sounded.connect(_pumped)
+		elif h.change != null:
+			h.change.sounded.connect(Sfx.own_works)
+	hands = _side_hands if pistol_out else _long_hands
 	# (held somewhere from the first frame: he brings it up as he steps out)
 	hands.lowered = 1.0
 	hands.pose(0.0, 0.0, 0.0, -1.0, 0.0, 0.0, Vector2.ZERO)
@@ -165,7 +179,10 @@ func leave() -> void:
 		_spot.queue_free()
 		_spot = null
 	if hands:
-		hands.queue_free()
+		_long_hands.queue_free()
+		_side_hands.queue_free()
+		_long_hands = null
+		_side_hands = null
 		hands = null
 	var was := s
 	s = null
@@ -240,11 +257,16 @@ func _read() -> void:
 				["ads", PilotInput.AIM], ["jump", PilotInput.JUMP], ["melee", PilotInput.MELEE]]:
 			if test_hold.has(String(pair[0])):
 				c.buttons |= int(pair[1])
+		take_in_hand(float(test_hold.get("side", 0.0)) > 0.5)
+		if pistol_out:
+			c.buttons |= PilotInput.SIDEARM
 		if test_hold.has("light") and hands != null and hands.lamp != null:
 			hands.lamp.visible = float(test_hold.light) > 0.5
 		if test_hold.has("look") and hands != null and hands.look_over != null and hands.look_over.at < 0.0 and hands.look_over.much <= 0.0:
 			look_over()
 		return
+	if pistol_out:
+		c.buttons |= PilotInput.SIDEARM
 	if _typing():
 		return
 	c.throttle = _axis("foot_fwd", "foot_back")
@@ -265,9 +287,48 @@ func _read() -> void:
 	c.lift = _lift(want_sprint and not c.has(PilotInput.AIM) and not c.has(PilotInput.FIRE))
 
 
+## The weapon his player has him holding here, which the host's word on is a moment behind.
+func gun() -> Dictionary:
+	if s.wdef.is_empty() or not s.gun_override.is_empty():
+		return s.cur_weapon()
+	return Defs.WEAPONS[Sidearm.KEY] if pistol_out else (s.own_weapon() if s.side_out else s.wdef)
+
+
+## Has him take his pistol out, or put it by for the weapon he came with.
+func take_in_hand(pistol: bool) -> void:
+	if pistol == pistol_out or s.wdef.is_empty() or not s.gun_override.is_empty() or CommanderBody.in_air(s):
+		return
+	pistol_out = pistol
+	_changing = true
+	_pull_t = 0.0
+	_reload = -1.0
+	_climb_due = Vector2.ZERO
+	# (what the host said of the other's rounds isn't said of this one's)
+	_mag_told = -1
+	_mag = 0
+	_dry = true
+	_shot_t = maxf(_shot_t, Sidearm.takes(pistol_out))
+
+
+## The one goes down out of sight, and the other comes up in its place.
+func _swap(dt: float) -> void:
+	var coming := _side_hands if pistol_out else _long_hands
+	if hands != coming:
+		hands.lowered = move_toward(hands.lowered, 1.0, dt / Sidearm.PUT_BY)
+		if hands.lowered < 1.0:
+			return
+		hands.visible = false
+		hands = coming
+		hands.lowered = 1.0
+		s.view_muzzle = hands.flash
+		Sfx.own_works("own_mag_out" if pistol_out else "own_action")
+	hands.lowered = move_toward(hands.lowered, 0.0, dt / (Sidearm.DRAW if pistol_out else Sidearm.SHOULDER))
+	_changing = hands.lowered > 0.0
+
+
 ## Has him look over what he's carrying.
 func look_over() -> void:
-	if hands != null and hands.look_over != null and _reload < 0.0 and not CommanderBody.in_air(s):
+	if hands != null and hands.look_over != null and _reload < 0.0 and not _changing and not CommanderBody.in_air(s):
 		hands.look_over.ask()
 
 
@@ -294,6 +355,8 @@ func _unhandled_input(ev: InputEvent) -> void:
 		for pair: Array in [["foot_fire", PilotInput.FIRE], ["foot_reload", PilotInput.MISSILE], ["foot_jump", PilotInput.JUMP], ["foot_melee", PilotInput.MELEE]]:
 			if Keys.is_event(ev, String(pair[0])):
 				_taps |= int(pair[1])
+				if int(pair[1]) == PilotInput.FIRE:
+					_pull_t = Sidearm.PULL_KEPT
 	if ev is InputEventMouseMotion:
 		var rel := (ev as InputEventMouseMotion).relative * PilotView.look_per_pixel(world.cam.cam.fov)
 		look(-rel.x, -rel.y)
@@ -308,9 +371,18 @@ func _unhandled_input(ev: InputEvent) -> void:
 	if buying and _buy(ev):
 		get_viewport().set_input_as_handled()
 		return
-	match Keys.action_for(ev, ["foot_map", "foot_use", "foot_view", "foot_crouch", "foot_prone", "foot_mark", "foot_supply", "foot_light", "foot_inspect", "help"]):
+	if ev is InputEventMouseButton and (ev as InputEventMouseButton).button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+		if not _changing:
+			take_in_hand(not pistol_out)
+		get_viewport().set_input_as_handled()
+		return
+	match Keys.action_for(ev, ["foot_primary", "foot_sidearm", "foot_map", "foot_use", "foot_view", "foot_crouch", "foot_prone", "foot_mark", "foot_supply", "foot_light", "foot_inspect", "help"]):
 		"foot_map":
 			pilot.release()
+		"foot_primary":
+			take_in_hand(false)
+		"foot_sidearm":
+			take_in_hand(true)
 		"foot_supply":
 			buying = not buying and not HudTrench.state(world).is_empty()
 		"foot_mark":
@@ -453,9 +525,9 @@ func eye_height() -> float:
 func kit() -> Dictionary:
 	var t := pilot.body_telemetry()
 	if float(t.hp) < 0.0:
-		var w := s.cur_weapon()
+		var w := gun()
 		t = {"hp": s.health_frac(), "mag": float(w.get("mag", 0)), "reserve": 0.0, "frags": 0.0, "reload": 1.0,
-			"hits": 0.0, "kills": 0.0, "hurt_x": 0.0, "hurt_z": 0.0, "heads": 0.0, "load": 0.0}
+			"hits": 0.0, "kills": 0.0, "hurt_x": 0.0, "hurt_z": 0.0, "heads": 0.0, "load": 0.0, "side": 1.0 if pistol_out else 0.0}
 	elif _mag_told >= 0:
 		t.mag = float(_mag)
 	return t
@@ -470,7 +542,7 @@ func scoped() -> bool:
 ## sprinting, not changing the magazine.
 func can_aim() -> bool:
 	var t := kit()
-	return not CommanderBody.in_air(s) and float(t.reload) >= 1.0 and not CommanderBody.sprinting(pilot.controls) \
+	return not CommanderBody.in_air(s) and float(t.reload) >= 1.0 and not _changing and not CommanderBody.sprinting(pilot.controls) \
 			and s.act != Soldier.Act.THROW
 
 
@@ -495,7 +567,7 @@ func _feel(dt: float) -> void:
 	var c := pilot.controls
 	var t := kit()
 	var aiming := c.has(PilotInput.AIM) and can_aim()
-	var w := s.cur_weapon()
+	var w := gun()
 	var up_time := Gunplay.aim_time(w)
 	_ads_t = move_toward(_ads_t, 1.0 if aiming else 0.0, dt / up_time)
 	# (up fast and settling in: most of the way there in half the time)
@@ -528,44 +600,62 @@ func _feel(dt: float) -> void:
 	_fov_kick *= exp(-dt * 16.0)
 	_turn = _turned / maxf(dt, 0.0001)
 	_turned = Vector2.ZERO
-	_count_rounds(int(pilot.body_telemetry().mag), c.has(PilotInput.FIRE))
+	# (till the host has him change over too, what it says is of the other weapon)
+	var heard := pilot.body_telemetry()
+	var same := float(heard.hp) < 0.0 or (float(heard.side) > 0.5) == pistol_out
+	if same:
+		_count_rounds(int(heard.mag), c.has(PilotInput.FIRE))
 	# his rifle, as this computer reckons it fires with the trigger held (the
 	# host fires the very rounds: these are the kick, the flash and the crack of
 	# them, at the instant he pulls it rather than when the host's word is back)
-	var loaded := _mag > 0 and float(t.reload) >= 1.0
+	var loaded := _mag > 0 and float(t.reload) >= 1.0 and same
 	_shot_t = maxf(_shot_t - dt, -dt)
 	if sprint > 0.0 and sprinting:
 		_shot_t = maxf(_shot_t, Gunplay.SPRINT_OUT)
 	_since_shot += dt
 	_bloom = maxf(0.0, _bloom - dt * Gunplay.BLOOM_SETTLE)
-	if (c.has(PilotInput.FIRE) or _taps & PilotInput.FIRE != 0) and loaded and not w.is_empty() and not CommanderBody.in_air(s) and s.life == Soldier.Life.ALIVE:
+	# (a pistol: a round for each pull, however long he holds it)
+	var down := c.has(PilotInput.FIRE)
+	_pull_t = Sidearm.PULL_KEPT if down and not _pulling else _pull_t - dt
+	_pulling = down
+	var pulled := _pull_t > 0.0 if w.has("semi") else down or _taps & PilotInput.FIRE != 0
+	if pulled and loaded and not w.is_empty() and not CommanderBody.in_air(s) and s.life == Soldier.Life.ALIVE:
 		while _shot_t <= 0.0 and _mag > 0:
 			_shot_t += Gunplay.interval(w)
 			_fired(w, aiming)
+			if w.has("semi"):
+				_pull_t = 0.0
+				break
 	elif _since_shot > Gunplay.interval(w) * 1.6:
 		_burst = 0
 	_climb(dt, w)
 	# the trigger pulled on an empty chamber: the hammer falls on nothing
-	var dry := c.has(PilotInput.FIRE) and _mag <= 0 and not CommanderBody.in_air(s)
+	var dry := c.has(PilotInput.FIRE) and _mag <= 0 and same and not CommanderBody.in_air(s)
 	if dry and not _dry:
 		Sfx.play("click", s.global_position + Vector3.UP * 1.3, -4.0, 0.8)
 	_dry = dry
 	# how wide his rounds may go, as the host reckons it
 	spread = lerpf(spread, Gunplay.cone(post, _ads_t, stride + sprint, s.act == Soldier.Act.VAULT, _bloom, float(w.get("hip", 1.0))), 1.0 - exp(-dt * 22.0))
 	if hands:
-		if hands.pump != null:
+		if hands.pump != null and not same:
+			_reload = -1.0
+		elif hands.pump != null:
 			_reload = -1.0  # (a shell at a time: his hands follow it themselves)
 			var enough := _mag > 0 and (hands.pulled or sprinting)
-			hands.pump.load_now.follow(dt, int(t.load) as ShellLoad.Step, float(t.reload), int(pilot.body_telemetry().mag), int(w.get("mag", 1)), int(t.reserve), enough)
-		else:
-			hands.reload_time = RifleReload.time(w, int(pilot.body_telemetry().mag) <= 0)
+			hands.pump.load_now.follow(dt, int(t.load) as ShellLoad.Step, float(t.reload), int(heard.mag), int(w.get("mag", 1)), int(t.reserve), enough)
+		elif same:
+			hands.reload_time = RifleReload.time(w, int(heard.mag) <= 0)
 			_reload = reload_after(_reload, float(t.reload), dt / hands.reload_time)
 		if not hands.dressed and s.model != null and s.model.skinned != null:
 			hands.dress(s.model.skinned)
 		hands.visible = view_name() == EYES and not CommanderBody.in_air(s) and s.life == Soldier.Life.ALIVE and not scoped()
 		# a grenade in his hand: the rifle dropped out of the way till it's gone
 		var throwing := s.act == Soldier.Act.THROW
-		hands.lowered = move_toward(hands.lowered, 1.0 if throwing else 0.0, dt * (7.0 if throwing else 4.0))
+		if _changing:
+			_swap(dt)
+			hands.visible = hands.visible or view_name() == EYES and not CommanderBody.in_air(s) and s.life == Soldier.Life.ALIVE
+		else:
+			hands.lowered = move_toward(hands.lowered, 1.0 if throwing else 0.0, dt * (7.0 if throwing else 4.0))
 		# a stroke with the butt: out hard, back slower
 		if s.act == Soldier.Act.MELEE:
 			_jab_t += dt
@@ -575,7 +665,7 @@ func _feel(dt: float) -> void:
 		hands.jab = sin(minf(u * 2.2, 1.0) * PI * 0.5) * (1.0 - smoothstep(0.45, 1.0, u)) if _jab_t > 0.0 else 0.0
 		hands.lean = lerpf(hands.lean, c.strafe * clampf(stride, 0.0, 1.0), 1.0 - exp(-dt * 9.0))
 		hands.pulled = c.has(PilotInput.FIRE)
-		hands.empty = _mag == 0 if float(t.reload) >= 1.0 else hands.empty
+		hands.empty = _mag == 0 if float(t.reload) >= 1.0 and same and _mag_told >= 0 else hands.empty
 		hands.weigh(dt, Basis(Vector3.UP, c.aim_yaw).inverse() * going)
 		hands.pose(dt, ads, sprint, _reload, step, stride, _turn)
 

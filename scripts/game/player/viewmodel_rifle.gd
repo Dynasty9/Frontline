@@ -10,9 +10,9 @@ extends RefCounted
 ## nodes of their own: the bolt behind the open port, the trigger, the
 ## magazine, and the M4's charging handle (the AKM's is part of its bolt).
 
-const ALL: Array[String] = ["m4", "akm", "shotgun"]
+const ALL: Array[String] = ["m4", "akm", "shotgun", "pistol"]
 const FOLDER := "res://assets/arms/first_person/%s/%s"
-const PARTS: Array[String] = ["body", "bolt", "trigger", "handle", "magazine", "pump", "lifter", "shell", "slug"]
+const PARTS: Array[String] = ["body", "bolt", "trigger", "handle", "magazine", "pump", "slide", "lifter", "shell", "slug"]
 ## And everything that can be hung on them.
 const FITTED: Array[String] = ["holo", "irons_down", "irons_up", "dot", "acog", "kobra", "scope", "suppressor", "brake", "upright", "angled", "mag_short", "mag_long", "torch", "laser"]
 
@@ -39,6 +39,11 @@ const PUMP_BACK := 0.088
 const SHOTGUN_SIGHTS := {
 	"ring": {"eye": SHOTGUN_SIGHT.y, "at": SHOTGUN_SIGHT.z, "aim_z": -0.115},
 }
+## The pistol: the line over its notch and post, then the same places.
+const PISTOL_SIGHT := Vector3(0.0, 0.079, -0.132)
+const PISTOL_MUZZLE := Vector3(0.0, 0.060, -0.156)
+const PISTOL_PORT := Vector3(0.008, 0.072, -0.030)
+const PISTOL_TRIGGER := Vector3(0.0, 0.036, -0.027)
 ## How far the bolt runs back with each round, and the trigger's pull.
 const BOLT_BACK := 0.058
 const TRIGGER_PULL := 0.24
@@ -81,7 +86,7 @@ static func has(rifle: String) -> bool:
 
 ## The rifle's name here (`FOLDER`), from a unit's weapon key.
 static func of(weapon: String) -> String:
-	return String({"ak": "akm", "shotgun": "shotgun"}.get(weapon, "m4"))
+	return String({"ak": "akm", "shotgun": "shotgun", "pistol": "pistol"}.get(weapon, "m4"))
 
 
 ## The sights that go on it, by their ids.

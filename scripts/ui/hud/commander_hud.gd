@@ -190,7 +190,7 @@ func controls() -> Array:
 			["foot_right", "right"], ["foot_sprint", "sprint"], ["foot_jump", "jump, vault"], ["foot_crouch", "crouch (sprinting: slide)"],
 			["foot_crouch_hold", "crouch (hold)"], ["foot_prone", "go prone"]]],
 		["fighting", [["foot_fire", "fire"], ["foot_aim", "aim down the sights"], ["foot_reload", "reload"],
-			["foot_grenade", "grenade"], ["foot_melee", "rifle butt"], ["foot_inspect", "look over your weapon"]]],
+			["foot_grenade", "grenade"], ["foot_melee", "rifle butt"], ["foot_sidearm", "your pistol"], ["foot_primary", "your main weapon"], ["foot_inspect", "look over your weapon"]]],
 		["the rest", [["foot_mark", "mark for your side (an enemy: spotted)"], ["foot_use", "get in a vehicle"], ["foot_view", "first / third person"], ["foot_map", "back to the map"],
 			["foot_light", "torch on or off (with one on the rifle)"], ["help", "this card"], ["@W A S D", "under the canopy: steer it"]]],
 	]
@@ -236,7 +236,7 @@ func _draw_vitals(ci: CanvasItem, size: Vector2) -> void:
 ## beside, the weapon's name, a bar while he changes the magazine, his grenades.
 func _draw_ammo(ci: CanvasItem, size: Vector2) -> void:
 	var t := kit()
-	var w := cv.s.cur_weapon()
+	var w := cv.gun()
 	if w.is_empty():
 		return
 	var right := size.x - MARGIN * k

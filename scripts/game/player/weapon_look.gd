@@ -31,6 +31,22 @@ const PUMP_TURNED := [
 	[0.76, Vector3(-0.06, 0.12, -0.05), Vector3(0.3, 0.2, 0.0), RifleReload.EASE],
 	[1.0, Vector3.ZERO, Vector3.ZERO, RifleReload.EASE],
 ]
+## The pistol: its right side, then its left tipped up to his eyes with the slide
+## drawn back on the round in it (PistolWorks.LOOK_OTHER).
+const PISTOL_TURNED := [
+	[0.0, Vector3.ZERO, Vector3.ZERO, RifleReload.EASE],
+	[0.14, Vector3(-0.06, 0.06, 0.06), Vector3(0.3, -0.35, 0.95), RifleReload.EASE],
+	[0.34, Vector3(-0.065, 0.066, 0.065), Vector3(0.36, -0.5, 1.15), RifleReload.EASE],
+	[0.52, Vector3(-0.055, 0.06, 0.03), Vector3(0.28, 0.0, 0.15), RifleReload.EASE],
+	[0.64, Vector3(-0.06, 0.055, 0.03), Vector3(0.3, -0.05, 0.3), RifleReload.EASE],
+	[0.76, Vector3(-0.06, 0.058, 0.034), Vector3(0.33, -0.04, 0.34), RifleReload.EASE],
+	[0.85, Vector3(-0.04, 0.04, 0.02), Vector3(0.1, 0.0, 0.2), RifleReload.EASE],
+	[1.0, Vector3.ZERO, Vector3.ZERO, RifleReload.EASE],
+]
+const PISTOL_BEATS := [
+	[0.6, "own_slide_back", Vector3(0.3, 0.2, 0.1)],
+	[0.785, "own_slide_home", Vector3(-0.5, -0.4, 0.2)],
+]
 const HAND := [
 	[0.0, Vector3.ZERO, 0.0, 0.0, 0.0, RifleReload.EASE],
 	[0.33, Vector3.ZERO, 0.0, 0.0, 0.0, RifleReload.EASE],
@@ -79,7 +95,7 @@ func turn(dt: float) -> Array:
 		at += dt / LASTS
 		much = move_toward(much, 1.0, dt / EASED)
 		if hands.change != null:
-			for beat: Array in BEATS:
+			for beat: Array in (PISTOL_BEATS if hands.pistol != null else BEATS):
 				if was < float(beat[0]) and at >= float(beat[0]):
 					hands.change.sounded.emit(beat[1])
 					hands.jolt(beat[2])
@@ -93,7 +109,7 @@ func turn(dt: float) -> Array:
 	if much <= 0.0 or (at < 0.0 and was >= 0.0 and _last > 0.97):
 		much = 0.0
 		return [Vector3.ZERO, Vector3.ZERO]
-	var way: Array = PUMP_TURNED if hands.pump != null else TURNED
+	var way: Array = PUMP_TURNED if hands.pump != null else (PISTOL_TURNED if hands.pistol != null else TURNED)
 	var i := RifleReload.step_of(way, _last)
 	var u := RifleReload.along(way, i, _last)
 	var eased := smoothstep(0.0, 1.0, much)
@@ -102,7 +118,9 @@ func turn(dt: float) -> Array:
 
 ## His other hand, on a rifle with a magazine to look at.
 func work() -> void:
-	if much > 0.0 and hands.change != null:
+	if much > 0.0 and hands.pistol != null:
+		hands.pistol.looked_over(_last, smoothstep(0.0, 1.0, much))
+	elif much > 0.0 and hands.change != null:
 		hands.change.other_hand(HAND, _last, smoothstep(0.0, 1.0, much), _last > 0.6 and _last < 0.82)
 
 

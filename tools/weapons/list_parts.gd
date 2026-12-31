@@ -1,5 +1,5 @@
 extends SceneTree
-## Writes every part of the rifles and the shotgun, of their kits and a helicopter's stick as
+## Writes every part of the rifles, the shotgun and the pistol, of their kits and a helicopter's stick as
 ## bare triangles in their own frames, for tools/weapons/hold_rifle.py to close hands round.
 ##
 ##   godot --headless --path . --script tools/weapons/list_parts.gd -- OUT.json
@@ -10,7 +10,7 @@ const STICK := "res://assets/vehicles/cockpits/stick/body.res"
 
 func _initialize() -> void:
 	var out := {}
-	for rifle: String in ["m4", "m4_kit", "akm", "akm_kit", "shotgun"]:
+	for rifle: String in ["m4", "m4_kit", "akm", "akm_kit", "shotgun", "pistol"]:
 		var folder := FROM % rifle
 		for file in DirAccess.get_files_at(folder):
 			if not file.ends_with(".res"):

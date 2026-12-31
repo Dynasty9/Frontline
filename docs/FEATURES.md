@@ -3738,6 +3738,14 @@ paratroopers', `paradrop.gd`).
   the same ones, so the count on his glass goes up as each shell goes in. The model is `tools/weapons/shotgun.py`; everybody else sees a lighter one
   (`pack_carried.gd`: 1,200 triangles, then 198 and 94 further off). Its sounds are laid together from the game's own
   (`tools/weapons/shotgun_sounds.py`).
+- **The pistol.** Every player's soldier has one on his hip (`Sidearm`, `Defs.WEAPONS.sidearm`): **1** and **2** or the
+  mouse wheel change over, 0.48 s to have it up and 0.6 s to have the other back. Which one he wants goes to the host with
+  his hands (`PilotInput.SIDEARM`, held as long as he wants the pistol); the host swaps `wdef`, `mag` and `reserve`, so
+  everything that asks what he's holding is told the pistol. It fires a round a pull (`semi`); a pull up to 0.14 s early
+  counts. In his hands (`PistolWorks`) the slide runs back with every round and stays open on the last; the magazine drops
+  free, the next is started in the grip and slammed home with the heel of his hand, and from empty he hauls the slide back
+  over the top and lets it fly. The model is `tools/weapons/pistol.py`; others see a lighter one (1,240 triangles, then
+  620 down to 70 further off). A soldier the player leaves goes back to his own weapon.
 - **The drop.** He walks out of the door of his own nearest finished Barracks (`Pilot.walk_out`), or drops by parachute over the ground that was under the cursor: anywhere on land,
   the enemy's ground included, but not off the map or into deep water. He comes down as the paratroopers do
   (`Paradrop.fall`, the same canopy over him): out at their 75 m, a second of free fall, then down at about 5 m/s

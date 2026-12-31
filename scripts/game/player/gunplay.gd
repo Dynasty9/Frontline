@@ -16,7 +16,10 @@ extends RefCounted
 const M4 := [0.075, 0.2, 0.0062, 0.3, 8.0, 1.0]
 const AKM := [0.1, 0.23, 0.0098, 0.42, 6.5, 1.35]
 const SHOTGUN := [0.82, 0.24, 0.05, 0.12, 5.0, 3.4]
-const HANDLING := {"5.56": M4, "7.62x39": AKM, "12 gauge": SHOTGUN, "12 gauge slug": SHOTGUN}
+## A pistol snaps up in his fists and is back on the man before the next pull. It
+## fires once for each (`semi`), however fast he can make them.
+const PISTOL := [0.12, 0.13, 0.019, 0.22, 9.5, 1.9]
+const HANDLING := {"9x19 pistol": PISTOL, "5.56": M4, "7.62x39": AKM, "12 gauge": SHOTGUN, "12 gauge slug": SHOTGUN}
 ## A pellet in the head does this much more (the whole charge seldom goes there).
 const HEAD_PELLET := 1.5
 

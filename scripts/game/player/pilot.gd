@@ -333,6 +333,7 @@ func free_body(peer: int) -> void:
 		return
 	_held.erase(peer)
 	s.ctl_peer = 0
+	Sidearm.wanted(s, false)
 	s.stop_moving()
 	s.hold_pos = s.position
 	s.hold_face = Defs.dir_of(s.rotation.y)
@@ -396,7 +397,7 @@ func _bodies_tick() -> void:
 
 ## What a commander's player can't see from where he sits: his rounds, his
 ## grenades, how far through a reload he is, how whole he is.
-const BODY_TELE := ["hp", "mag", "reserve", "frags", "reload", "hits", "kills", "hurt_x", "hurt_z", "heads", "load"]
+const BODY_TELE := ["hp", "mag", "reserve", "frags", "reload", "hits", "kills", "hurt_x", "hurt_z", "heads", "load", "side"]
 
 func _kit(s: Soldier) -> PackedFloat32Array:
 	var w := s.cur_weapon()
@@ -410,6 +411,7 @@ func _kit(s: Soldier) -> PackedFloat32Array:
 	if s.load_step != ShellLoad.Step.NONE:
 		t[4] = clampf(1.0 - s.reload_t / float(ShellLoad.TIME[s.load_step]), 0.0, 0.99)
 	t[10] = s.load_step
+	t[11] = 1.0 if s.side_out else 0.0
 	# (counts: his player's glass marks each new one; the way the last round
 	# that hit him came, for the arrow at the edge of it)
 	t[5] = s.ctl_hits
@@ -457,7 +459,7 @@ func hold(peer: int, d: Dictionary) -> void:
 	inp.aim_pitch = float(d.get("aim_pitch", 0.0))
 	for pair: Array in [["fire", PilotInput.FIRE], ["fire2", PilotInput.FIRE2], ["missile", PilotInput.MISSILE],
 			["smoke", PilotInput.SMOKE], ["brake", PilotInput.BRAKE], ["hover", PilotInput.HOVER],
-			["follow", PilotInput.FOLLOW], ["aim", PilotInput.AIM], ["jump", PilotInput.JUMP], ["melee", PilotInput.MELEE]]:
+			["follow", PilotInput.FOLLOW], ["aim", PilotInput.AIM], ["jump", PilotInput.JUMP], ["melee", PilotInput.MELEE], ["sidearm", PilotInput.SIDEARM]]:
 		if bool(d.get(String(pair[0]), false)):
 			inp.buttons |= int(pair[1])
 	inp.snap()

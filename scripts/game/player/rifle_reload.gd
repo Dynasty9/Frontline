@@ -207,6 +207,8 @@ var old: Node3D  # the magazine on its way to the ground
 var _from := Transform3D.IDENTITY
 var _spin := Vector3.ZERO
 var _heard := false
+var _well := 0.0  # how far it slides down inside the grip before it can turn over (m)
+var _middle := Vector3(0.0, 0.02, -0.12)  # what a falling magazine turns over about
 
 
 func _init(of: CommanderHands, is_akm: bool) -> void:
@@ -234,7 +236,7 @@ func turn(reload: float) -> Array:
 		dry = hands.empty
 	if reload < 0.0:
 		return [Vector3.ZERO, Vector3.ZERO]
-	var way: Array = (AKM_DRY_RIFLE if dry else AKM_KEPT_RIFLE) if akm else (M4_DRY_RIFLE if dry else M4_KEPT_RIFLE)
+	var way := _rifle_way()
 	var i := step_of(way, reload)
 	var u := along(way, i, reload)
 	return [(way[i - 1][1] as Vector3).lerp(way[i][1], u), (way[i - 1][2] as Vector3).lerp(way[i][2], u)]
@@ -257,17 +259,30 @@ func work(reload: float, length: float) -> void:
 	_beats(was)
 	var when := _magazine_when()
 	var his := reload > float(when[0]) and reload < float(when[1])
-	other_hand((AKM_DRY_HAND if dry else AKM_KEPT_HAND) if akm else (M4_DRY_HAND if dry else M4_KEPT_HAND), reload, 1.0, his)
+	_both(reload, his)
 	# (while his hand is still down at the pouch the well stands open)
-	hands.magazine.visible = not dry or his or reload < float(when[2]) or reload >= float(when[1])
+	hands.magazine.visible = float(when[2]) < 0.0 or his or reload < float(when[2]) or reload >= float(when[1])
 	_falling(was, length)
 	if akm and dry:
 		_rack(reload)
 
 
+## Which of the tables this change goes by.
+func _rifle_way() -> Array:
+	return (AKM_DRY_RIFLE if dry else AKM_KEPT_RIFLE) if akm else (M4_DRY_RIFLE if dry else M4_KEPT_RIFLE)
+
+
+func _heard_when() -> Array:
+	return (AKM_DRY_BEATS if dry else AKM_KEPT_BEATS) if akm else (M4_DRY_BEATS if dry else M4_KEPT_BEATS)
+
+
+## His other hand, and the magazine that's `his` till it's home.
+func _both(reload: float, his: bool) -> void:
+	other_hand((AKM_DRY_HAND if dry else AKM_KEPT_HAND) if akm else (M4_DRY_HAND if dry else M4_KEPT_HAND), reload, 1.0, his)
+
+
 func _beats(was: float) -> void:
-	var beats: Array = (AKM_DRY_BEATS if dry else AKM_KEPT_BEATS) if akm else (M4_DRY_BEATS if dry else M4_KEPT_BEATS)
-	for beat: Array in beats:
+	for beat: Array in _heard_when():
 		if was < float(beat[0]) and at >= float(beat[0]):
 			sounded.emit(beat[1])
 			hands.jolt(beat[2])
@@ -314,8 +329,16 @@ func _falling(was: float, length: float) -> void:
 		_heard = false
 		_spin = Vector3(-7.0 if akm else 2.6, 0.8, 1.5)
 	var t := (at - goes) * length
+	if _well > 0.0:
+		var out := _well / (when[3] as Vector3).length()
+		if t < out:
+			_from = hands.gun.transform.translated_local((when[3] as Vector3) * t)
+			old.visible = true
+			old.transform = _from
+			return
+		t -= out
 	var down := hands.eye().basis.inverse() * Vector3.DOWN
-	var middle := Vector3(0.0, 0.02, -0.12)
+	var middle := _middle
 	var off := _from.basis * (when[3] as Vector3) * t + down * 0.5 * FALLS * t * t
 	old.visible = t < 0.6
 	old.transform = Transform3D(Basis.IDENTITY, off) * _from * Transform3D(Basis.from_euler(_spin * t), middle) * Transform3D(Basis.IDENTITY, -middle)

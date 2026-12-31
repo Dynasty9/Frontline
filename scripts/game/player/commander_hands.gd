@@ -36,6 +36,7 @@ var sprint_pose: Array = SPRINT
 var aim_z := AIM_Z
 var reload_dip: Array = RELOAD_DIP
 var jab_pose: Array = JAB
+var lowered_pose: Array = LOWERED
 ## A magnified optic (the M4's ACOG): looking through it the view is the
 ## scope's picture (`CommanderView.scoped`), not the back of its body.
 var optic := true
@@ -47,6 +48,7 @@ var weapon := "rifle"  # his side's rifle, by which his kit is read
 var carried := "rifle"  # and what he has in his hands
 var pump: PumpGun  # the shotgun's works, if that's what it is
 var change: RifleReload  # and how he changes a rifle's magazine (null on the simple rifle)
+var pistol: PistolWorks  # the same, if it's his pistol: its slide too
 var look_over: WeaponLook  # and a look at what he's carrying
 var reload_time := 2.0  # how long the change he's at takes him (s)
 var quiet := false  # a suppressor: no flame at the muzzle to speak of, more smoke
@@ -110,6 +112,17 @@ static func make(team: int, held: String, look: SkinnedRifleman = null, taken :=
 	return h
 
 
+## His other pair: the same hands on the pistol from his hip (Sidearm).
+static func make_sidearm(team: int, held: String, look: SkinnedRifleman = null) -> CommanderHands:
+	var h := CommanderHands.new()
+	h.name = "SidearmHands"
+	h.kit = Loadout.issued()
+	h.weapon = held
+	h.carried = "pistol"
+	h._build(team, look, FirstPersonArms.has() and ViewmodelRifle.has("pistol"))
+	return h
+
+
 func _build(team: int, look: SkinnedRifleman, modelled: bool) -> void:
 	rig = Node3D.new()
 	rig.scale = Vector3.ONE * SCALE
@@ -122,10 +135,15 @@ func _build(team: int, look: SkinnedRifleman, modelled: bool) -> void:
 		_real_arms(team, look)
 		if carried == "shotgun":
 			_real_shotgun()
+		elif carried == "pistol":
+			_real_pistol()
 		elif weapon == "ak":
 			_real_akm()
 		else:
 			_real_carbine()
+	elif carried == "pistol":
+		_plain_pistol(dark)
+		fore = 0.0
 	elif weapon == "ak":
 		SoldierModel.akm(gun, dark, Color(0.3, 0.2, 0.12))
 		sight_y = 0.064  # the notch of the rear sight and the tip of the front post
@@ -152,7 +170,9 @@ func _build(team: int, look: SkinnedRifleman, modelled: bool) -> void:
 	flash.slots = 3.0 if weapon == "ak" or pump != null else 5.0
 	gun.add_child(flash)
 	var cases := ViewmodelCarbine.CASE_762 if weapon == "ak" else ViewmodelCarbine.CASE_556
-	if pump != null:
+	if carried == "pistol":
+		cases = ViewmodelCarbine.CASE_9
+	elif pump != null:
 		cases = ViewmodelCarbine.SLUG_12 if Loadout.pick_id(weapon, kit, "magazine") == "slug" else ViewmodelCarbine.BUCK_12
 	flash.build(rig, cases)
 	light = OmniLight3D.new()
@@ -307,6 +327,46 @@ func _real_shotgun() -> void:
 	pump = PumpGun.new(self, parts, Loadout.pick_id(weapon, kit, "magazine") == "slug")
 
 
+## The pistol in both fists, out in front of him.
+func _real_pistol() -> void:
+	var parts := ViewmodelRifle.add(gun, "pistol")
+	trigger = parts["trigger"]
+	trigger_at = ViewmodelRifle.PISTOL_TRIGGER
+	magazine = parts["magazine"]
+	interval = Gunplay.PISTOL[0]
+	_port = ViewmodelRifle.PISTOL_PORT
+	muzzle = ViewmodelRifle.PISTOL_MUZZLE
+	optic = false
+	sight_y = ViewmodelRifle.PISTOL_SIGHT.y
+	flare = 0.6
+	_pistol_poses()
+	pistol = PistolWorks.new(self, parts)
+	change = pistol
+
+
+func _pistol_poses() -> void:
+	aim_z = -0.36
+	hip_pose = [Vector3(0.082, -0.182, -0.4), Vector3(0.03, 0.07, -0.04)]
+	sprint_pose = [Vector3(0.12, -0.23, -0.3), Vector3(0.75, 0.3, 0.12)]
+	jab_pose = [Vector3(-0.03, 0.0, -0.14), Vector3(0.1, 0.2, 0.25)]
+	lowered_pose = [Vector3(0.12, -0.33, -0.18), Vector3(-1.0, 0.1, 0.25)]
+
+
+## And a plain one, for the build that leaves the modelled guns out.
+func _plain_pistol(dark: Color) -> void:
+	var steel := Res.mat(dark)
+	Res.mi(gun, Res.box(Vector3(0.028, 0.024, 0.2)), steel, Vector3(0.0, 0.061, -0.05), Vector3.ZERO, false)
+	Res.mi(gun, Res.box(Vector3(0.028, 0.1, 0.045)), steel, Vector3(0.0, 0.0, 0.03), Vector3(0.3, 0.0, 0.0), false)
+	Res.mi(gun, Res.box(Vector3(0.003, 0.006, 0.006)), steel, Vector3(0.0, 0.076, -0.132), Vector3.ZERO, false)
+	for side: float in [-1.0, 1.0]:
+		Res.mi(gun, Res.box(Vector3(0.007, 0.006, 0.006)), steel, Vector3(side * 0.0056, 0.076, 0.035), Vector3.ZERO, false)
+	optic = false
+	sight_y = 0.079
+	muzzle = ViewmodelRifle.PISTOL_MUZZLE
+	flare = 0.6
+	_pistol_poses()
+
+
 ## How the character's arms carry a rifle, kept so the cut ends of his sleeves
 ## (at the elbows) stay below the edge of the view: low at his right hip, turned
 ## in so the receiver shows its side and the muzzle is on the middle of the
@@ -457,8 +517,8 @@ func pose(dt: float, aim: float, sprint: float, reload: float, step: float, stri
 		var seen := look_over.turn(dt)
 		at += seen[0]
 		rot += seen[1]
-	at = at.lerp(LOWERED[0], lowered)
-	rot = rot.lerp(LOWERED[1], lowered)
+	at = at.lerp(lowered_pose[0], lowered)
+	rot = rot.lerp(lowered_pose[1], lowered)
 	at += jab_pose[0] * jab
 	rot += jab_pose[1] * jab
 	# the stride: a figure of eight at the hip, almost nothing at the eye
@@ -498,6 +558,8 @@ func pose(dt: float, aim: float, sprint: float, reload: float, step: float, stri
 		change.work(reload, reload_time)
 	if look_over != null and reload < 0.0:
 		look_over.work()
+	if pistol != null and reload < 0.0 and look_over.much <= 0.0:
+		pistol.join(lowered)
 	_work(dt, reload, aim)
 	flash.going = eye().basis * _going if _going != Vector3.INF else Vector3.ZERO
 	flash.step(dt, eye(), gun.transform)
@@ -515,6 +577,8 @@ func _work(dt: float, reload: float, aim: float) -> void:
 	if pump != null:
 		pump.work(dt, _since, empty)
 		bolt.position.z = pump.back * ViewmodelRifle.PUMP_BACK
+	elif pistol != null:
+		pistol.run(_since, empty)
 	elif bolt != null:
 		var back := ViewmodelRifle.bolt_at(_since, interval)
 		if empty and stays_open and (change == null or change.bolt_waits()):

@@ -39,6 +39,7 @@ const CARTRIDGES := {
 	# 9 mm from a sub-machine gun's longer barrel, and from a pistol's
 	"9mm": [390.0, 0.0017, 50.0, 0.0, 100.0, 300.0, 25.0],
 	"pistol": [360.0, 0.0018, 25.0, 0.0, 40.0, 200.0, 15.0],
+	"9x19 pistol": [370.0, 0.0018, 25.0, 0.0, 45.0, 200.0, 18.0],
 	# 12 gauge: nine 8.4 mm balls, or one 28 g slug, both slow and blunt
 	"12 gauge": [400.0, 0.006, 25.0, 0.0, 35.0, 110.0, 12.0],
 	"12 gauge slug": [475.0, 0.0032, 50.0, 0.0, 80.0, 250.0, 35.0],

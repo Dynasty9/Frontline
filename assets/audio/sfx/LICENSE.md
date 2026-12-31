@@ -6,7 +6,8 @@ replaced and, for the loops, joined so the end runs into the start. None is take
 
 The player's own rifle (`own_m4_*`, `own_ak_*`, `own_action`, `own_tail`, `brass`) is made the same way; its shots are
 layered with the crack of `rifle` and a synthesised thump. `own_quiet_*` and `quiet` are `own_m4_*` and `rifle` again, cut short
-with the top taken off, as a suppressor does. The shotgun (`own_shotgun_*`, `shotgun`, `pump_*`, `shell_*`) is laid together from
+with the top taken off, as a suppressor does. The pistol (`own_pistol_*`, `own_slide_*`) is the M4's shot quickened and the same metal
+parts (`tools/weapons/rifle_sounds.py`). The shotgun (`own_shotgun_*`, `shotgun`, `pump_*`, `shell_*`) is laid together from
 these same files by `tools/weapons/shotgun_sounds.py`.
 
 Godot compresses them on import (QOA). Loops (`drone`, `rotor`, `prop`, `jet_engine`, `falling_air`, `wind`, `rain`,

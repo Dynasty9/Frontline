@@ -5,7 +5,7 @@ extends UnitTest
 
 
 func _hands(weapon: String, empty: bool) -> CommanderHands:
-	var h := CommanderHands.make(0, weapon)
+	var h := CommanderHands.make_sidearm(0, "rifle") if weapon == "sidearm" else CommanderHands.make(0, weapon)
 	add_child(h)
 	h.empty = empty
 	h.pose(0.016, 0.0, 0.0, -1.0, 0.0, 0.0, Vector2.ZERO)
@@ -36,11 +36,13 @@ func test_each_blow_is_heard_once_and_in_order() -> void:
 		["rifle", true, ["own_mag_out", "own_mag_in", "own_bolt_drop"]],
 		["ak", false, ["own_mag_out", "own_mag_in"]],
 		["ak", true, ["own_mag_out", "own_mag_in", "own_charge_back", "own_charge_home"]],
+		["sidearm", false, ["own_mag_out", "own_mag_in"]],
+		["sidearm", true, ["own_mag_out", "own_mag_in", "own_slide_home"]],
 	]:
 		var h := _hands(row[0], row[1])
 		var says := "%s, %s" % [row[0], "empty" if row[1] else "rounds left"]
 		var heard := _through(h, Defs.WEAPONS[row[0]])
-		check(heard.count("own_mag_drop") == (1 if row[1] else 0), "%s: only an empty one is let fall (%s)" % [says, heard])
+		check(heard.count("own_mag_drop") == (1 if row[1] or row[0] == "sidearm" else 0), "%s: only an empty one, or a pistol's, is let fall (%s)" % [says, heard])
 		heard.erase("own_mag_drop")
 		check(heard == Array(row[2], TYPE_STRING, "", null), "%s: %s" % [says, heard])
 		h.empty = false
@@ -70,8 +72,33 @@ func test_the_bolt_goes_home_on_the_new_magazine() -> void:
 	akm.free()
 
 
+## A pistol's slide runs back with every round and stays there with the last,
+## till his hand has been over it.
+func test_the_slide_stays_open_on_the_last_round() -> void:
+	if not FirstPersonArms.has():
+		return
+	var h := _hands("sidearm", false)
+	var works := h.pistol
+	h.fired()
+	for i in 12:
+		h.pose(1.0 / 60.0, 0.0, 0.0, -1.0, 0.0, 0.0, Vector2.ZERO)
+	near(works.slide.position.z, 0.0, 0.0005, "home again before the next")
+	check(works.hammer.transform != Transform3D.IDENTITY, "and the hammer left cocked")
+	h.fired()
+	h.empty = true
+	for i in 12:
+		h.pose(1.0 / 60.0, 0.0, 0.0, -1.0, 0.0, 0.0, Vector2.ZERO)
+	near(works.slide.position.z, PistolWorks.SLIDE_BACK * PistolWorks.LOCKED, 0.0005, "caught open on the last")
+	check(not works.top_round.visible, "nothing under it")
+	h.pose(0.1, 0.0, 0.0, 0.6, 0.0, 0.0, Vector2.ZERO)
+	check(works.slide.position.z > 0.04 and works.top_round.visible, "still open on the new magazine")
+	h.pose(0.1, 0.0, 0.0, 0.78, 0.0, 0.0, Vector2.ZERO)
+	near(works.slide.position.z, 0.0, 0.0005, "home as he lets it go")
+	h.free()
+
+
 func test_quicker_with_rounds_left() -> void:
-	for weapon: String in ["rifle", "ak"]:
+	for weapon: String in ["rifle", "ak", "sidearm"]:
 		var w: Dictionary = Defs.WEAPONS[weapon]
 		check(RifleReload.time(w, false) < RifleReload.time(w, true) - 0.3, "%s: quicker with one up the spout" % weapon)
 		check(RifleReload.time(w, true) <= float(w.reload), "%s: and empty, no longer than any rifleman's" % weapon)
@@ -82,8 +109,9 @@ func test_quicker_with_rounds_left() -> void:
 func test_a_look_at_it_ends_at_once() -> void:
 	if not FirstPersonArms.has():
 		return
-	for cut: bool in [false, true]:
-		var h := _hands("rifle", false)
+	for row: Array in [["rifle", false], ["rifle", true], ["sidearm", false], ["sidearm", true]]:
+		var cut: bool = row[1]
+		var h := _hands(row[0], false)
 		var rest := h.gun.transform.basis
 		h.look_over.ask()
 		for i in (120 if cut else ceili(WeaponLook.LASTS * 60.0) + 20):

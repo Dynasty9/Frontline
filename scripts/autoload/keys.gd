@@ -156,6 +156,8 @@ const ACTIONS := [
 	["foot_fire", "Fire", "On foot", "foot", -MOUSE_BUTTON_LEFT, NONE, ""],
 	["foot_aim", "Aim down the sights (hold)", "On foot", "foot", -MOUSE_BUTTON_RIGHT, NONE, "Steadier and more accurate, slower on your feet."],
 	["foot_reload", "Reload", "On foot", "foot", KEY_R, NONE, ""],
+	["foot_primary", "Your main weapon", "On foot", "foot", KEY_1, NONE, "The mouse wheel goes from the one to the other, too."],
+	["foot_sidearm", "Your pistol", "On foot", "foot", KEY_2, NONE, "Quicker to draw than to reload what you have in your hands."],
 	["foot_melee", "Melee (rifle butt)", "On foot", "foot", KEY_Q, NONE, "At an enemy within arm's reach in front of you."],
 	["foot_grenade", "Throw a grenade", "On foot", "foot", KEY_G, NONE, "Where you're looking, as far as an arm can put it."],
 	["foot_mark", "Mark what you're looking at", "On foot", "foot", -MOUSE_BUTTON_MIDDLE, KEY_T, "An enemy in your sights: enemy spotted, for your whole side (and the mark follows him while he's seen). Anything else: look here."],

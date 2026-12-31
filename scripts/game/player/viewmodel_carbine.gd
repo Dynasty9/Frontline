@@ -15,6 +15,9 @@ const CASE_556 := [[0.0, 1.2, SOOT], [0.0, 2.2, HEAD], [0.0, 4.5, HEAD], [0.3, 4
 const CASE_762 := [[0.0, 1.3, SOOT], [0.0, 2.6, HEAD], [0.0, 5.3, HEAD], [0.3, 5.65, HEAD], [1.4, 5.65, HEAD], [1.6, 4.8, SOOT], [2.6, 4.8, SOOT],
 	[3.4, 5.6, HEAD], [18.0, 5.3, BODY], [30.5, 5.05, BODY], [33.2, 4.3, NECK], [38.6, 4.28, NECK], [38.7, 3.95, NECK], [32.0, 3.9, SOOT], [30.5, 0.0, SOOT]]
 
+const CASE_9 := [[0.0, 1.1, SOOT], [0.0, 2.2, HEAD], [0.0, 4.6, HEAD], [0.3, 4.98, HEAD], [1.2, 4.98, HEAD], [1.4, 4.3, SOOT], [2.3, 4.3, SOOT],
+	[3.0, 4.96, HEAD], [12.0, 4.88, BODY], [19.1, 4.82, BODY], [19.2, 4.5, BODY], [14.0, 4.45, SOOT], [12.0, 0.0, SOOT]]
+
 ## A fired 12 gauge shell: its brass head, and the plastic hull with its mouth
 ## burst open (no metal: nothing in their alpha).
 const RED := Color(0.42, 0.018, 0.012, 0.0)

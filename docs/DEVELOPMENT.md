@@ -449,7 +449,8 @@ Scenarios, AI-vs-AI battles and missions run offline: they take no port, so any 
                                                       run drops him but has no view to put hands on him; --drop-after=SECONDS, default 1.5)
                                                       --pilot-view=Eyes|Shoulder and --pilot-hold work for him too: throttle, strafe, lift (1
                                                       sprints, -0.5 crouches, -1 goes prone), aim (the bearing he looks along, radians to the left
-                                                      of up the map), pitch, fire, ads (rifle up to his eye), jump, melee, missile (reload), smoke (a grenade)
+                                                      of up the map), pitch, fire, ads (rifle up to his eye), jump, melee, missile (reload), smoke (a grenade),
+                                                      side (his pistol out), look (over his weapon)
 --pilot-mark=SECONDS                                  the player marks what he's looking at then, as the mark key does (on foot or in a vehicle)
 --drop-board=SECONDS / --drop-leave=SECONDS           he climbs into the vehicle beside him then / the player hands back what he has then
 --drop-climb=SECONDS                                  he climbs the tower at his feet then (Vantage), or comes down the one he is up

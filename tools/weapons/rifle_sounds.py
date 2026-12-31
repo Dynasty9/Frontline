@@ -1,7 +1,7 @@
 """What's heard of a rifle worked in the player's own hands (assets/audio/sfx), cut from the game's own recordings: no new ones are fetched.
 
 A magazine pulled out of its well or driven home, an empty one on the ground, the M4's bolt let go on a new round and the AKM's
-hauled back and let fly. Each is short and hard, and is heard at the very moment it happens (RifleReload).
+hauled back and let fly; and a pistol: its report and its slide. Each is short and hard, and is heard at the very moment it happens (RifleReload).
 
     pip install numpy
     python tools/weapons/rifle_sounds.py
@@ -11,6 +11,8 @@ from __future__ import annotations
 
 import sys
 from pathlib import Path
+
+import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from shotgun_sounds import RATE, fade, lay, low, read, scrape, slowed, write
@@ -32,6 +34,16 @@ def main() -> None:
     # the AKM's handle hauled back to its stop, and let fly
     write("own_charge_back", lay(0.3, (scrape(0.1, 0.9), 0, 0.34), (slowed(rack, 0.88), 0.085, 0.75), (slowed(clack, 0.85), 0.095, 0.5)), 0.75)
     write("own_charge_home", lay(0.32, (slowed(clack, 0.68), 0, 1.0), (slowed(rack, 0.8), 0.003, 0.95), (slowed(action, 0.78), 0.02, 0.5)), 0.9)
+    # a pistol's report: a crack with little under it, gone at once, and its slide clattering home
+    t = np.arange(int(0.12 * RATE)) / RATE
+    knock = np.sin(2 * np.pi * (95 * t + 90 * 0.012 * (1 - np.exp(-t / 0.012)))) * np.exp(-t / 0.03)
+    for take in range(3):
+        crack = fade(slowed(read(f"own_m4_{take}"), (1.12, 1.18, 1.06)[take]), 0.045, 0.05)
+        parts = ((crack, 0, 1.0), (fade(slowed(read("sniper"), 1.3), 0.012, 0.025), 0, 0.55), (knock, 0, 0.55), (slowed(action, 1.35), 0.035, 0.16))
+        write(f"own_pistol_{take}", lay(0.42, *parts), 0.92)
+    # the slide drawn back with his hand over it, and let fly on a new round: lighter and higher than a rifle's bolt
+    write("own_slide_back", lay(0.22, (scrape(0.07, 1.35), 0, 0.3), (slowed(rack, 1.25), 0.06, 0.6), (slowed(clack, 1.2), 0.066, 0.4)), 0.6)
+    write("own_slide_home", lay(0.24, (slowed(clack, 1.02), 0, 0.95), (slowed(rack, 1.22), 0.003, 0.85), (slowed(action, 1.15), 0.014, 0.4)), 0.85)
 
 
 if __name__ == "__main__":

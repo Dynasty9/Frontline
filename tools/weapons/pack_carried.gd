@@ -5,7 +5,7 @@ extends SceneTree
 ##
 ##   godot --headless --path . --script tools/weapons/pack_carried.gd -- SOURCE_DIR NAME BORE
 
-const PARTS: Array[String] = ["body", "bolt", "pump"]
+const PARTS: Array[String] = ["body", "bolt", "pump", "slide", "magazine"]
 const MOST := 1800  # triangles, close to
 
 

@@ -267,6 +267,21 @@ HOLDS = {
     "shell": dict(side=LEFT, on=["shotgun/shell"], along=(-0.10, 0.20, -0.97), back=(0.25, -0.94, -0.22), at=(0.034, -0.060, 0.128), settle=False, keep=("Ring", "Pinky"), wrap={"Index": 0.5, "Middle": 0.5},
         tips={"Thumb": (0.000, 0.004, 0.041), "Index": (-0.011, -0.018, -0.026), "Middle": (0.010, -0.018, -0.030)},
         bend={"Index": (0.0, 0.05, 0.30, 0.2), "Middle": (0.0, 0.05, 0.35, 0.2), "Ring": (0.0, 0.45, 0.8, 0.5), "Pinky": (0.0, 0.6, 0.9, 0.55), "Thumb": (0.0, 0.3, 0.3, 0.2)}, elbow=(0.16, -0.17, 0.33)),
+    # the pistol: high on its grip, his other hand over the fingers of the first with
+    # both thumbs forward along the frame; that hand on its magazine; and over the top
+    # of the slide, his thumb toward him, to haul it back and let it go
+    "pistol grip": dict(side=RIGHT, on=["pistol/body", "pistol/trigger", "pistol/slide"], along=(-0.10, -0.11, -0.95), back=(0.87, 0.24, -0.30), at=(0.070, -0.016, 0.095), settle=False, least=0.6,
+        tips={"Index": (-0.006, 0.019, -0.036), "Thumb": (-0.028, 0.034, -0.012)}, elbow=(0.12, -0.150, 0.360)),
+    "pistol ready": dict(like="pistol grip", tips={"Index": (0.022, 0.036, -0.088), "Thumb": (-0.028, 0.034, -0.012)}, bend={"Index": (0.0, -0.1, 0.12, 0.08)}),
+    "pistol guard": dict(side=LEFT, on=["pistol/body", "hand/pistol grip"], along=(-0.55, -0.32, -0.76), back=(0.78, -0.30, -0.55), at=(0.082, -0.012, 0.052), free=(1, 2, 2), swing=0.10, least=0.5,
+        palm=((0.05, 0.10), (-0.02, 0.040)), tips={"Thumb": (0.026, 0.038, -0.050)}, elbow=(0.22, -0.170, 0.330)),
+    "pistol magazine": dict(side=LEFT, on=["pistol/magazine"], along=(-0.25, 0.10, -0.96), back=(0.96, 0.0, -0.25), at=(0.054, -0.052, 0.078), free=(1, 0, 1), swing=0.08,
+        palm=((0.02, 0.09), (-0.03, 0.045)), elbow=(0.200, -0.255, 0.270)),
+    # the heel of that hand flat up under the magazine it drives home
+    "pistol heel": dict(side=LEFT, on=["pistol/magazine", "pistol/body"], along=(0.42, 0.27, -0.87), back=(0.12, -0.956, -0.24), at=(-0.036, -0.108, 0.118), settle=False, keep=("Index", "Middle", "Ring", "Pinky", "Thumb"),
+        bend={n: (0.0, 0.12, 0.22, 0.12) for n in ("Index", "Middle", "Ring", "Pinky")} | {"Thumb": (0.0, 0.1, 0.1, 0.05)}, elbow=(-0.02, -0.30, 0.36)),
+    "pistol slide": dict(side=LEFT, on=["pistol/slide", "pistol/body"], along=(-0.93, -0.12, -0.30), back=(-0.10, 0.99, 0.10), at=(0.096, 0.108, 0.046), free=(2, 1, 2), swing=0.10,
+        palm=((0.06, 0.10), (-0.03, 0.045)), tips={"Thumb": (0.020, 0.064, 0.030)}, elbow=(0.23, -0.190, 0.270)),
     # a helicopter's stick, its middle a little under its head
     "stick": dict(side=RIGHT, on=["stick"], along=(-0.35, -0.10, -0.93), back=(0.93, 0.05, -0.35), at=(0.078, -0.055, 0.085), free=(1, 0, 2), swing=0.06,
         palm=((0.02, 0.09), (-0.03, 0.045)), tips={"Thumb": (-0.010, 0.030, 0.040)}, least=0.4, elbow=(0.36, -0.20, 0.42)),
@@ -331,6 +346,11 @@ def work(args):
     name, rifles, path = args
     import bpy  # noqa: F401  (mathutils comes with it)
     spec, glove = HOLDS[name], Glove(path)
+    for what in spec["on"]:
+        if what.startswith("hand/"):
+            # (his other hand is in the way already: closed on the thing as it will be, and turned to face as Godot's triangles do)
+            there, _ = glove.posed(*fit(what[5:], HOLDS[what[5:]], rifles, glove))
+            rifles = {**rifles, what: there.reshape(-1, 3, 3)[:, ::-1].reshape(-1)}
     hand, bends = fit(name, spec, rifles, glove)
     arm = arm_turn(hand, spec["elbow"])
     mirror = np.diag((-1.0, 1.0, 1.0)) if spec["side"] == LEFT else np.eye(3)

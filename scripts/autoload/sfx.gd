@@ -295,6 +295,12 @@ func _recipes() -> Array:
 		["own_bolt_drop", SynthBattle.mag.bind(true)],
 		["own_charge_back", SynthBattle.mag.bind(false)],
 		["own_charge_home", SynthBattle.mag.bind(true)],
+		# and his pistol's: its report, and its slide drawn back or let fly
+		["own_pistol_0", SynthBattle.gun.bind(0.2, 0.7, 1900.0, 0.5)],
+		["own_pistol_1", SynthBattle.gun.bind(0.2, 0.7, 2000.0, 0.5)],
+		["own_pistol_2", SynthBattle.gun.bind(0.2, 0.7, 1800.0, 0.5)],
+		["own_slide_back", SynthBattle.mag.bind(false)],
+		["own_slide_home", SynthBattle.mag.bind(true)],
 		["own_action", SynthBattle.mag.bind(true)],
 		["own_tail", SynthBattle.far_gun],
 		["brass", SynthBattle.grenade_bounce],
@@ -617,6 +623,14 @@ func own_shot(cart: String, low: float, quiet := false) -> void:
 		_own_tail.pitch_scale = randf_range(0.8, 0.88)
 		_own_tail.play()
 		duck(6.0)
+		return
+	if cart == "9x19 pistol":
+		_own_play("own_pistol_%d" % _own_take, -5.0, randf_range(0.97, 1.03))
+		_own_tail.stream = stream("own_tail")
+		_own_tail.volume_db = -18.0
+		_own_tail.pitch_scale = randf_range(1.12, 1.22)
+		_own_tail.play()
+		duck(3.0)
 		return
 	var gun := ("own_ak_%d" if cart == "7.62x39" else "own_m4_%d") % _own_take
 	_own_play(gun, -5.0, randf_range(0.97, 1.03))

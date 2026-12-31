@@ -174,9 +174,9 @@ func test_his_arms_hold_the_rifle() -> void:
 	add_child(cam)
 	var shotgun := Loadout.issued()
 	shotgun[0] = 1
-	for held: Array in [["rifle", Loadout.issued()], ["ak", Loadout.issued()], ["rifle", shotgun]]:
+	for held: Array in [["rifle", Loadout.issued()], ["ak", Loadout.issued()], ["rifle", shotgun], ["pistol", Loadout.issued()]]:
 		var weapon: String = held[0]
-		var h := CommanderHands.make(0, weapon, null, held[1])
+		var h := CommanderHands.make_sidearm(0, "rifle") if weapon == "pistol" else CommanderHands.make(0, weapon, null, held[1])
 		weapon = h.carried
 		cam.add_child(h)
 		check(h.trigger_arm != null and h.support != null, "%s: his arms on it" % weapon)

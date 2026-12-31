@@ -69,6 +69,8 @@ var wdef: Dictionary = {}:
 ## it makes of his pace on foot.
 var loadout := PackedInt32Array()
 var kit_pace := 1.0
+var side_out := false  # his pistol is in his hand, not what he carries (a player's own: Sidearm)
+var side_rounds := Vector2i.ZERO  # and what's in the other of the two, and to spare for it
 var gun_override: Dictionary = {}:
 	set(v):
 		gun_override = v
@@ -400,6 +402,8 @@ var hop_h := 0.0  # (host) a jump: how high it has him off the ground (m)
 var hop_v := 0.0  # and how fast he's going up (m/s)
 var ctl_slide_t := 0.0  # (host) a slide on his hip out of a sprint: how long it has left (s)
 var ctl_slide_dir := Vector3.ZERO  # and the way it carries him
+var ctl_held := false  # (host) the trigger was down last tick, and
+var ctl_pull_t := 0.0  # how long a pull of it is still good for (Sidearm.PULL_KEPT)
 var ctl_ran := false  # (host) he was sprinting last tick (a crouch now is a slide)
 var detached := false  # under a direct order of his own until the squad is given one
 # Coming down by parachute (Paradrop.fall flies him; clients know it by Act.CHUTE).
@@ -967,6 +971,13 @@ func apply_props(d: Dictionary) -> void:
 		_unpack_pers()
 	if d.has("kit"):
 		loadout = d.kit
+	if d.has("side"):
+		if not srv:
+			side_out = d.side
+			if not udef.is_empty():
+				wdef = Defs.WEAPONS[Sidearm.KEY] if side_out else own_weapon()
+		if model != null:
+			model.draw_sidearm(side_out)
 	if d.has("ctl"):
 		ctl_peer = int(d.ctl)
 		if world and world.pilot:
@@ -979,6 +990,8 @@ func get_props() -> Dictionary:
 		"squad": sid, "max_hp": max_hp, "life": life, "posture": posture, "stance": stance, "roe": roe, "pers": pers}
 	if not loadout.is_empty():
 		d["kit"] = loadout
+	if side_out:
+		d["side"] = true
 	if ctl_peer != 0:
 		d["ctl"] = ctl_peer
 	return d
@@ -1082,7 +1095,7 @@ func own_weapon() -> Dictionary:
 
 func on_spawned() -> void:
 	udef = Defs.UNITS[utype]
-	wdef = own_weapon()
+	wdef = Defs.WEAPONS[Sidearm.KEY] if side_out else own_weapon()
 	if not loadout.is_empty():
 		kit_pace = Loadout.share(udef.weapon, loadout, "pace")
 	if srv:
@@ -1098,6 +1111,7 @@ func on_spawned() -> void:
 		if not wdef.is_empty():
 			mag = int(wdef.mag)
 			reserve = int(wdef.ammo) - mag
+		side_rounds = Sidearm.loaded()
 		frags = int(udef.frags) + (1 if world.rules.has_upgrade(team, "grenades") and not is_bearer() else 0)
 		if not loadout.is_empty():
 			frags = int(Loadout.number(udef.weapon, loadout, "frags", frags))
@@ -4353,6 +4367,8 @@ func _begin_model() -> void:
 func _model_made() -> void:
 	model = _making
 	_making = null
+	if side_out:
+		model.draw_sidearm(true)
 	model.visible = true
 
 

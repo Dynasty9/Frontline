@@ -336,10 +336,27 @@ def _finish(name, spec):
     grain.inputs["Scale"].default_value = spec.get("grain_size", 1600.0)
     link(at.outputs["Object"], grain.inputs["Vector"])
     link(grain.outputs["Fac"], bump.inputs["Height"])
+    under = bump  # (what the rounded corners go in under)
+    if "checker" in spec:
+        # (cut in diamonds, for a grip: two sets of grooves aslant across its side)
+        split = n.new("ShaderNodeSeparateXYZ")
+        link(at.outputs["Object"], split.inputs[0])
+        height = None
+        for lean in (0.62, -0.62):
+            across = op("ADD", split.outputs["Z"], op("MULTIPLY", split.outputs["Y"], lean / 0.38))
+            tooth = op("PINGPONG", op("MULTIPLY", across, 1.0 / spec["checker"]), 0.5)
+            height = tooth if height is None else op("MINIMUM", height, tooth)
+        cut_ = n.new("ShaderNodeBump")
+        cut_.inputs["Strength"].default_value = 0.9
+        cut_.inputs["Distance"].default_value = spec["checker"] * 0.55
+        link(height, cut_.inputs["Height"])
+        link(cut_.outputs["Normal"], bump.inputs["Normal"])
+        rough = op("ADD", rough, op("MULTIPLY", op("SUBTRACT", 0.25, height), 0.5))
+        under = cut_
     round_ = n.new("ShaderNodeBevel")
     round_.samples = 12
     round_.inputs["Radius"].default_value = spec.get("round", 0.00035)
-    link(round_.outputs["Normal"], bump.inputs["Normal"])
+    link(round_.outputs["Normal"], under.inputs["Normal"])
     bsdf = n.new("ShaderNodeBsdfDiffuse")
     link(bump.outputs["Normal"], bsdf.inputs["Normal"])
     glow = n.new("ShaderNodeEmission")

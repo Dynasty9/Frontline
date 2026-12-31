@@ -452,3 +452,40 @@ test("a shotgun strikes with nine pellets and is loaded a shell at a time", asyn
   assert.ok((await game.stats()).counters.commander_shot > before, "he shoots without filling it");
   assert.ok((await us()).mag <= loaded, "with what was in it");
 });
+
+test("his pistol comes out, fires once a pull and keeps its own rounds", async () => {
+  await game.load({ scenario: "lineup", seed: 3, static: true });
+  await game.order(0, "drop", { pos: v3(...DROP) });
+  await game.step(DESCENT);
+  const us = async () => (await commanders(0)).find((s) => s.ctl !== 0);
+  const hands = async (more, seconds) => {
+    await game.order(0, "pilot_input", { aim_yaw: Math.PI, ...more });
+    await game.step(seconds);
+  };
+  const rifle = (await us()).mag;
+  assert.equal(rifle, 30);
+  await hands({ sidearm: true }, 0.1);
+  assert.equal((await us()).mag, 15, "the pistol's own fifteen");
+  // the trigger down as he draws it: nothing goes till it's up, and that pull is long over
+  await hands({ sidearm: true, fire: true }, 0.8);
+  assert.equal((await us()).mag, 15, "not while he's drawing it");
+  await hands({ sidearm: true }, 0.2);
+  await hands({ sidearm: true, fire: true }, 1.0);
+  assert.equal((await us()).mag, 14, "held down, one round");
+  for (let i = 0; i < 4; i++) {
+    await hands({ sidearm: true }, 0.1);
+    await hands({ sidearm: true, fire: true }, 0.1);
+  }
+  assert.equal((await us()).mag, 10, "four pulls, four rounds");
+  // his rifle again: as he left it, and it runs on with the trigger held
+  await hands({}, 0.1);
+  assert.equal((await us()).mag, rifle);
+  await hands({}, 0.7);
+  await hands({ fire: true }, 0.5);
+  assert.ok((await us()).mag < rifle - 3, "it fires on");
+  await hands({ sidearm: true }, 0.8);
+  assert.equal((await us()).mag, 10, "and the pistol as he left that");
+  await hands({ sidearm: true, missile: true }, 0.1);
+  await hands({ sidearm: true }, 1.9);
+  assert.equal((await us()).mag, 15, "loaded again");
+});

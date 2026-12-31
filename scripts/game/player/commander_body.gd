@@ -135,6 +135,8 @@ static func hands(s: Soldier) -> PilotInput:
 ## next one (`tick`): two packets arriving together must not swallow a shot.
 static func take_hands(s: Soldier, inp: PilotInput) -> void:
 	s.ctl_taps |= inp.buttons & TAPS
+	if not inp.has(PilotInput.FIRE):
+		s.ctl_held = false  # (let go between two ticks: the next press is another)
 	s.ctl_in = inp
 	s.ctl_starve = 0.0
 
@@ -161,6 +163,10 @@ static func tick(s: Soldier, dt: float) -> void:
 		s.reload_t -= dt
 		if s.reload_t <= 0.0:
 			s._finish_reload()
+	if s.act != Soldier.Act.THROW and s.act != Soldier.Act.MELEE:
+		Sidearm.wanted(s, inp.has(PilotInput.SIDEARM) and s.life == Soldier.Life.ALIVE)
+	s.ctl_pull_t = Sidearm.PULL_KEPT if inp.has(PilotInput.FIRE) and not s.ctl_held else s.ctl_pull_t - dt
+	s.ctl_held = s.ctl_in != null and s.ctl_in.has(PilotInput.FIRE)
 	s.rotation.y = inp.aim_yaw
 	s.peek_up = false
 	s.blind = false
@@ -225,7 +231,9 @@ static func _use_weapon(s: Soldier, inp: PilotInput, moved: bool) -> void:
 	if inp.has(PilotInput.SMOKE) and s.frags > 0 and world.time >= s.grenade_cd:
 		_throw(s, inp)
 		return
-	if inp.has(PilotInput.FIRE) and s.fire_t <= 0.0 and s.reload_t <= 0.0:
+	var pulled := s.ctl_pull_t > 0.0 if w.has("semi") else inp.has(PilotInput.FIRE)
+	if pulled and s.fire_t <= 0.0 and s.reload_t <= 0.0:
+		s.ctl_pull_t = 0.0
 		var late := s.fire_t
 		var c := Gunplay.cone(s.posture, s.ctl_ads, 1.0 if moved else 0.0, s.hop_h > 0.0, s.ctl_bloom, float(w.get("hip", 1.0)))
 		var dir := Gunplay.scatter(aim_dir(inp), c, world.rng.randf(), world.rng.randf())

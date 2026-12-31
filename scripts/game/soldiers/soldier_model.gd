@@ -1109,6 +1109,54 @@ static func m4(g: Node3D, poly: Color, furn: Color, short: bool) -> void:
 	BakedParts.add(g, ARMS + ("m4_short.res" if short else "m4.res"), {"metal": poly, "furniture": furn})
 
 
+## A service pistol.
+static func sidearm(g: Node3D) -> void:
+	BakedParts.add(g, ARMS + "pistol.res", {"metal": Color(0.09, 0.09, 0.095)})
+
+
+var _drawn: Node3D  # the pistol in his hand (draw_sidearm)
+var _put_by: Array[Node3D] = []  # and what it's there instead of
+var _long := []  # the muzzle and the place for his other hand that go with that
+
+
+## His pistol in his hand instead of the gun he carries, or that again: his
+## other hand comes in to the pistol's grip. (His own gun is simply not seen.)
+func draw_sidearm(out: bool) -> void:
+	if out == (_drawn != null and _drawn.visible) or gun == null:
+		return
+	var held: Node3D = skinned.weapon if skinned != null and skinned.weapon != null else gun
+	if out:
+		_put_by.clear()
+		for c in held.get_children():
+			if c is Node3D and c != _drawn and (c as Node3D).visible:
+				_put_by.append(c)
+				(c as Node3D).visible = false
+		if _drawn == null:
+			_drawn = Node3D.new()
+			sidearm(_drawn)
+			for m: MeshInstance3D in _drawn.find_children("*", "MeshInstance3D", true, false):
+				Mats.apply(m, "plain_dark", Mats.tint_for("plain_dark", Color(0.09, 0.09, 0.095)))
+			held.add_child(_drawn)
+			if held != gun:
+				_drawn.transform = Transform3D(Basis(Vector3.UP, PI), skinned.prop_at)
+		_long = [muzzle_local, skinned_muzzle, fore_z, skinned.support_at if skinned != null else Vector3.ZERO]
+		muzzle_local = Vector3(0.0, 0.02, -0.156)
+		fore_z = -0.02
+		if skinned != null:
+			skinned_muzzle = Basis(Vector3.UP, PI) * muzzle_local + skinned.prop_at
+			skinned.support_at = skinned.prop_at + Vector3(0.0, -0.045, 0.02)
+	else:
+		for c in _put_by:
+			if is_instance_valid(c):
+				c.visible = true
+		muzzle_local = _long[0]
+		skinned_muzzle = _long[1]
+		fore_z = _long[2]
+		if skinned != null:
+			skinned.support_at = _long[3]
+	_drawn.visible = out
+
+
 ## An AKM: stamped receiver, curved steel magazine, wooden handguards, grip and stock.
 static func akm(g: Node3D, steel: Color, wood: Color) -> void:
 	BakedParts.add(g, ARMS + "akm.res", {"metal": steel, "wood": wood})
