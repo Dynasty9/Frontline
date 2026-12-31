@@ -33,6 +33,7 @@ var _process_ms: Array[float] = []
 # (FL_PERF_FRAMES, frame_trace.gd: loaded once a run is measured, since it names
 # the game's classes and this script is on the way to the menu)
 var _trace: RefCounted = null
+var _gi_parts: RefCounted = null
 var _anatomy: Node = null  # frame_anatomy.gd: the frame split by the engine's phases
 
 
@@ -511,6 +512,9 @@ func _start() -> void:
 	if OS.has_environment("FL_PERF_FRAMES") and world.has_view:
 		_trace = (load("res://scripts/test/frame_trace.gd") as GDScript).new()
 		_trace.call("watch", main.get_tree().root)
+	if (OS.has_environment("FL_GI_WITHOUT") or OS.has_environment("FL_GI_CENSUS")) and world.has_view:
+		_gi_parts = (load("res://scripts/test/gi_parts.gd") as GDScript).new()
+		_gi_parts.call("start", world, main.get_viewport().get_camera_3d())
 	Engine.time_scale = 1.0
 	_t0 = Time.get_ticks_msec()
 	_frames = Engine.get_frames_drawn()
