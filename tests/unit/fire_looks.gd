@@ -45,3 +45,19 @@ func test_the_flames_left_far_off_are_spread_over_the_fire() -> void:
 		assert(ranks.size() == count, "No two flames share a rank")
 		for n: int in range(1, kept.size()):
 			assert(kept[n] - kept[n - 1] <= 4, "A gap of %d flames in a fire of %d" % [kept[n] - kept[n - 1], count])
+
+
+## Neither a fire's flames nor its column of smoke writes depth: whichever is
+## sorted nearer the eye is drawn over the other, and it must be the flames.
+func test_a_fire_is_not_hidden_by_its_own_smoke() -> void:
+	var vfx := Vfx.new()
+	for ext: Vector3 in [Vector3(1.8, 0.45, 0.4), Vector3(0.9, 0.5, 1.5), Vector3(1.3, 1.6, 1.3)]:
+		var h := vfx.fire_views.make_fire(ext, Vfx.SMOKE_FUEL)
+		var smoke := h.get_node(^"Smoke") as GeometryInstance3D
+		var flames := h.get_node(^"Fire") as GeometryInstance3D
+		if smoke is SmokeColumn:
+			assert(not flames.sorting_use_aabb_center, "Both must be sorted by where they stand")
+			assert(flames.position.y + flames.sorting_offset > smoke.position.y + smoke.sorting_offset, "Seen from above, the smoke would hide the fire")
+		vfx.fire_views.burners.erase(h)
+		h.free()
+	vfx.free()

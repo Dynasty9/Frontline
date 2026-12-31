@@ -49,6 +49,8 @@ func make_burner(size: float, engine_grille := false) -> Node3D:
 
 
 var _smoulders: Array = []  # [holder, t, secs]
+## How far nearer the eye than its smoke column a fire's flames count as (m).
+const FLAMES_FIRST := 2.5
 
 
 ## A fire filling the box `ext` (half extents) around the holder: flames,
@@ -65,10 +67,19 @@ func make_fire(ext: Vector3, smoke_kind := Vfx.SMOKE_WOOD, engine_grille := fals
 	if k >= 1.0 and not engine_grille and not ground:
 		_fire_brands(h, ext, area)
 	if SmokeColumn.wanted() and not rides and not ground and smoke_kind != Vfx.SMOKE_GRASS:
-		var column := SmokeColumn.new(smoke_kind, clampf(maxf(ext.x, ext.z) * 0.8, 0.45, 5.0))
+		# (a long narrow fire's is no broader than there is fire to feed it: as
+		# broad as a hedge is long, it stood round the hedge and hid it)
+		var broad := minf(maxf(ext.x, ext.z) * 0.8, sqrt(ext.x * ext.z))
+		var column := SmokeColumn.new(smoke_kind, clampf(broad, 0.45, 5.0))
 		column.position.y = ext.y * 0.6
 		h.set_meta(&"smoke_kind", smoke_kind)
 		h.add_child(column)
+		# (its flames after it. Neither writes depth, and the smoke starts higher
+		# up, so from above it was the nearer of the two and painted out the fire
+		# it comes off. By enough for a hedge's or hull's next fire along, too)
+		var flames := h.get_node(^"Fire") as GeometryInstance3D
+		flames.sorting_use_aabb_center = false
+		flames.sorting_offset = ext.y * 0.6 + FLAMES_FIRST
 	else:
 		_fire_smoke(h, ext, smoke_kind, k, area, engine_grille, aabb)
 	_fire_glow(h, ext, k)
