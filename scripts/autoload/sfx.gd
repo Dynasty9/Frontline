@@ -604,9 +604,9 @@ func own_shot(cart: String, low: float, quiet := false) -> void:
 		return
 	if cart.begins_with("12 gauge"):
 		# (nothing works in it till he works the pump himself)
-		_own_play("own_shotgun_%d" % _own_take, -3.0, randf_range(0.97, 1.03))
+		_own_play("own_shotgun_%d" % _own_take, 1.5, randf_range(0.97, 1.03))
 		_own_tail.stream = stream("own_tail")
-		_own_tail.volume_db = -10.0
+		_own_tail.volume_db = -7.0
 		_own_tail.pitch_scale = randf_range(0.8, 0.88)
 		_own_tail.play()
 		duck(6.0)
@@ -629,7 +629,7 @@ func own_works(what: String) -> void:
 		for i in 10:
 			_own_pool.append(_own_player())
 		_own_tail = _own_player()
-	_own_play(what, -7.0, randf_range(0.96, 1.04))
+	_own_play(what, -4.0 if what.begins_with("shell") else -8.0, randf_range(0.96, 1.04))
 
 
 func _own_player() -> AudioStreamPlayer:

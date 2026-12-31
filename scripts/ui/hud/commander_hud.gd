@@ -269,7 +269,8 @@ func _draw_ammo(ci: CanvasItem, size: Vector2) -> void:
 		ci.draw_circle(Vector2(right - 6.0 * k - i * 14.0 * k, gy - 4.0 * k), 4.0 * k, UiKit.TEXT)
 	if frags <= 0:
 		mono_c(ci, Vector2(right - 6.0 * k, gy), "0", fs(11), _small())
-	if mag == 0 and not loading and int(t.reserve) > 0:
+	# (a gun fed a shell at a time he starts on by himself)
+	if mag == 0 and not loading and not w.has("shells") and int(t.reserve) > 0:
 		# the empty click: say what to press (under the word of a man he's just put down)
 		var key := Keys.label("foot_reload")
 		var c := size * 0.5 + Vector2(0.0, 88.0 * k)
