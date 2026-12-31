@@ -475,15 +475,15 @@ static func _tyre_heap(k: BuildingKit, rng: RandomNumberGenerator) -> void:
 		var a := i * 2.4 + rng.randf_range(-0.4, 0.4)
 		var truck := rng.randf() < 0.3
 		var size := Vector2(0.25, 0.54) if truck else Vector2(0.16, 0.37)
-		# (thickness: half of what the ring is across its rubber)
-		var thick := (size.y - size.x) * 0.5
+		# (half as thick as it lies: a tyre's tread is wider than its wall is deep)
+		var thick := (size.y - size.x) * 0.5 * 1.3
 		var leans := out > 0.7 and out < 1.5
 		var up := thick + maxf(0.0, 0.75 - out * 0.55) * rng.randf_range(0.5, 1.0)
 		var tip := rng.randf_range(0.5, 1.1) if leans else rng.randf_range(-0.16, 0.16)
 		if leans:
 			up = thick + sin(tip) * size.y * 0.75
-		var lie := Basis(Vector3.UP, -a) * Basis(Vector3.BACK, tip)
-		k.part(BuildingKit.ring(size.x, size.y), "rubber", Transform3D(lie, Vector3(cos(a) * out, up, sin(a) * out)), Color(0.055, 0.053, 0.05).lightened(rng.randf_range(0.0, 0.05)))
+		var lie := Basis(Vector3.UP, -a) * Basis(Vector3.BACK, tip) * Basis.from_scale(Vector3(1.0, 1.3, 1.0))
+		k.part(BuildingKit.ring(size.x, size.y, 8), "rubber", Transform3D(lie, Vector3(cos(a) * out, up, sin(a) * out)), Color(0.02, 0.02, 0.021).lightened(rng.randf_range(0.0, 0.02)))
 
 
 ## A house too far off to be more than its shape, its paint and its windows.
