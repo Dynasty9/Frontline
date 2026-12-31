@@ -1,0 +1,29 @@
+Pictures for pull request 1373: a soldier half out of the picture turned plain grey.
+
+BEFORE = ed81418000a37e51ea60a2e1eca34d2d8eb9e24b (main)
+AFTER  = fc14ccde066122d3f7c116ec0a26b8aa185881ae (dines/project-thread-qec7wn-edgeman)
+The two differ only by the fix. Native library built from each version's own source, project imported after each switch.
+1920x1080, cinematic, seed 3. Frame numbers count from 0.
+
+CHOSEN PAIR, from above: before-edge_10.jpg and after-edge_10.jpg
+--novsync --set=fps_cap:0 --scenario=stress --units=480 --map-size=2048 --preset=cinematic --vehicles=20 --stress-mode=combat --seed=3 --team=-1 --nohud --local-server --focus=2,26 --zoom=25 --shot-at=0 --shots=24 --shot-every=0.5 --quit-after=30
+The man lies at the left edge, about (23,535) before and (22,540) after, cut by the edge.
+BEFORE: plain grey, no camouflage. AFTER: camouflage and gear, like the man beside him at about (100,540).
+He is grey in frames 4 to 18 before (partly smeared by movement in 4) and in uniform in the same frames after.
+compare-edge_10.jpg is that corner enlarged three times, before on the left.
+He is small in the full picture: about 50 pixels of him show. The enlargement is easier to read.
+
+CHOSEN PAIR, on foot: before-foot_5.jpg and after-foot_5.jpg
+--novsync --set=fps_cap:0 --scenario=stress --map-size=2048 --preset=cinematic --seed=3 --nohud --local-server --units=60 --vehicles=2 --stress-mode=idle --team=0 --drop=-16,109 --drop-after=0.5 --pilot-view=Eyes --pilot-track=at:14,aim:1.0/at:27,aim:4.2 --shot-at=14 --shots=30 --shot-every=0.4 --quit-after=30
+The man stands beside the player, cut by the left edge, about x 0 to 300.
+BEFORE: a smooth blocky figure in a plain cap, no camouflage. AFTER: helmet, camouflage, gloves and kit.
+The view is the same; his pose is not (rifle down before, raised after), and he is blurred by movement after.
+
+RUNNERS-UP
+edge_14: the same man, later. foot_3: least blur after, but only the arm and rifle show. foot_4: head and body, blurred after.
+
+ALSO LOOKED AT
+--focus=0,26 and --focus=-2,26, and a second on-foot view (--drop=-17,110). No plain grey man seen at any edge after the fix in the frames checked.
+--focus=0,26 before has a grey man at the right edge in frames 16 and 20. That run differed between versions, so it makes no pair.
+
+The frame rate and LAG notes at the top right are in both versions. Saving pictures slows the game, so they say nothing about its speed.
