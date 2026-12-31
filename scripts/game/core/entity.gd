@@ -7,8 +7,11 @@ var world: World
 var eid := 0
 var team := -1:
 	set(value):
+		var was := team
 		team = value
 		if self is Soldier:
+			if value != was:
+				Soldier.lineup_rev += 1
 			(self as Soldier).body.team = value  # (his row: the spatial hash reads it)
 		if world != null and self is Structure:
 			world.refresh_owned_structure(self)

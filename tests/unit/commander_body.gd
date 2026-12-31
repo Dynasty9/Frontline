@@ -140,7 +140,7 @@ func test_every_hand_has_its_own_keys() -> void:
 
 func test_the_rifle_comes_up_to_his_eye() -> void:
 	for weapon: String in ["rifle", "ak"]:
-		var h := CommanderHands.make(0, weapon)
+		var h := CommanderHands.make(0, weapon, null, PackedInt32Array(), true)
 		add_child(h)
 		h.pose(1.0, 1.0, 0.0, -1.0, 0.0, 0.0, Vector2.ZERO)
 		var sight := h.gun.transform * Vector3(0.0, h.sight_y, 0.0)
@@ -160,35 +160,30 @@ func test_the_rifle_comes_up_to_his_eye() -> void:
 		h.queue_free()
 
 
-## With the infantry pack, his hands are the character's own, posed round the
-## textured carbine (or the AKM), the sight still on the line of the eye when
-## aimed, and the sleeves' cut ends (the elbows) below the edge of the view in
-## every way he holds the rifle.
-func test_the_characters_arms_hold_the_rifle() -> void:
-	var real := FirstPersonArms.baked(self)
-	if real.is_empty():
-		return  # (no infantry pack in this build: the simple hands, checked above)
-	for arm: String in ["right_arm", "right_fist", "left_fist", "support_arm"]:
-		check((real[arm] as ArrayMesh).get_surface_count() > 0, "the %s baked" % arm)
-	var support: Vector3 = real["support"]
-	check(support.z < -0.2 and support.z > -0.4, "the other hand forward on the handguard (%s)" % support)
+## On the modelled rifles his own gloved hands hold the grip and the handguard,
+## the sight still on the line of the eye when aimed, and the far ends of his
+## sleeves are out of the picture in every way he holds the rifle.
+func test_his_arms_hold_the_rifle() -> void:
+	if not FirstPersonArms.has():
+		return  # (not in this build: the simple hands, checked above)
+	var guard := FirstPersonArms.hold("m4 guard").at * FirstPersonArms.PALM
+	check(guard.z < -0.2 and guard.z > -0.42 and absf(guard.x) < 0.05, "the other hand forward under the handguard (%s)" % guard)
 	var cam := Camera3D.new()
 	cam.fov = 62.0
 	cam.near = CommanderHands.NEAR
 	add_child(cam)
 	for weapon: String in ["rifle", "ak"]:
-		var h := CommanderHands.make(0, weapon, null, self)
+		var h := CommanderHands.make(0, weapon)
 		cam.add_child(h)
-		check(h.gun.get_node_or_null(^"RightArm") != null and h.support != null, "%s: the character's arms on it" % weapon)
-		var right: Node3D = h.gun.get_node(^"RightArm")
+		check(h.trigger_arm != null and h.support != null, "%s: his arms on it" % weapon)
 		h.pose(1.0, 1.0, 0.0, -1.0, 0.0, 0.0, Vector2.ZERO)
 		var sight := h.rig.transform * h.gun.transform * Vector3(0.0, h.sight_y, 0.0)
 		near(sight.y, 0.0, 0.002, "%s aimed: the sight on the line of the eye" % weapon)
-		# where the sleeves were cut (at the elbows) must be off the picture,
+		# where the sleeves end (behind the elbows) must be off the picture,
 		# on a wide screen, in every way he holds it
-		var cut_right: Array[Vector3] = real["cut_ends"]["right_arm"]
-		var cut_support: Array[Vector3] = real["cut_ends"]["support_arm"]
-		check(not cut_right.is_empty() and not cut_support.is_empty(), "%s: the sleeves' cut ends are known" % weapon)
+		var end_right := _far_end(h.trigger_arm)
+		var end_support := _far_end(h.support)
+		check(not end_right.is_empty() and not end_support.is_empty(), "%s: the sleeves' far ends are known" % weapon)
 		for pose: Array in [["at the hip", 0.0, 0.0, -1.0, 0.0], ["aimed", 1.0, 0.0, -1.0, 0.0], ["sprinting", 0.0, 1.0, -1.0, 0.0],
 				["reloading", 0.0, 0.0, 0.1, 0.0], ["reloading", 0.0, 0.0, 0.18, 0.0], ["reloading", 0.0, 0.0, 0.26, 0.0], ["reloading", 0.0, 0.0, 0.5, 0.0],
 				["reloading", 0.0, 0.0, 0.6, 0.0], ["reloading", 0.0, 0.0, 0.7, 0.0], ["reloading", 0.0, 0.0, 0.8, 0.0], ["reloading", 0.0, 0.0, 0.86, 0.0], ["reloading", 0.0, 0.0, 0.9, 0.0], ["reloading", 0.0, 0.0, 0.95, 0.0],
@@ -198,11 +193,21 @@ func test_the_characters_arms_hold_the_rifle() -> void:
 			var xf := cam.global_transform.affine_inverse() * h.gun.global_transform
 			for wide: float in [62.0, 78.0]:  # (the default field of view, and a wide one)
 				var fov := wide * lerpf(1.0, 0.62, pose[1])
-				var into := maxf(_into_picture(cut_right, xf * right.transform, fov, 16.0 / 9.0), _into_picture(cut_support, xf * h.support.transform, fov, 16.0 / 9.0))
-				check(into <= -0.03, "%s %s: the sleeves' cut ends are out of the picture (%.2f in at %.0f degrees, reload %.2f)" % [weapon, pose[0], into, wide, pose[3]])
+				var into := maxf(_into_picture(end_right, xf * h.trigger_arm.transform * h.trigger_arm.sleeve.transform, fov, 16.0 / 9.0), _into_picture(end_support, xf * h.support.transform * h.support.sleeve.transform, fov, 16.0 / 9.0))
+				check(into <= -0.03, "%s %s: the sleeves' ends are out of the picture (%.2f in at %.0f degrees, reload %.2f)" % [weapon, pose[0], into, wide, pose[3]])
 		h.jab = 0.0
 		h.free()
 	cam.free()
+
+
+## The open end of an arm's sleeve, furthest from the wrist.
+func _far_end(arm: FirstPersonArms) -> Array[Vector3]:
+	var out: Array[Vector3] = []
+	var box := arm.sleeve.mesh.get_aabb()
+	for p in arm.sleeve.mesh.get_faces():
+		if p.z > box.end.z - 0.002:
+			out.append(p)
+	return out
 
 
 ## How far the nearest of `points` (in the gun's frame, `xf` to the camera's)
@@ -217,6 +222,27 @@ func _into_picture(points: Array[Vector3], xf: Transform3D, fov: float, aspect: 
 			continue  # behind the near plane
 		most = maxf(most, 1.0 - maxf(absf(c.y / -c.z) / half, absf(c.x / -c.z) / (half * aspect)))
 	return most
+
+
+## His character is built over some frames as he drops in: his sleeves take its
+## camouflage once it's there.
+func test_his_sleeves_are_his_uniforms() -> void:
+	var h := CommanderHands.make(1, "ak")
+	if h.support == null:
+		h.free()
+		return  # (no gloves in this build)
+	# (his hands are up before his character is built, and take its print after)
+	check(not h.dressed, "no uniform to go by yet")
+	var before := h.support.sleeve.material_override
+	check(before is ShaderMaterial, "his side's print till then")
+	var worn := SkinnedRifleman.new()
+	worn.camo_pattern = "tiger"
+	h.dress(worn)
+	check(h.dressed, "his own uniform's now")
+	eq((h.support.sleeve.material_override as ShaderMaterial).get_shader_parameter("camo_style"), Camo.TIGER, "in the same print")
+	eq(h.trigger_arm.sleeve.material_override, h.support.sleeve.material_override, "on both arms")
+	worn.free()
+	h.free()
 
 
 ## His soldier says how far through the change he is ten times a second; his

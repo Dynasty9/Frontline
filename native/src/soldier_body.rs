@@ -3468,6 +3468,23 @@ row_api!(SoldierBody, men, [
         out
     }
 
+    /// How many men of each of the two sides are alive (slots as for
+    /// upkeep_all): the observer's balance of forces, counted from the rows
+    /// in one call rather than from every man in script ten times a second.
+    #[func]
+    fn alive_by_side(slots: PackedInt32Array) -> PackedInt32Array {
+        TABLE.with_borrow(|t| {
+            let mut n = [0i32; 2];
+            for &slot in slots.as_slice() {
+                let m = &t.men[slot as usize];
+                if m.life == LIFE_ALIVE && (m.team == 0 || m.team == 1) {
+                    n[m.team as usize] += 1;
+                }
+            }
+            PackedInt32Array::from(&n[..])
+        })
+    }
+
     /// The men who could stand in the ground's shade grid (UnitShade._gather),
     /// as their places in `slots` (slots as for upkeep_all), in order: each
     /// still there and standing inside `lo`..`hi` (the grid and a margin, as

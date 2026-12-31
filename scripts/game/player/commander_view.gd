@@ -39,6 +39,7 @@ var world: World
 var s: Soldier
 var view_i := 0
 var hud: CommanderHud
+var _spot: MeshInstance3D  # the laser's dot on what the rifle points at
 var hands: CommanderHands
 ## A test's hands instead of the keys (--pilot-hold): {"throttle", "strafe",
 ## "lift", "aim" (where he looks, a bearing on the map, radians to the left of
@@ -130,8 +131,11 @@ func enter(soldier: Soldier) -> void:
 	var cam := world.cam.cam
 	_saved = PilotView.take_camera(world)
 	var worn: SkinnedRifleman = s.model.skinned if s.model != null else null
-	hands = CommanderHands.make(s.team, String(Defs.UNITS.get(s.utype, {}).get("weapon", "rifle")), worn, cam)
+	hands = CommanderHands.make(s.team, String(Defs.UNITS.get(s.utype, {}).get("weapon", "rifle")), worn, s.loadout)
 	cam.add_child(hands)
+	# (held somewhere from the first frame: he brings it up as he steps out)
+	hands.lowered = 1.0
+	hands.pose(0.0, 0.0, 0.0, -1.0, 0.0, 0.0, Vector2.ZERO)
 	s.view_muzzle = hands.flash
 	hud = CommanderHud.new()
 	hud.cv = self
@@ -153,12 +157,17 @@ func leave() -> void:
 		_shock_layer.queue_free()
 		_shock_layer = null
 	shock = 0.0
+	if _spot:
+		_spot.queue_free()
+		_spot = null
 	if hands:
 		hands.queue_free()
 		hands = null
 	var was := s
 	s = null
 	PilotView.give_camera_back(world, _saved)
+	if not is_instance_valid(was) or was.gone or (was.life != Soldier.Life.ALIVE and was.life != Soldier.Life.HIDDEN):
+		pilot.lost_here = world.time  # (the barracks counts the wait for his next from here)
 	if is_instance_valid(was):
 		was.hide_model = false
 		was.view_muzzle = null
@@ -190,6 +199,7 @@ func _process(dt: float) -> void:
 	_read()
 	_feel(dt)
 	_place(dt)
+	_point()
 	_tick_shock(dt)
 
 
@@ -226,6 +236,8 @@ func _read() -> void:
 				["ads", PilotInput.AIM], ["jump", PilotInput.JUMP], ["melee", PilotInput.MELEE]]:
 			if test_hold.has(String(pair[0])):
 				c.buttons |= int(pair[1])
+		if test_hold.has("light") and hands != null and hands.lamp != null:
+			hands.lamp.visible = float(test_hold.light) > 0.5
 		return
 	if _typing():
 		return
@@ -284,13 +296,16 @@ func _unhandled_input(ev: InputEvent) -> void:
 	if buying and _buy(ev):
 		get_viewport().set_input_as_handled()
 		return
-	match Keys.action_for(ev, ["foot_map", "foot_use", "foot_view", "foot_crouch", "foot_prone", "foot_mark", "foot_supply", "help"]):
+	match Keys.action_for(ev, ["foot_map", "foot_use", "foot_view", "foot_crouch", "foot_prone", "foot_mark", "foot_supply", "foot_light", "help"]):
 		"foot_map":
 			pilot.release()
 		"foot_supply":
 			buying = not buying and not HudTrench.state(world).is_empty()
 		"foot_mark":
 			mark()
+		"foot_light":
+			if hands != null and hands.switch_lamp():
+				Sfx.ui("click", -6.0, 1.5)
 		"foot_use":
 			var seat := boardable()
 			if seat != null:
@@ -522,9 +537,11 @@ func _feel(dt: float) -> void:
 		Sfx.play("click", s.global_position + Vector3.UP * 1.3, -4.0, 0.8)
 	_dry = dry
 	# how wide his rounds may go, as the host reckons it
-	spread = lerpf(spread, Gunplay.cone(post, _ads_t, stride + sprint, s.act == Soldier.Act.VAULT, _bloom), 1.0 - exp(-dt * 22.0))
+	spread = lerpf(spread, Gunplay.cone(post, _ads_t, stride + sprint, s.act == Soldier.Act.VAULT, _bloom, float(w.get("hip", 1.0))), 1.0 - exp(-dt * 22.0))
 	if hands:
 		_reload = reload_after(_reload, float(t.reload), dt / maxf(float(w.get("reload", 2.0)), 0.1))
+		if not hands.dressed and s.model != null and s.model.skinned != null:
+			hands.dress(s.model.skinned)
 		hands.visible = view_name() == EYES and not CommanderBody.in_air(s) and s.life == Soldier.Life.ALIVE and not scoped()
 		# a grenade in his hand: the rifle dropped out of the way till it's gone
 		var throwing := s.act == Soldier.Act.THROW
@@ -564,7 +581,7 @@ func _hear(dt: float, post: int, dropped: float) -> void:
 	if _fall > 0.0 and _level_t > LANDED_AFTER:
 		Sfx.play("land", feet, -10.0 + minf(_fall - 2.2, 4.0) * 1.5, 0.95)
 		# his knees take it, and his head goes down with them
-		_knees_v += 0.16 * minf(_fall, 6.0)
+		_knees_v += 0.28 * minf(_fall, 6.0)
 		_fall = 0.0
 		_foot = int(step / PI)
 	# dropping onto his hip into a slide: the scuff of it
@@ -624,7 +641,7 @@ func _fired(w: Dictionary, aiming: bool) -> void:
 	if _burst & 1 == 1:
 		var side := aim_dir().cross(Vector3.UP).normalized()
 		Sfx.play("brass", s.global_position + side * 1.2, -15.0, 1.0, &"Effects", false, randf_range(0.4, 0.6))
-	Sfx.own_shot(String(w.get("cart", "")), clampf(1.0 - _mag / (full * 0.34), 0.0, 1.0))
+	Sfx.own_shot(String(w.get("cart", "")), clampf(1.0 - _mag / (full * 0.34), 0.0, 1.0), w.has("quiet"))
 
 
 ## The rounds in his magazine as this computer counts them: the host's word
@@ -687,6 +704,54 @@ func blast_near(p: Vector3, size: float) -> void:
 		_punch = Vector3(clampf(_punch.x, -0.12, 0.12), clampf(_punch.y, -0.08, 0.08), clampf(_punch.z, -0.06, 0.06))
 	shock = minf(1.0, maxf(shock, k))
 	Sfx.shell_shock(k)
+
+
+## The laser's dot, on the first thing the rifle points at: the way it points
+## at the hip as at his eye, so it's where a round goes if it goes true.
+const LASER_REACH := 220.0
+func _point() -> void:
+	var on := hands != null and hands.laser and hands.visible and sprint < 0.2 and _reload < 0.0 and hands.lowered < 0.1
+	if not on:
+		if _spot != null:
+			_spot.visible = false
+		return
+	if _spot == null:
+		_spot = MeshInstance3D.new()
+		var q := QuadMesh.new()
+		q.size = Vector2.ONE
+		_spot.mesh = q
+		var m := StandardMaterial3D.new()
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+		m.billboard_keep_scale = true
+		m.disable_fog = true
+		m.albedo_color = Color(4.0, 0.25, 0.15)
+		var glow := GradientTexture2D.new()
+		glow.width = 64
+		glow.height = 64
+		glow.fill = GradientTexture2D.FILL_RADIAL
+		glow.fill_from = Vector2(0.5, 0.5)
+		glow.fill_to = Vector2(1.0, 0.5)
+		glow.gradient = Gradient.new()
+		glow.gradient.offsets = PackedFloat32Array([0.0, 0.22, 0.3, 1.0])
+		glow.gradient.colors = PackedColorArray([Color.WHITE, Color.WHITE, Color(0.2, 0.2, 0.2), Color.BLACK])
+		m.albedo_texture = glow
+		_spot.material_override = m
+		_spot.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(_spot)
+	var from := world.cam.cam.global_position
+	var dir := aim_dir()
+	var hit: Dictionary = world.combat.ray(from, from + dir * LASER_REACH)
+	var near := LASER_REACH if hit.is_empty() else from.distance_to(hit.position)
+	var man := CommanderBody.man_struck(world, s, from, dir, near)
+	if not man.is_empty():
+		near = from.distance_to(man[0]) - 0.12
+	_spot.visible = near < LASER_REACH
+	# (the size of a coin at his feet, and never too small to see further off)
+	_spot.scale = Vector3.ONE * (0.03 + near * 0.0042)
+	_spot.global_position = from + dir * maxf(near - 0.03 - near * 0.002, 0.2)
 
 
 func _tick_shock(dt: float) -> void:

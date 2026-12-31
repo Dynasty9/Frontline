@@ -81,7 +81,7 @@ static func find_captor(ru: Rules, s: Soldier) -> Soldier:
 static func free_man(ru: Rules, s: Soldier) -> void:
 	s.life = Soldier.Life.ALIVE
 	s.act = Soldier.Act.IDLE
-	s.wdef = Defs.WEAPONS.get(s.udef.weapon, {})
+	s.wdef = s.own_weapon()
 	if not s.wdef.is_empty():
 		s.mag = int(s.wdef.mag)
 		s.reserve = int(s.wdef.mag)

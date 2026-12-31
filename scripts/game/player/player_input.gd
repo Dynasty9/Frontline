@@ -403,10 +403,15 @@ func _order_key(act: String) -> bool:
 			elif world.hud:
 				world.hud.flash("Select one of your vehicles to take its controls")
 		"commander_drop":
-			# his commander, by parachute onto the ground under the cursor, or
-			# back into the one he has on the field (see Pilot.drop)
+			# to the barracks, and from there his commander by parachute onto the
+			# ground under the cursor or out of the door on foot; or straight back
+			# into the one he has on the field (see Pilot.drop)
 			if can_command():
-				world.send_cmd({"t": "drop", "pos": world.cam.ground_point(_mouse())})
+				var at := world.cam.ground_point(_mouse())
+				if world.hud:
+					world.hud.open_barracks(at)
+				else:
+					world.send_cmd({"t": "drop", "pos": at})
 				Sfx.ui("click")
 		"attack_move":
 			if has_units():
