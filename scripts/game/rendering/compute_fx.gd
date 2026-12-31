@@ -6,6 +6,11 @@ extends CompositorEffect
 ## on the render thread that owns them, and packing values for their shaders.
 
 
+## (measuring, FL_FX_TIMES=1 with the engine's --gpu-profile: a mark before
+## every pass of the game's own effects, so the frame trace times each)
+static var TIMES := OS.has_environment("FL_FX_TIMES")
+
+
 ## Whether this renderer can run the passes at all (Forward+ with a device).
 static func supported() -> bool:
 	return GpuPasses.supported()
