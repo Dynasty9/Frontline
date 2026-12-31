@@ -175,6 +175,17 @@ func _check_wreck_on_slope() -> void:
 	field.time = 9.0
 	joining._update_wreck_soot()
 	assert(joining._wreck_soot and float(joining._wreck_soot.get_shader_parameter("extent")) > 2.0, "a late join sees the progressed engine scorch")
+	# A wreck in a battle is built over the next frames and arrives burning.
+	joining.model.free()
+	joining.model = Node3D.new()
+	joining.add_child(joining.model)
+	joining._wreck_soot = null
+	joining.burn = 1.0
+	joining._vehicle_ready(VehicleModels.build("old_tank", 1, 12, false, true))
+	var in_soot := joining.model.find_children("*", "MeshInstance3D", true, false).filter(func(m: MeshInstance3D) -> bool: return m.material_overlay == joining._wreck_soot)
+	assert(joining._wreck_soot != null and in_soot.size() > 3, "a burning wreck keeps its burn when its model arrives")
+	assert(float(joining._wreck_soot.get_shader_parameter("extent")) > 2.0 and float(joining._wreck_soot.get_shader_parameter("glow")) > 0.5, "and it is as far along as the fire is")
+	joining.burn = 0.0
 	for pickup in ["technical", "aa_tech"]:
 		joining.model.free()
 		joining.vk = pickup
@@ -182,6 +193,17 @@ func _check_wreck_on_slope() -> void:
 		joining._build_model()
 		assert(joining._wreck_engine_deck.z < -1.0, "The pickup fire starts at the bonnet")
 		assert(joining._wreck_soot != null, "The pickup keeps its body finish beneath the engine soot")
+	# a wreck built while it already burns: the fire's light char must not
+	# take the place of the burn already on it, or it stands in clean paint
+	joining.model.free()
+	joining.model = Node3D.new()
+	joining.add_child(joining.model)
+	joining.burn = 0.8
+	var late := VehicleModels.build("old_tank", 1, 2)
+	StructureHulk.vehicle_ready(joining, late)
+	var parts := late.root.find_children("*", "MeshInstance3D", true, false)
+	var burnt := parts.filter(func(part: MeshInstance3D) -> bool: return part.material_overlay == joining._wreck_soot)
+	assert(burnt.size() > parts.size() / 2.0, "a burning wreck stays burnt black once its own model arrives (%d of %d parts)" % [burnt.size(), parts.size()])
 	joining.free()
 	wreck.free()
 	field.free()
@@ -324,6 +346,7 @@ func _check_impact_and_pivot() -> void:
 	tank._view_process(1.0 / 30.0)
 	assert(left.rotation.x * right.rotation.x < 0, "opposing belts turn the hull in place")
 	var cradle := tank._vm.gun_mount
+	tank._gun_level = -0.13
 	cradle.rotation.x = -0.13
 	tank._view_process(1.0 / 60.0)
 	var first_step := cradle.rotation.x + 0.13
@@ -375,7 +398,7 @@ func _check_impact_and_pivot() -> void:
 	tank.gun_kick(0.26)
 	tank.blast_jolt(tank.position + Vector3.RIGHT, 1.25)
 	tank._view_process(1.0 / 30.0)
-	assert(cradle.rotation.x > 0.003, "the visible barrel lifts as it recoils")
+	assert(absf(asin(cradle.global_basis.z.normalized().y)) < 0.002, "a stabilised gun stays on its line as it recoils")
 	assert(tank.turret.position == ring_rest and slide.position.z > gun_rest + 0.1)
 	assert(absf(tank.model.rotation.z) > 0.008, "a side impact rolls the hull")
 	for i in 100:

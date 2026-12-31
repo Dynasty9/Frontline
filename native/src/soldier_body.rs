@@ -8,6 +8,9 @@ use godot::sys;
 use crate::ground_view::GroundView;
 use crate::sight_lines::Bind;
 
+mod draw;
+mod view;
+
 // as Soldier
 pub(crate) const LIFE_ALIVE: i32 = 0;
 const LIFE_DOWNED: i32 = 1;
@@ -27,6 +30,7 @@ const ACT_CRAWL: i32 = 11;
 const ACT_VAULT: i32 = 14;
 const ACT_SLIDE: i32 = 16;
 const ACT_KICK: i32 = 33;
+const ACT_CHUTE: i32 = 37;
 const COV_NONE: i32 = 0;
 const COV_LOW: i32 = 1;
 const COV_LEAN: i32 = 2;
@@ -235,6 +239,8 @@ struct Man {
     every_now: i32,
     eid: i32,
     frozen: bool,
+    /// picked out by his commander (Entity.selected): white on the minimap
+    selected: bool,
     life: i32,
     posture: i32,
     on_task: bool,
@@ -404,6 +410,8 @@ struct Man {
     doing: i32,
     doing_ent: i64,
     ammo_full: f64,
+    /// how he's seen (SoldierBody.view_men)
+    view: view::View,
 }
 
 impl Default for Man {
@@ -421,6 +429,7 @@ impl Default for Man {
             every_now: 0,
             eid: 0,
             frozen: false,
+            selected: false,
             life: LIFE_ALIVE,
             posture: POST_STAND,
             on_task: false,
@@ -530,6 +539,7 @@ impl Default for Man {
             doing: 0,
             doing_ent: 0,
             ammo_full: -1.0,
+            view: view::View::default(),
         }
     }
 }
@@ -545,7 +555,8 @@ struct SquadRow {
     /// where its covering fire goes, flat (x, z)
     cover_fire_x: f64,
     cover_fire_z: f64,
-    /// the world time `combat` is good for (else ask the squad)
+    /// the world time `combat` is good for (else ask the squad), or
+    /// COMBAT_HOLDS: good until the squad sets it again
     combat_t: f64,
     combat: bool,
     owner: Option<InstanceId>,
@@ -753,7 +764,7 @@ impl Table {
     fn squad_fights(&self, m: &Man, time: f64) -> Result<bool, usize> {
         match self.squad_of(m) {
             None => Ok(false),
-            Some(s) if s.combat_t == time => Ok(s.combat),
+            Some(s) if s.combat_t == time || s.combat_t == COMBAT_HOLDS => Ok(s.combat),
             Some(_) => Err(m.squad.map_or(0, |r| r.slot)),
         }
     }
@@ -1275,6 +1286,10 @@ pub(crate) fn squad_row(man: Row, life: i32) -> Result<Option<Row>, ()> {
     })
 }
 
+/// In a squad row's `combat_t`: its answer stands until the squad sets it
+/// again (Squad.COMBAT_HOLDS: out of contact, nothing new about).
+const COMBAT_HOLDS: f64 = f64::INFINITY;
+
 /// Has the squad in this row work out whether it is in contact this tick
 /// (Squad.in_combat, which refreshes the row's copy). The table must not be
 /// borrowed: the squad's script sets the copy.
@@ -1286,7 +1301,7 @@ fn ask_squad(slot: usize, time: f64) {
         .unwrap_or(false);
     TABLE.with_borrow_mut(|t| {
         let s = &mut t.squads[slot];
-        if s.combat_t != time {
+        if s.combat_t != time && s.combat_t != COMBAT_HOLDS {
             // (no script to set it: take the answer as it came)
             s.combat_t = time;
             s.combat = answer;
@@ -2099,6 +2114,7 @@ fn free_row(row: Row, men: bool) {
                 m.me = None;
                 m.path = None;
                 m.mark_node = None;
+                m.view.let_go();
             }
         }
     });
@@ -2124,6 +2140,7 @@ pub(crate) fn let_go_of_the_engine() {
                 m.me = None;
                 m.path = None;
                 m.mark_node = None;
+                m.view.let_go();
             }
         }
     });
@@ -2515,6 +2532,8 @@ pub struct SoldierBody {
     eid: PhantomVar<i32>,
     #[var(get = get_frozen, set = set_frozen)]
     frozen: PhantomVar<bool>,
+    #[var(get = get_selected, set = set_selected)]
+    selected: PhantomVar<bool>,
     #[var(get = get_life, set = set_life)]
     life: PhantomVar<i32>,
     #[var(get = get_gone, set = set_gone)]
@@ -2715,6 +2734,7 @@ impl IRefCounted for SoldierBody {
             every_now: PhantomVar::default(),
             eid: PhantomVar::default(),
             frozen: PhantomVar::default(),
+            selected: PhantomVar::default(),
             life: PhantomVar::default(),
             gone: PhantomVar::default(),
             posture: PhantomVar::default(),
@@ -2827,6 +2847,7 @@ row_api!(SoldierBody, men, [
     quiet_n, get_quiet_n, set_quiet_n: i32;
     every_now, get_every_now, set_every_now: i32;
     frozen, get_frozen, set_frozen: bool;
+    selected, get_selected, set_selected: bool;
     life, get_life, set_life: i32;
     gone, get_gone, set_gone: bool;
     posture, get_posture, set_posture: i32;
@@ -3357,6 +3378,252 @@ row_api!(SoldierBody, men, [
                 t.finish(slot as usize, time);
             }
         });
+    }
+
+    /// The shade on the ground under the men `slots[from..to]`, as
+    /// UnitShade._place_capsules worked it out a man at a time: from where
+    /// the capsule count `n` stands, each man still there (`ids`: his
+    /// instance, as gathered) and shown is a capsule in `at` and `size`,
+    /// round on his feet, wider crouched or down, drawn out along him lying
+    /// down or downed (by `shape.w`), with the box of cells it reaches in
+    /// `bx`, till `shape.z` are placed. One whose shade can't reach the grid
+    /// (its corner `origin`, `shape.x` cells of `shape.y` metres a side) is
+    /// passed over. The sums are
+    /// taken in the precision the script took them, so every capsule and
+    /// box is the same to the bit. Answers [at, size, bx, n].
+    #[func]
+    #[allow(clippy::too_many_arguments)]
+    fn shade_capsules(
+        slots: PackedInt32Array,
+        ids: PackedInt64Array,
+        from: i32,
+        to: i32,
+        origin: Vector2,
+        shape: Vector4,
+        man: Vector3,
+        man_low: Vector3,
+        mut at: PackedVector4Array,
+        mut size: PackedVector4Array,
+        mut bx: PackedInt32Array,
+        n: i32,
+    ) -> VarArray {
+        let (ox, oz) = (origin.x as f64, origin.y as f64);
+        let (grid, cell, max, half_prone) = (shape.x as i32, shape.y as f64, shape.z as i32, shape.w);
+        let mut n = n;
+        let far_x = ox + grid as f64 * cell;
+        let far_z = oz + grid as f64 * cell;
+        let last = grid - 1;
+        let cell_of = |v: f64| ((v / cell).floor() as i64).clamp(0, last as i64) as i32;
+        {
+            let slots = slots.as_slice();
+            let ids = ids.as_slice();
+            let at = at.as_mut_slice();
+            let size = size.as_mut_slice();
+            let bx = bx.as_mut_slice();
+            let to = (to.max(0) as usize).min(slots.len()).min(ids.len());
+            TABLE.with_borrow(|t| {
+                for k in (from.max(0) as usize)..to {
+                    if n >= max || n as usize >= at.len() {
+                        break;
+                    }
+                    let m = &t.men[slots[k] as usize];
+                    let Some(e) = m.me.as_ref() else {
+                        continue;
+                    };
+                    if !e.is_instance_valid() || e.instance_id().to_i64() != ids[k] || !e.is_visible() {
+                        continue;
+                    }
+                    let p = e.get_position();
+                    let mut half = Vector2::ZERO;
+                    let mut sz = man;
+                    if m.posture_now == POST_PRONE || m.life == LIFE_DOWNED {
+                        let yaw = e.get_rotation().y as f64;
+                        half = Vector2::new(yaw.sin() as f32, yaw.cos() as f32) * half_prone;
+                        sz = man_low;
+                    } else if m.posture_now == POST_CROUCH {
+                        sz = man_low;
+                    }
+                    // (Vector2.length in single precision, as the script's)
+                    let reach = (half.x * half.x + half.y * half.y).sqrt() as f64 + sz.x as f64 + sz.y as f64 * 1.8;
+                    let (px, pz) = (p.x as f64, p.z as f64);
+                    if px + reach < ox || pz + reach < oz || px - reach > far_x || pz - reach > far_z {
+                        continue;
+                    }
+                    let i = n as usize;
+                    at[i] = Vector4::new(p.x, p.z, half.x, half.y);
+                    size[i] = Vector4::new(sz.x, sz.y, sz.z, 0.0);
+                    bx[i * 4] = cell_of(px - reach - ox);
+                    bx[i * 4 + 1] = cell_of(px + reach - ox);
+                    bx[i * 4 + 2] = cell_of(pz - reach - oz);
+                    bx[i * 4 + 3] = cell_of(pz + reach - oz);
+                    n += 1;
+                }
+            });
+        }
+        let mut out = VarArray::new();
+        out.push(&at.to_variant());
+        out.push(&size.to_variant());
+        out.push(&bx.to_variant());
+        out.push(&n.to_variant());
+        out
+    }
+
+    /// How many men of each of the two sides are alive (slots as for
+    /// upkeep_all): the observer's balance of forces, counted from the rows
+    /// in one call rather than from every man in script ten times a second.
+    #[func]
+    fn alive_by_side(slots: PackedInt32Array) -> PackedInt32Array {
+        TABLE.with_borrow(|t| {
+            let mut n = [0i32; 2];
+            for &slot in slots.as_slice() {
+                let m = &t.men[slot as usize];
+                if m.life == LIFE_ALIVE && (m.team == 0 || m.team == 1) {
+                    n[m.team as usize] += 1;
+                }
+            }
+            PackedInt32Array::from(&n[..])
+        })
+    }
+
+    /// The men who could stand in the ground's shade grid (UnitShade._gather),
+    /// as their places in `slots` (slots as for upkeep_all), in order: each
+    /// still there and standing inside `lo`..`hi` (the grid and a margin, as
+    /// the script compares them), not gone, dead or hidden, and not riding.
+    /// Most of an army is off the grid, so the script looks only at these
+    /// rather than at every man four times a second.
+    #[func]
+    fn shade_near(slots: PackedInt32Array, lo: Vector2, hi: Vector2) -> PackedInt32Array {
+        TABLE.with_borrow(|t| {
+            let mut out = PackedInt32Array::new();
+            for (k, &slot) in slots.as_slice().iter().enumerate() {
+                let m = &t.men[slot as usize];
+                if m.gone || m.riding || m.life == LIFE_DEAD || m.life == LIFE_HIDDEN {
+                    continue;
+                }
+                let Some(e) = m.me.as_ref() else {
+                    continue;
+                };
+                if !e.is_instance_valid() {
+                    continue;
+                }
+                let p = e.get_position();
+                if p.x < lo.x || p.z < lo.y || p.x > hi.x || p.z > hi.y {
+                    continue;
+                }
+                out.push(k as i32);
+            }
+            out
+        })
+    }
+
+    /// The men alive and firing (F_SHOOTING in what shows of each), as their
+    /// places in `slots` (slots as for upkeep_all), in order: what the
+    /// minimap rings as the fighting, read from the rows in one call rather
+    /// than from every man in script.
+    #[func]
+    fn firing(slots: PackedInt32Array) -> PackedInt32Array {
+        TABLE.with_borrow(|t| {
+            let mut out = PackedInt32Array::new();
+            for (k, &slot) in slots.as_slice().iter().enumerate() {
+                let m = &t.men[slot as usize];
+                if m.life == LIFE_ALIVE && m.flags & F_SHOOTING != 0 {
+                    out.push(k as i32);
+                }
+            }
+            out
+        })
+    }
+
+    /// The minimap's men, laid out as HudMinimap._draw_units laid them out a
+    /// man at a time: for each man shown (his node visible, neither hidden
+    /// nor dead), in the army's order, a dark square and his own over it,
+    /// four corners each, with his colour (`team_c` by side, `white` picked
+    /// out and a third larger, `neutral` with no side, faded when he's down).
+    /// `xf` places the map, `kx` and `ky` its size, `half` and `metres` the
+    /// battlefield's; `r` is a man's half width. The sums are taken in the
+    /// precision the script took them, so every corner is the same to the
+    /// bit. Answers [corners, colours, then for each man coming down by
+    /// parachute: how many squares come before his canopy, where it is, its
+    /// radius and his colour].
+    #[func]
+    #[allow(clippy::too_many_arguments)]
+    fn minimap_dots(
+        slots: PackedInt32Array,
+        xf: Transform2D,
+        kx: f64,
+        ky: f64,
+        half: f64,
+        metres: f64,
+        r: f64,
+        team_c: PackedColorArray,
+        white: Color,
+        neutral: Color,
+        edge: Color,
+    ) -> VarArray {
+        let team_c = team_c.as_slice();
+        let slots = slots.as_slice();
+        let mut pts: Vec<Vector2> = Vec::with_capacity(slots.len() * 8);
+        let mut cols: Vec<Color> = Vec::with_capacity(slots.len() * 8);
+        let mut cuts: Vec<i32> = Vec::new();
+        let mut canopy_at: Vec<Vector2> = Vec::new();
+        let mut canopy_r: Vec<f64> = Vec::new();
+        let mut canopy_c: Vec<Color> = Vec::new();
+        // (Godot's Transform2D * Vector2, in single precision, in its order)
+        let (a, b, o) = (xf.a, xf.b, xf.origin);
+        fn square(pts: &mut Vec<Vector2>, cols: &mut Vec<Color>, at: Vector2, w: f64, c: Color) {
+            let far = at + Vector2::new(w as f32, w as f32);
+            pts.extend_from_slice(&[at, Vector2::new(far.x, at.y), far, Vector2::new(at.x, far.y)]);
+            cols.extend_from_slice(&[c, c, c, c]);
+        }
+        TABLE.with_borrow(|t| {
+            for &slot in slots {
+                let m = &t.men[slot as usize];
+                if m.life == LIFE_HIDDEN || m.life == LIFE_DEAD {
+                    continue;
+                }
+                let Some(me) = m.me.as_ref() else {
+                    continue;
+                };
+                if !me.is_visible() {
+                    continue;
+                }
+                let mut rr = r;
+                let mut c = if m.selected {
+                    rr = r * 1.3;
+                    white
+                } else if m.team < 0 {
+                    neutral
+                } else {
+                    team_c.get(m.team as usize).copied().unwrap_or(neutral)
+                };
+                if m.life == LIFE_DOWNED {
+                    c.a = 0.55;
+                }
+                let sp = me.get_position();
+                let v = Vector2::new(
+                    ((sp.x as f64 + half) / metres * kx) as f32,
+                    ((sp.z as f64 + half) / metres * ky) as f32,
+                );
+                let p = Vector2::new(a.x * v.x + b.x * v.y, a.y * v.x + b.y * v.y) + o;
+                let e = rr + 0.9;
+                square(&mut pts, &mut cols, p - Vector2::new(e as f32, e as f32), rr * 2.0 + 1.8, edge);
+                square(&mut pts, &mut cols, p - Vector2::new(rr as f32, rr as f32), rr * 2.0, c);
+                if m.act_now == ACT_CHUTE && m.life == LIFE_ALIVE {
+                    cuts.push((pts.len() / 4) as i32);
+                    canopy_at.push(p + Vector2::new(0.0, (-rr * 0.6) as f32));
+                    canopy_r.push(rr * 2.6);
+                    canopy_c.push(c);
+                }
+            }
+        });
+        let mut out = VarArray::new();
+        out.push(&PackedVector2Array::from(pts.as_slice()).to_variant());
+        out.push(&PackedColorArray::from(cols.as_slice()).to_variant());
+        out.push(&PackedInt32Array::from(cuts.as_slice()).to_variant());
+        out.push(&PackedVector2Array::from(canopy_at.as_slice()).to_variant());
+        out.push(&PackedFloat64Array::from(canopy_r.as_slice()).to_variant());
+        out.push(&PackedColorArray::from(canopy_c.as_slice()).to_variant());
+        out
     }
 
     /// The men's part of the spatial hash and the sight search, built as

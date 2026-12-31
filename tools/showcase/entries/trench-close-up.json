@@ -1,0 +1,35 @@
+{
+  "entry": "changelog/unreleased/trench-close-up.md",
+  "summary": "What still looked wrong up close in the trenches: orange metal sheets and rifle wood, flat grey puddles and pointed heaps of earth.",
+  "medium": "still",
+  "rendered_on": "MacBook Pro M4 Pro, Forward+ (Metal), Cinematic",
+  "stage": "python tools/launch.py film --res 1600x900 with, on foot: --mission=trench_defend --seed=22 --play --drop=0,98 --drop-after=3 --pilot-view=Eyes --shot-at=14; puddles: --mission=trench_assault --seed=21 --nohud --focus=0,60 --zoom=14 --pitch=-35 --cam-yaw=20 --shot-at=8",
+  "rationale": "The first pair is what a player sees standing in the trench, with the sheets, the rifle and the heap in one view; the puddles can't be seen from there, so a second pair shows them from above.",
+  "source_ref": "before: main at 34a99b9; after: dines/trench-on-foot at b1e895a",
+  "sources": [
+    {
+      "file": "changelog/unreleased/trench-close-up/on-foot-before.jpg",
+      "sha256": "bbdb31aa96f82c1f39da24f54f61f55314e631a7473f7b8a1041aa7be72cb0c5",
+      "caption": "Before: bright orange sheets and rifle wood, and a pointed heap where the trenches meet."
+    },
+    {
+      "file": "changelog/unreleased/trench-close-up/on-foot-after.jpg",
+      "sha256": "41985bebdb21e957d40bad3920b4dade97d771f544a89f99e11aaa4f838ba9e5",
+      "caption": "After: zinc and brown sheets, dark rifle wood and a low mound."
+    },
+    {
+      "file": "changelog/unreleased/trench-close-up/puddles-before.jpg",
+      "sha256": "07b898cdda54373dd3557d9a7ad6e6140703f171dfe1ed8ebab574a9ba3e18f5",
+      "caption": "Before: pale grey patches in the shell holes."
+    },
+    {
+      "file": "changelog/unreleased/trench-close-up/puddles-after.jpg",
+      "sha256": "b7228da76e5931c640a50b92e13b59c0e8753f2398421327f4440f637f00b39a",
+      "caption": "After: dark, muddy water in the shell holes."
+    }
+  ],
+  "output": null,
+  "limitations": [
+    "The smallest puddles still look a little flat from above."
+  ]
+}

@@ -509,6 +509,7 @@ func _valid_props(kind: String, values: Dictionary, full: bool) -> bool:
 		# (a vehicle with a player at its controls; a player's commander, in his hands)
 		prop_types.vehicle["pilot"] = 0
 		prop_types.soldier["ctl"] = 0
+		prop_types.soldier["kit"] = PackedInt32Array()
 		prop_types.structure["zc"] = Vector3.ZERO
 		prop_types.structure["zr"] = 0.0
 		# Empty prototypes omit these properties; destroyed vehicles emit them.
@@ -666,7 +667,7 @@ func _valid_map(value: Dictionary) -> bool:
 			return false
 		if item[0] == "front_clods" and not item[3] is PackedVector3Array:
 			return false
-		if item[0] in ["front_roof", "front_stump", "front_fallen", "front_pole", "front_scrub"] and not item[3] is float:
+		if item[0] in ["front_roof", "front_stump", "front_fallen", "front_pole", "front_scrub", "oil_well", "oil_pipe", "oil_tank", "oil_tower", "oil_drums", "oil_tyres", "desert_scrub"] and not item[3] is float:
 			return false
 		if item[0] == "wire" and (not item[3] is Array or item[3].size() != 2 or not item[3][0] is Vector3 or not item[3][1] is float):
 			return false

@@ -176,3 +176,30 @@ test("weather typed into the console changes it for the battle", async () => {
   assert.equal((await game.query("world")).mood, "snow");
   assert.ok((await game.console("weather tornado")).join(" ").includes("No weather"), "an unknown one is refused");
 });
+
+// The console's fog command: the whole map for the player who typed it, and
+// nothing changed for the men.
+test("fog off shows the player everything, fog on brings the fog of war back", async () => {
+  await game.load({ scenario: "attack", seed: 3, static: true, play: true });
+  const view = async () => (await game.query("world")).view;
+  const seen = async () => (await game.query("soldiers", { team: 1 })).soldiers.map((s) => s.seen_by[0]);
+  assert.equal(await view(), 0, "his own side's view");
+  const before = await seen();
+  assert.ok((await game.console("fog off")).join(" ").includes("Fog of war off"));
+  assert.equal(await view(), -1, "everything");
+  assert.deepEqual(await seen(), before, "his men see no more than they did");
+  assert.ok((await game.console("fog off")).join(" ").includes("already off"));
+  assert.ok((await game.console("fog maybe")).join(" ").includes("on or off"), "anything else is refused");
+  await game.step(1);
+  assert.equal(await view(), -1, "and it stays off");
+  await game.console("fog on");
+  assert.equal(await view(), 0, "his side's view again");
+  await game.console("fog");
+  assert.equal(await view(), -1, "alone, it switches");
+  const { counters } = await game.stats();
+  assert.equal(counters.fog_off, 2);
+  assert.equal(counters.fog_on, 1);
+  // an AI commander's order for it does nothing
+  await game.order(1, "god_fog", { off: true });
+  assert.equal((await game.stats()).counters.fog_off, 2);
+});

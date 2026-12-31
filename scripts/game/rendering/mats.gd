@@ -69,7 +69,12 @@ static func is_surface(sh: Shader) -> bool:
 ## The shared surface shader as CloudShadow.make is given it (and ShaderBudget's test).
 static func surface_source() -> String:
 	var surface: String = with_man_lift(SURFACE_SHADER.replace("// CAMO_PRINT", Camo.GLSL), false)
-	return code(TerrainTexture.shader(surface.replace("// STREET_SURFACE", ASPHALT_SHADER).replace("// RAIN_DROPS", RAIN_DROPS + RAIN_COVER + WetLights.GLSL)))
+	# (MATS_LEAN: the world position and a vehicle's normal frame worked out in
+	# the pixels, not handed on from every corner: each number a corner hands on
+	# costs a tile GPU a write per corner, 0.4 ms of an M4 Pro's frame over a
+	# town for these twelve. FL_MATS_LEAN=0: handed on, to compare.)
+	var lean := "" if OS.get_environment("FL_MATS_LEAN") == "0" else "#define MATS_LEAN\n"
+	return lean + code(TerrainTexture.shader(surface.replace("// STREET_SURFACE", ASPHALT_SHADER).replace("// RAIN_DROPS", RAIN_DROPS + RAIN_COVER + WetLights.GLSL)))
 
 
 # --- per-object values ------------------------------------------------------------------
@@ -287,7 +292,7 @@ static func get_mat(kind: String) -> ShaderMaterial:
 	m.shader = shader()
 	m.set_shader_parameter("noise_tex", noise_tex())
 	var finish := kind.get_file().trim_prefix("cast_")
-	if finish in ["camo_tank", "camo_tank_rebel", "camo_ru", "abrams_olive", "abrams_sand", "abrams_scorched"]:
+	if finish in ["camo_tank", "camo_tank_rebel", "camo_ru", "camo_gulf", "abrams_olive", "abrams_sand", "abrams_scorched"]:
 		m.set_shader_parameter("worn_armour", true)
 		m.set_shader_parameter("wear_tex", VehicleMaterials.image(VehicleMaterials.STEEL_WEAR))
 	if finish.begins_with("abrams_"):

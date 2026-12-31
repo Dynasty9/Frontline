@@ -758,13 +758,19 @@ func _pilot_hooks() -> void:
 		world.pilot.view.test_hold = _tracked_hold(world.time)
 		if world.has_meta("pilot_road"):
 			_steer_on_road(world.pilot.vehicle)
+	# --barracks=X,Z: into the barracks to kit out his soldier (--barracks-at=S,
+	# default 1.5), who'd jump over that spot. --barracks-track=4:muzzle=1/6:grip=2/9:go
+	# has him pick as a take goes on: the time, the slot and which choice (no
+	# "=": only looking at it), and "go" to go in (by the door if there's one).
+	if args.has("barracks") and world.hud and world.time > float(args.get("barracks-at", 1.5)):
+		_kit_out()
 	# --drop=X,Z: the player's commander comes down by parachute over that spot
 	# (--drop-after=S, default 1.5: --drop-at is a client leaving the battle).
 	# --pilot-hold holds his hands as it holds a
 	# vehicle's controls (throttle, strafe, lift: 1 sprints, -0.5 crouches, -1
 	# goes prone; aim: the bearing he looks along, radians to the left of up the
 	# map; pitch; fire; ads: the rifle up to his eye; jump; missile: reload;
-	# smoke: a grenade), --pilot-view=Shoulder|Eyes picks the view and
+	# smoke: a grenade; light: the torch or the laser on), --pilot-view=Shoulder|Eyes picks the view and
 	# --pilot-card puts the controls card up. --pilot-track moves his hands as a
 	# take goes on, as it does a vehicle's; --pilot-aim=S1-S2/S3-S4 lays his
 	# sight on the nearest enemy he can see between those times, as a hand on a
@@ -821,6 +827,30 @@ func _pilot_hooks() -> void:
 	if args.has("drop-leave") and world.has_meta("drop_set") and not world.has_meta("drop_left") and world.time > float(args["drop-leave"]):
 		world.set_meta("drop_left", true)
 		world.pilot.release()
+
+
+## A test's hand in the barracks (--barracks).
+func _kit_out() -> void:
+	if not world.has_meta("barracks_open"):
+		world.set_meta("barracks_open", 0)
+		var over := String(args["barracks"]).split(",")
+		world.hud.open_barracks(Vector3(float(over[0]), 0.0, float(over[1]) if over.size() > 1 else 0.0))
+	var done: int = world.get_meta("barracks_open")
+	var steps := String(args.get("barracks-track", "")).split("/", false)
+	if done >= steps.size() or world.hud.barracks == null:
+		return
+	var step := steps[done].split(":")
+	if world.time < float(step[0]):
+		return
+	world.set_meta("barracks_open", done + 1)
+	var said := step[1].split("=")
+	if said[0] == "go":
+		world.set_meta("drop_asked", true)  # (and --pilot-track and the rest have him from there)
+		world.hud.barracks.go_in(world.hud.barracks.door() != null)
+		return
+	world.hud.barracks.choose_named(said[0])
+	if said.size() > 1:
+		world.hud.barracks.choose(int(said[1]))
 
 
 ## The view and the commander's hand set up for a test: decor in focus, the
@@ -924,6 +954,8 @@ func _view_hooks() -> void:
 				world.input.set_standing(kv.get_slice(":", 0), int(kv.get_slice(":", 1)))
 	if args.has("nohud") and world.hud and world.hud.root.visible:
 		world.hud.root.visible = false
+	if args.has("nohud") and world.has_node(^"MissionScene"):
+		(world.get_node(^"MissionScene") as CanvasLayer).visible = false  # (a mission's scenes, without their bars and words)
 	# (and the instruments of a vehicle or a commander on foot in the player's hands)
 	if args.has("nohud") and world.pilot:
 		if world.pilot.view != null and world.pilot.view.hud != null and world.pilot.view.hud.visible:

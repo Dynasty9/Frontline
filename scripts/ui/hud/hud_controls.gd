@@ -33,7 +33,7 @@ func build() -> void:
 		[["Orders", [[_kk(["attack_move"]), "Attack-move (Ctrl+RMB)"], [_kk(["defend"]), "Defend an area"], [_kk(["hold"]), "Hold"], [_kk(["retreat"]), "Retreat"],
 			[_kk(["grenade"]), "Grenade"], [_kk(["smoke"]), "Smoke"], [_kk(["fire_mission"]), "Mortar fire mission"], [_kk(["support"]), "First ready fire support"],
 			[_kk(["rotate_build"]), "Rotate a building (Shift+wheel: 45°)"], [_kk(["pilot_enter"]), "Take a vehicle's controls"],
-			[_kk(["commander_drop"]), "Drop your commander at the cursor"]]],
+			[_kk(["commander_drop"]), "Kit out your soldier and drop in"]]],
 		["Co-commanders", [[["ALT+LMB"] if Keys.label("ping") == "" else _kk(["ping"]), "Ping (hold: the wheel)"], [["ALT+RMB"], "Draw on the map"],
 			[_kk(["coop_next"]), "Next commander's view"]]]],
 		[["Other", [[_kk(["chat"]), "Chat"], [_kk(["chat_team"]), "Team chat"], [_kk(["log"]), "Message history"], [_kk(["hide_hud"]), "Hide the interface"],

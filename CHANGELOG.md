@@ -4,6 +4,491 @@ Every release of Frontline, newest first. The game updates itself; downloads, an
 are on [the website](https://web-production-5a4c1.up.railway.app/changelog/). Each change is written up in [`changelog/`](changelog/) as part of
 the pull request that makes it.
 
+## v2.11.0: Fight the Battle of 73 Easting
+
+*31 December 2026* · [Release on GitHub](https://github.com/Dynasty9/Frontline/releases/tag/v2.11.0)
+
+### New
+
+#### Fight the Battle of 73 Easting
+
+Lead a cavalry troop of Abrams tanks and Bradleys through a sandstorm into the front of a Republican Guard brigade. It's the first of a new campaign of famous battles, on the Missions panel in the order they were fought.
+
+[Watch: Over the rise: a dug-in T-72 blows up as shells land around it, with oil wells burning along the horizon](https://web-production-5a4c1.up.railway.app/changelog/#v2.11.0) ([Direct WEBM](https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.11.0/fight-the-battle-of-73-easting/crest.webm))
+
+<details>
+<summary>Explore this change</summary>
+
+- Follow the real battle of 26 February 1991: the outpost that gives up, the village that opens fire, the tanks hidden behind a rise, and the reserve waiting beyond it.
+- It opens like a film, then puts you at the controls of the lead tank with the whole troop following you. Climb out whenever you want to command from above.
+- Mortars, rockets and exploding ammunition lorries all the way in, and the sun goes down as you fight: the last stand is lit by burning tanks and star shells.
+- Burning oil wells tower over the battlefield all round the horizon. Drive up to the nearest and you'll find the blown wellhead in a lake of crude.
+- The desert has been fought over for weeks: a bombed convoy on the road, a cut pipeline, burst storage tanks, fallen power towers and tank tracks running back from every position.
+- Every minute counts. Reach the reserve quickly and its tanks are caught parked; stop to tidy up and they come at you in a line.
+- Command nine M1A1 Abrams and twelve M3A2 Bradleys against T-72M1 tanks, BMP-1 carriers and 23 mm guns, all newly modelled for the campaign.
+- Pick the new Sandstorm weather in any battle.
+- Tracks across a desert are sandy, no longer dark grey gravel.
+- Rocks, posts and wire no longer show as thin bright outlines through thick smoke and dust.
+
+</details>
+
+#### Turn the fog of war off from the console
+
+Type fog off in the console to see the whole map and every enemy on it, and fog on to bring the fog of war back. It changes only what you see: your men still spot and shoot at what they did before. In multiplayer the other players are told.
+
+### Improved
+
+#### Real rifles in your hands
+
+On foot, the M4 and the Rebels' AKM are now modelled part by part, with sights you can see the fight past. Bolts snap back with every shot, and an empty magazine changes how you reload.
+
+[Watch: Hip fire, aimed bursts to an empty magazine, a fresh one in, and back to the sight.](https://web-production-5a4c1.up.railway.app/changelog/#v2.11.0) ([Direct WEBM](https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.11.0/a-real-m4-in-your-hands/firefight.webm))
+
+<details>
+<summary>Explore this change</summary>
+
+- **Every part is there.** The M4 has a railed fore-end in brown, open port with the bolt behind it, torch, folded iron sights,
+  selector and markings. The AKM has a riveted receiver, varnished birch and a ribbed steel magazine. Both are rubbed
+  bright where hands and slings wear them.
+- **A cleaner view when you aim.** Your eye sits closer to the sights, so the back of the rifle no longer fills the bottom of
+  the screen, and the AKM's front post stands clear in its notch.
+- **They work as you fire.** The bolt runs back and home with each round and the trigger moves under your finger. Run the
+  M4 dry and its bolt stays open until the next magazine is in. Run the AKM dry and you rack it by hand.
+- **Fixed on the way.** Reloading with rounds left no longer gives you more than a full magazine, and hidden men no longer
+  shine blue through the rifle in your own hands.
+
+</details>
+
+#### No hitch when a truck with a new canvas cover rolls in
+
+The first supply or troop truck to wear each way of lying its canvas cover could hold up a frame by 10 to 20 ms while the cover was shaped. The cover is now shaped a little a frame, like the rest of the truck.
+
+#### Smoother camera at Ultra and Cinematic
+
+Moving the camera over fields and woods at Ultra or Cinematic showed a slow frame every second or two, as the bounced light caught up with every blade of grass. The light now leaves the grass out, looks the same, and most of those slow frames are gone.
+
+## v2.10.1: Burning wrecks and armour hits look filmed too
+
+*29 December 2026* · [Release on GitHub](https://github.com/Dynasty9/Frontline/releases/tag/v2.10.1)
+
+### Improved
+
+#### Burning wrecks and armour hits look filmed too
+
+Rounds flash white against armour and fling out burning metal, a tank's ammunition roars out of its hatch as a tower of flame, shells burst overhead in ragged black stars, walls come down in a rolling bank of dust, and wrecks and spilt fuel burn with real flames.
+
+[Watch: A tank and a pickup blow up at sunset, the tank's ammunition roars out of its hatch, and the truck beside it goes up too](https://web-production-5a4c1.up.railway.app/changelog/#v2.10.1) ([Direct WEBM](https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.10.1/armour-hits-and-fires-from-real-footage/clip.webm))
+
+<details>
+<summary>Explore this change</summary>
+
+- Fires spread as wide as what is burning, and die down as it burns out.
+- Falling walls raise dust as tall and as wide as the masonry that came down, with a cast of its brick or plaster.
+- A knocked-out vehicle stays burnt black as it burns, where it used to turn back to its clean paint a moment after the blast.
+- The rubble of a fallen wall no longer flashes up for a moment in the wrong place.
+- Low effects and the browser version keep the earlier effects.
+
+</details>
+
+#### Soldiers wear their own equipment
+
+Every soldier near the camera has a face and is dressed for his side and his job: helmets, headsets and plate carriers for the Coalition, and chest rigs, old flak vests, scarves and whatever hat they own for the Rebels.
+
+| Before | After |
+| --- | --- |
+| ![Before: A Coalition rifleman, gunner, medic, assistant gunner and sniper.](changelog/v2.10.1/soldiers-equipment/coalition-before.jpg) | ![After: A Coalition rifleman, gunner, medic, assistant gunner and sniper.](changelog/v2.10.1/soldiers-equipment/coalition-after.jpg) |
+
+*A Coalition rifleman, gunner, medic, assistant gunner and sniper.*
+
+| Before | After |
+| --- | --- |
+| ![Before: A Coalition rifleman and two Rebel fighters.](changelog/v2.10.1/soldiers-equipment/faces-before.jpg) | ![After: A Coalition rifleman and two Rebel fighters.](changelog/v2.10.1/soldiers-equipment/faces-after.jpg) |
+
+*A Coalition rifleman and two Rebel fighters.*
+
+<details>
+<summary>Explore this change</summary>
+
+- Machine gunners' assistants carry packs, snipers wear bush hats and commanders a cap or a beret.
+- The robotic frame soldiers wore on their backs, arms and legs is gone.
+- What a man wears changes only how he looks, not how he fights.
+- Rebels hold their AKs, and gunners and snipers their own weapons, properly: the front hand no longer floats above them.
+- Vehicle crews, stretcher bearers and drone operators have the same new bodies, in place of the old mannequins.
+
+</details>
+
+#### Trenches that look right up close
+
+On foot in a trench, the metal sheets and your rifle's wood are no longer bright orange, puddles are dark muddy water, and the dug earth lies in low, blunt mounds.
+
+| Before | After |
+| --- | --- |
+| ![Before: The sheets are dull zinc and brown, the rifle's wood is dark, and the heap where the trenches meet is a low mound.](changelog/v2.10.1/trench-close-up/on-foot-before.jpg) | ![After: The sheets are dull zinc and brown, the rifle's wood is dark, and the heap where the trenches meet is a low mound.](changelog/v2.10.1/trench-close-up/on-foot-after.jpg) |
+
+*The sheets are dull zinc and brown, the rifle's wood is dark, and the heap where the trenches meet is a low mound.*
+
+| Before | After |
+| --- | --- |
+| ![Before: Rain standing in the shell holes is dark, muddy water instead of pale grey patches.](changelog/v2.10.1/trench-close-up/puddles-before.jpg) | ![After: Rain standing in the shell holes is dark, muddy water instead of pale grey patches.](changelog/v2.10.1/trench-close-up/puddles-after.jpg) |
+
+*Rain standing in the shell holes is dark, muddy water instead of pale grey patches.*
+
+<details>
+<summary>Explore this change</summary>
+
+- **Metal sheets** along trench walls are dull zinc or rusty brown.
+- **The AKM's wood** is a dark, worn brown.
+- **Puddles** in Trench Assault's shell holes and mud are darker and have smoother edges.
+- **Earth beside every trench** lies lower and rounder.
+
+</details>
+
+#### Deer, dogs and other animals have more distinct coats
+
+Look closely as a deer grazes or a dog runs through a village and you can see the markings on its coat. Fish and dolphins have more detailed shapes as they swim.
+
+| Before | After |
+| --- | --- |
+| ![Before: A stag, and a doe grazing.](changelog/v2.10.1/wildlife-coats/deer-before.jpg) | ![After: A stag, and a doe grazing.](changelog/v2.10.1/wildlife-coats/deer-after.jpg) |
+
+*A stag, and a doe grazing.*
+
+| Before | After |
+| --- | --- |
+| ![Before: A coyote.](changelog/v2.10.1/wildlife-coats/coyote-before.jpg) | ![After: A coyote.](changelog/v2.10.1/wildlife-coats/coyote-after.jpg) |
+
+*A coyote.*
+
+<details>
+<summary>Explore this change</summary>
+
+- Bears, hares, rats and village cats have real bodies and coats too.
+- They still walk, gallop, graze, wag, swim and stand up on their hind legs.
+- Each has lighter versions for the distance.
+
+</details>
+
+#### Chipped concrete and bolted steel up close
+
+Concrete bunkers have chipped, rain-marked edges and bolted steel doors, and brick houses have worn sills, lintels and doorsteps.
+
+| Before | After |
+| --- | --- |
+| ![Before: The back of a Coalition bunker: a chipped, rain-marked roof slab and bolted steel doors](changelog/v2.10.1/worn-edges-on-buildings/bunker-door-before.jpg) | ![After: The back of a Coalition bunker: a chipped, rain-marked roof slab and bolted steel doors](changelog/v2.10.1/worn-edges-on-buildings/bunker-door-after.jpg) |
+
+*The back of a Coalition bunker: a chipped, rain-marked roof slab and bolted steel doors*
+
+| Before | After |
+| --- | --- |
+| ![Before: A brick house's window: a cracked, chipped lintel over it and a stained sill under it](changelog/v2.10.1/worn-edges-on-buildings/house-window-before.jpg) | ![After: A brick house's window: a cracked, chipped lintel over it and a stained sill under it](changelog/v2.10.1/worn-edges-on-buildings/house-window-after.jpg) |
+
+*A brick house's window: a cracked, chipped lintel over it and a stained sill under it*
+
+<details>
+<summary>Explore this change</summary>
+
+- **Bunkers:** the Coalition's concrete bunker has knocked-off corners along its roof slab, weathered frames round
+  its firing slits, and steel doors with bolted straps, a weld and a screwed-on frame.
+- **Brick houses:** window sills, concrete lintels and doorsteps are pitted, cracked and chipped along their edges.
+- You'll notice it most on foot, standing next to a building.
+
+</details>
+
+### Fixed
+
+#### Smoke over burning vehicles no longer flashes blue
+
+Black smoke in front of the flames of a vehicle blowing up could turn bright blue. It now stays black.
+
+| Before | After |
+| --- | --- |
+| ![Before: A tank blowing up: the smoke in front of its flames turned bright blue; now it stays black.](changelog/v2.10.1/blue-smoke-in-fires/before.jpg) | ![After: A tank blowing up: the smoke in front of its flames turned bright blue; now it stays black.](changelog/v2.10.1/blue-smoke-in-fires/after.jpg) |
+
+*A tank blowing up: the smoke in front of its flames turned bright blue; now it stays black.*
+
+#### The sky no longer turns grey after the window was minimized
+
+Coming back to a minimized game could show a flat grey sky, or a dark band along the horizon, until the clouds were drawn again. The clouds are now there at once.
+
+#### Columns that meet head-on pass each other
+
+Drivers now draw aside early for vehicles coming the other way, so two columns meeting head-on drive past instead of stopping nose to nose.
+
+| Before | After |
+| --- | --- |
+| ![Before: Two columns meeting head-on jammed nose to nose; now they drive past each other.](changelog/v2.10.1/columns-pass-head-on/before.jpg) | ![After: Two columns meeting head-on jammed nose to nose; now they drive past each other.](changelog/v2.10.1/columns-pass-head-on/after.jpg) |
+
+*Two columns meeting head-on jammed nose to nose; now they drive past each other.*
+
+#### Soldiers next to the camera no longer stand in plain grey
+
+Soldiers close to the camera could stand in plain grey for several seconds in a big battle. The nearest now get their full uniform first.
+
+#### Dark smoke beside a bright hit no longer turns navy blue
+
+A bright hit near the middle of the view tinted the dark smoke and soot beside it navy blue, and what lay on its other side red. The lens glow there now keeps the colour of the flash.
+
+| Before | After |
+| --- | --- |
+| ![Before: A tank hit near the middle of the view: the soot above the flash turned navy blue; now it stays black.](changelog/v2.10.1/no-blue-beside-hits/before.jpg) | ![After: A tank hit near the middle of the view: the soot above the flash turned navy blue; now it stays black.](changelog/v2.10.1/no-blue-beside-hits/after.jpg) |
+
+*A tank hit near the middle of the view: the soot above the flash turned navy blue; now it stays black.*
+
+#### No hitch on the host when a base building goes up
+
+When you host a battle, a barracks, factory or other base building put down by either side no longer stalls your game for a moment: it is built over a few frames and fades in, as it already did for everyone who joined.
+
+<details>
+<summary>Explore this change</summary>
+
+- The same goes for sandbags, barricades, Hesco walls, wire, tank traps and concrete walls.
+- In an AI battle the commanders' first buildings were the worst moments of the opening seconds (a 20 to 40 ms stall each).
+
+</details>
+
+#### Lens glow is smooth, without stripes or square spots
+
+Lens glow from a fire or flash at night no longer shows stripes, and a bright hit no longer prints four square spots round itself.
+
+| Before | After |
+| --- | --- |
+| ![Before: Lens glow from a gun firing at night, both pictures brightened alike: it fell in upright stripes; now it is smooth.](changelog/v2.10.1/smooth-lens-glow/before.jpg) | ![After: Lens glow from a gun firing at night, both pictures brightened alike: it fell in upright stripes; now it is smooth.](changelog/v2.10.1/smooth-lens-glow/after.jpg) |
+
+*Lens glow from a gun firing at night, both pictures brightened alike: it fell in upright stripes; now it is smooth.*
+
+#### A nuclear strike leaves scattered rubble
+
+Flattened houses now leave rubble strewn about. The neat rings of identical heaps where the walls stood are gone.
+
+| Before | After |
+| --- | --- |
+| ![Before: Each flattened house was a neat ring of heaps; now its rubble lies scattered.](changelog/v2.10.1/strewn-nuclear-rubble/before.jpg) | ![After: Each flattened house was a neat ring of heaps; now its rubble lies scattered.](changelog/v2.10.1/strewn-nuclear-rubble/after.jpg) |
+
+*Each flattened house was a neat ring of heaps; now its rubble lies scattered.*
+
+#### Fewer hitches as towns come into view
+
+Panning over a town no longer jerks for a moment as its houses and walls are gathered up to draw together. The work is spread over the next few frames, and the town looks just as it did.
+
+<details>
+<summary>Explore this change</summary>
+
+- **What it was.** Each block of a town is drawn as one piece once all of it is built. Readying, hanging and showing that
+  piece could all fall in one frame, 14 to 16 ms on our test machine, and showed as a small hitch.
+- **Now** each of those steps waits for a frame with time to spare, and the block is shown in a frame of its own.
+
+</details>
+
+#### Trench banks that run into the ground
+
+The earth thrown up along the trenches in Trench Assault now thins out into the mud around it, instead of ending in torn edges with holes in them.
+
+| Before | After |
+| --- | --- |
+| ![Before: The banks slope down into the mud, where their edges used to end in torn flaps and holes.](changelog/v2.10.1/trench-bank-edges/banks-before.jpg) | ![After: The banks slope down into the mud, where their edges used to end in torn flaps and holes.](changelog/v2.10.1/trench-bank-edges/banks-after.jpg) |
+
+*The banks slope down into the mud, where their edges used to end in torn flaps and holes.*
+
+<details>
+<summary>Explore this change</summary>
+
+- Banks beside every trench have a flatter foot, with a few loose crumbs at the very edge.
+
+</details>
+
+#### Rivers catch the warm light of dawn
+
+At sunrise, ripples sparkle in the colour of the sun. The extra patch of blue-white glitter on the opposite side of the river is gone.
+
+| Before | After |
+| --- | --- |
+| ![Before: The cold blue-white patch on the river is gone.](changelog/v2.10.1/warm-river-glints/before.jpg) | ![After: The cold blue-white patch on the river is gone.](changelog/v2.10.1/warm-river-glints/after.jpg) |
+
+*The cold blue-white patch on the river is gone.*
+
+## v2.10.0: Trench Assault: drop into the battle for the line
+
+*28 December 2026* · [Release on GitHub](https://github.com/Dynasty9/Frontline/releases/tag/v2.10.0)
+
+### New
+
+#### Trench Assault: drop into the battle for the line
+
+A new battle for five dug-in trench positions on shelled steppe, one at a time. One side attacks, the other defends. Drop in on foot whenever you like, and spend the supply that comes in on special units.
+
+[Watch: Attackers fight their way into the first trench as shells land along the shattered windbreak.](https://web-production-5a4c1.up.railway.app/changelog/#v2.10.0) ([Direct WEBM](https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.10.0/trench-assault/trench-assault.webm))
+
+<details>
+<summary>Explore this change</summary>
+
+- **Already going when you get there:** zigzag trenches, dugouts, gun nests, wire and both sides' soldiers are in place
+  from the first second, among a shattered windbreak, a ruined farm and hundreds of old shell holes.
+- **One position at a time:** Windbreak, First Trench, Ruined Farm, Main Line, Command Post. Have more men on the
+  position than the enemy to take it. The attackers win at the command post; the defenders win by wearing them down.
+- **Drop in:** the button on the map puts you on foot in your side's trench nearest the fight. Fall, and you can be back
+  in eight seconds.
+- **Supply over time:** spend it on machine guns, snipers, anti-tank and mortar teams, smoke, attack drones, armoured
+  cars, carriers and a tank. On foot, press X and a number.
+- Play the attackers or the defenders, alone or with friends in co-op, from the Missions panel. About twelve minutes.
+- Trenches dug in any battle always show now. A lone new trench could stay undrawn until another was dug.
+
+</details>
+
+### Improved
+
+#### The rifle in your hands looks real up close
+
+Aim down the sight and the back of the M4 has a proper charging handle, while real brass cases spin out of its port and catch the light.
+
+[Watch: The sight comes up and four short bursts throw brass past the charging handle](https://web-production-5a4c1.up.railway.app/changelog/#v2.10.0) ([Direct WEBM](https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.10.0/brass-and-charging-handle/brass.webm))
+
+<details>
+<summary>Explore this change</summary>
+
+- **Brass that looks like brass.** Each empty case has its rim, shoulder and open, heat-browned neck, and shines with the
+  sky as it tumbles. The AKM throws out its own shorter, fatter cases.
+- **Out of the right place.** The M4's cases now leave by the port on its side; they used to appear by the trigger.
+- **A proper charging handle.** The plain grey bar under the red dot is now a grooved handle with its latch.
+
+</details>
+
+#### Online battles need far less of your connection
+
+The host now sends each player only what changed since a moment ago. In a battle of 480 men that is about a seventh of the data it was, so big battles hold up better on slow or crowded lines.
+
+<details>
+<summary>Explore this change</summary>
+
+- **The host's computer** spends about a fifth of the time it did telling each side what's going on.
+- **Your own computer** spends about half as long reading it.
+- If some of it gets lost on the way, it is sent again within moments.
+- Everyone in a battle needs this version to play together.
+
+</details>
+
+#### Big battles draw their soldiers with far less work
+
+Showing hundreds of soldiers at once now takes your computer's processor a fraction of the work it did, so large battles run better on computers held back by their processor. The soldiers look and move just as before.
+
+<details>
+<summary>Explore this change</summary>
+
+- Helps most when the camera is pulled back over a large battle.
+
+</details>
+
+#### Rebuilt BMP-3, Nyx, swimmer vehicle and water scooter
+
+The last vehicles put together from plain boxes now have whole modelled bodies with worn paint: the BMP-3, the Nyx uncrewed ground vehicle, the swimmer delivery vehicle and the water scooter.
+
+| Before | After |
+| --- | --- |
+| ![Before: The BMP-3.](changelog/v2.10.0/rebuilt-bmp-3-nyx-and-swimmer-craft/bmp3-before.jpg) | ![After: The BMP-3.](changelog/v2.10.0/rebuilt-bmp-3-nyx-and-swimmer-craft/bmp3-after.jpg) |
+
+*The BMP-3.*
+
+| Before | After |
+| --- | --- |
+| ![Before: The Nyx uncrewed ground vehicle.](changelog/v2.10.0/rebuilt-bmp-3-nyx-and-swimmer-craft/nyx-before.jpg) | ![After: The Nyx uncrewed ground vehicle.](changelog/v2.10.0/rebuilt-bmp-3-nyx-and-swimmer-craft/nyx-after.jpg) |
+
+*The Nyx uncrewed ground vehicle.*
+
+<details>
+<summary>Explore this change</summary>
+
+- All four kinds of Nyx share the new body.
+- Each has lighter versions for the distance.
+
+</details>
+
+#### More detail in river stones, rubble and supplies
+
+Stones vary in shape along riverbanks and at crossings. Up close, you can see individual sandbags sagging under the bags above them and twisted bars sticking out of broken concrete.
+
+| Before | After |
+| --- | --- |
+| ![Before: An ammunition cache.](changelog/v2.10.0/riverside-stones-and-props/stores-before.jpg) | ![After: An ammunition cache.](changelog/v2.10.0/riverside-stones-and-props/stores-after.jpg) |
+
+*An ammunition cache.*
+
+| Before | After |
+| --- | --- |
+| ![Before: What is left of a building.](changelog/v2.10.0/riverside-stones-and-props/rubble-before.jpg) | ![After: What is left of a building.](changelog/v2.10.0/riverside-stones-and-props/rubble-after.jpg) |
+
+*What is left of a building.*
+
+<details>
+<summary>Explore this change</summary>
+
+- Fuel drums, ammunition crates, tyres, tank traps and barricades are modelled on the real things too.
+- Each has lighter versions for the distance.
+
+</details>
+
+#### Smoother key selection in Controls
+
+Clicking a key, cancelling with Escape or keeping the same key now updates just that action. The full list still updates when you change a binding.
+
+#### Soldiers near the camera move more smoothly in a crowd
+
+Animating a soldier close up now takes a fraction of the processor time it did, so when dozens are in view your computer can move more of them every frame instead of taking turns.
+
+<details>
+<summary>Explore this change</summary>
+
+- With only a few soldiers close by, it is simply less work for the processor.
+
+</details>
+
+#### Less waiting for the opening map
+
+On systems that pause to prepare the opening map, the title can appear sooner and the clouds can roll in with less of a hitch.
+
+#### Trench Assault no longer catches as a position falls
+
+When a position is taken, the squads of both sides are now sent on over a couple of seconds rather than all in one moment, so the battle doesn't hitch just as the front moves.
+
+### Fixed
+
+#### See who you're shooting at through a long burst
+
+Firing bursts on foot no longer fills your sight with a red haze: the man you're aiming at stays in clear view.
+
+| Before | After |
+| --- | --- |
+| ![Before: The same moment of the same burst: the red fog between you and the target is gone](changelog/v2.10.0/clear-sight/before.jpg) | ![After: The same moment of the same burst: the red fog between you and the target is gone](changelog/v2.10.0/clear-sight/after.jpg) |
+
+*The same moment of the same burst: the red fog between you and the target is gone*
+
+<details>
+<summary>Explore this change</summary>
+
+- **No more red haze.** The glow of your own tracers piled up in the air right along your line of sight, and hung there
+  for half a second after you let go. Everyone else's tracers still light up mist and smoke.
+- **Read both messages.** The reload prompt no longer covers the word that you've put a man down.
+
+</details>
+
+#### Bright lights cast smooth streaks at night
+
+The streak across the lens from a bright flash now forms a continuous line. The little squares along it are gone.
+
+| Before | After |
+| --- | --- |
+| ![Before: The streak beside a bright flash was a row of squares; now it is one smooth line.](changelog/v2.10.0/smooth-night-streaks/before.jpg) | ![After: The streak beside a bright flash was a row of squares; now it is one smooth line.](changelog/v2.10.0/smooth-night-streaks/after.jpg) |
+
+*The streak beside a bright flash was a row of squares; now it is one smooth line.*
+
+#### Tanks and trucks no longer drive through each other
+
+Vehicles keep their distance, stop against another hull or slide along its side.
+
+| Before | After |
+| --- | --- |
+| ![Before: A carrier drove through the car and the carrier behind it; now each keeps clear of the next.](changelog/v2.10.0/vehicles-keep-apart/before.jpg) | ![After: A carrier drove through the car and the carrier behind it; now each keeps clear of the next.](changelog/v2.10.0/vehicles-keep-apart/after.jpg) |
+
+*A carrier drove through the car and the carrier behind it; now each keeps clear of the next.*
+
 ## v2.9.4: Sit inside the vehicle you drive
 
 *26 December 2026* · [Release on GitHub](https://github.com/Dynasty9/Frontline/releases/tag/v2.9.4)

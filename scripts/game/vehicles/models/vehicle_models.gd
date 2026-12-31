@@ -152,7 +152,7 @@ static func look(kind: String, team: int, rng_seed: int, is_burnt := false) -> S
 	var civ := VmCiv.look(kind, rng_seed, is_burnt)
 	if civ != "":
 		return civ
-	if is_burnt and kind in ["tank", "old_tank"]:
+	if is_burnt and kind in ["tank", "old_tank", "m1a1"]:
 		return kind + "/burnt"  # (a hulk's paint is gone: nothing tells two apart)
 	return ""
 
@@ -327,7 +327,7 @@ func _same_in(other: Node3D, part: Node3D) -> Node3D:
 static var FAMILIES: Array[Callable] = [
 	VmCore.build, VmGunship.build, VmAttack.build, VmFighter.build,
 	VmNato.build, VmCsat.build, VmIndep.build, VmCiv.build, VmHeli.build, VmPlane.build,
-	VmBoat.build, VmShips.build, VmUsArmy.build, VmRussia.build, VmWarships.build,
+	VmBoat.build, VmShips.build, VmUsArmy.build, VmRussia.build, VmWarships.build, VmGulf.build,
 ]
 
 
@@ -362,14 +362,14 @@ func scorch_finish() -> ShaderMaterial:
 
 
 ## The burn creeps outwards over the half minute the fire takes hold
-## (BURN_SPREAD), as far as `reach` times 2.56 m from where it started. It
+## (BURN_SPREAD), until `reach` times 2.56 m from where it started is black. It
 ## starts wide: a vehicle that brews up is burnt black over most of her at
 ## once, so nobody takes a knocked-out hull for a live one, and the rest
 ## follows as the fire works through her.
 const BURN_SPREAD := 45.0
 static func spread_soot(soot: ShaderMaterial, origin: Vector3, age: float, reach := 1.0) -> void:
 	soot.set_shader_parameter("source_world", origin)
-	soot.set_shader_parameter("extent", (1.1 + 1.46 * (1.0 - exp(-maxf(0.0, age) * 0.11))) * reach)
+	soot.set_shader_parameter("extent", (3.0 + 0.6 * (1.0 - exp(-maxf(0.0, age) * 0.11))) * reach)
 
 
 func make_impact_plate(side: float, layers := 2) -> ImpactPlate:
@@ -407,7 +407,7 @@ func pose_skirts(mask: int) -> void:
 ## Every model key the families build (for the Field Manual's model pages).
 static func family_keys() -> Array[String]:
 	var out: Array[String] = []
-	for ks: Array in [VmNato.KEYS, VmCsat.KEYS, VmUsArmy.KEYS, VmRussia.KEYS, VmIndep.KEYS, VmCiv.KEYS, VmHeli.KEYS, plane_keys(), VmBoat.KEYS, VmShips.KEYS, VmWarships.KEYS]:
+	for ks: Array in [VmNato.KEYS, VmCsat.KEYS, VmUsArmy.KEYS, VmRussia.KEYS, VmIndep.KEYS, VmCiv.KEYS, VmHeli.KEYS, plane_keys(), VmBoat.KEYS, VmShips.KEYS, VmWarships.KEYS, VmGulf.KEYS]:
 		out.append_array(ks)
 	return out
 

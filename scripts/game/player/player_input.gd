@@ -382,9 +382,9 @@ func take_controls() -> void:
 		world.hud.flash("Select one of your vehicles to take its controls")
 
 
-## The trackpad tools' stand-in for the key that drops his commander at the
-## cursor: the next click on the ground is where he comes down. Again puts the
-## order away.
+## The trackpad tools' stand-in for the key that kits out his soldier and drops
+## him at the cursor: the next click on the ground is the spot, and the barracks
+## opens. Again puts the order away.
 func aim_drop() -> void:
 	var on := ability != "drop"
 	cancel_modes()
@@ -481,10 +481,15 @@ func _order_key(act: String) -> bool:
 		"pilot_enter":
 			take_controls()
 		"commander_drop":
-			# his commander, by parachute onto the ground under the cursor, or
-			# back into the one he has on the field (see Pilot.drop)
+			# to the barracks, and from there his commander by parachute onto the
+			# ground under the cursor or out of the door on foot; or straight back
+			# into the one he has on the field (see Pilot.drop)
 			if can_command():
-				world.send_cmd({"t": "drop", "pos": world.cam.ground_point(_mouse())})
+				var at := world.cam.ground_point(_mouse())
+				if world.hud:
+					world.hud.open_barracks(at)
+				else:
+					world.send_cmd({"t": "drop", "pos": at})
 				Sfx.ui("click")
 		"attack_move":
 			if has_units():

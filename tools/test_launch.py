@@ -27,7 +27,8 @@ class AbsolutizeTest(unittest.TestCase):
 
 	def test_other_switches_are_left_be(self):
 		for arg in ("--scenario=attack", "--focus=-84,24", "--set=volume:0.8", "--manual=support,mortar,0",
-				"--photo-shot=user://x.png", "--ai-difficulty=0:veteran", "--quit-after", "300", "--seed=3"):
+				"--photo-shot=user://x.png", "--ai-difficulty=0:veteran", "--quit-after", "300", "--seed=3",
+				"--pilot-aim=17.0-23.5/26.8-28.6"):
 			self.assertEqual(launch.absolutize(arg, Path.cwd()), arg)
 
 

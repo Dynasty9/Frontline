@@ -54,7 +54,7 @@ changes any of them:
 | Support | The buttons above the minimap (Z arms the first one ready): press on the target, **drag** to set the run-in direction for gun runs, bombing runs and recon passes, then release to call it in. A click keeps the default approach; orbiting support targets an area without a direction. The batteries behind the lines (155s, mortars, rockets, smoke) are fire missions: a click lays an open sheaf, a drag a linear one along the drag, F while aiming converges the 155s and mortars on one spot |
 | Observer | C director camera, V whose eyes to watch through, P pause, [ ] speed, F2 hide the interface. **Fire support** (observer bar) launches any air or artillery support anywhere to watch it |
 | At a vehicle's controls | Select one vehicle of yours and press **M** to take its controls (F, M or Esc hands it back). W / S drive, A / D steer (a boat: engines and helm), Space brakes. In a helicopter or drone the nose follows the mouse: W / S fly forward and back, A / D slide, Space / Ctrl climb and descend, Q / E turn, hold Alt to look round freely, H hover hold. The mouse lays the sight; left button fires the main armament, right the second (coaxial machine gun, a gunship's rockets), R or the middle button launches a missile, G fires the smoke dischargers. V changes the view, Z or the wheel the sight's magnification, **F1** shows the vehicle's controls |
-| Your commander | **Shift+M** drops him by parachute over the cursor (and goes back to him if he's already down). The movement keys steer the canopy. On foot, in first person: W / S / A / D move, Shift sprints, C crouches (Ctrl held), Z prone, Space jumps, the mouse looks, left button fires, right button aims down the sights, R reloads, G throws a grenade, **middle mouse (or T) marks what you're looking at** for your side (an enemy in sight: "enemy spotted", following him; anything else: "look here"; T does it at a vehicle's controls too, and everyone's marks stand over the ground on your glass), V first / third person, F1 the controls. In first person you see only your hands and rifle. **F** (or M) beside a vehicle of yours climbs in and takes its controls; F again steps out. **B** or Esc returns to the map |
+| Your commander | **Shift+M** opens the barracks, where you kit him out (arrows or clicks) and send him in: out of the door of a Barracks you've built, or by parachute over the cursor (with him on the field already, it goes back to him). **L** switches his torch or laser. The movement keys steer the canopy. On foot, in first person: W / S / A / D move, Shift sprints, C crouches (Ctrl held), Z prone, Space jumps, the mouse looks, left button fires, right button aims down the sights, R reloads, G throws a grenade, **middle mouse (or T) marks what you're looking at** for your side (an enemy in sight: "enemy spotted", following him; anything else: "look here"; T does it at a vehicle's controls too, and everyone's marks stand over the ground on your glass), V first / third person, F1 the controls. In first person you see only your hands and rifle. **F** (or M) beside a vehicle of yours climbs in and takes its controls; F again steps out. **B** or Esc returns to the map |
 | Photo mode | **F9** opens and closes it (Esc closes it too). WASD fly the way the lens looks (Shift faster, Ctrl slower), E / Q up and down, Z / C roll (Backspace levels it), hold a mouse button and drag to look, the wheel zooms, Space takes the picture, F2 hides the panel |
 | Command view | Tab tactical map (**hold Tab**: battle statistics), O order of battle (click a unit to select it and look at it, double-click to zoom in), the buttons beside the minimap turn map layers on and off (unit symbols, orders and attack plans, intelligence, fog of war, weapon ranges, soldier labels) |
 | Other | Home cycles FOBs, Space jumps to the last alert or ping (both glide there), Enter chats (Shift+Enter: team), L message history, F1 help, F3 performance overlay, **F4 field manual**, **` (or ~) the console**, Esc menu |
@@ -361,7 +361,7 @@ only: a battle with others in it never stops for one player).
 - **Whose units:** the player's own side's go to him; the other side's to that side's AI commander. A man put down
   on his own gets a squad of his own to think with; a vehicle that carries troops comes with them aboard; a boat
   only goes on water.
-- **The weather is the battle's.** The time of day and weather (`World.mood`, one of the eleven moods) is picked on
+- **The weather is the battle's.** The time of day and weather (`World.mood`, one of the twelve moods) is picked on
   the host as the battle starts (the host's or the mission's choice, or random from the seed) and is the same for
   everyone; there is no per-player setting. God mode's Weather list, or the console's `weather NAME`, sends a
   `god_weather` order: the host changes it (`World.set_mood`), night's short sight and rain's damp fires follow from
@@ -386,6 +386,10 @@ only: a battle with others in it never stops for one player).
   that stand (1000 unless told). They are orders too (`god_end`, `god_supply`), under the same rule.
 - **No fog of war** while it's on: the host sends that player everything (`World.god_peers`), so a squad put down
   behind the enemy's lines doesn't vanish from view, and a held battle sends what changed at once.
+- **The fog of war on its own.** The console's `fog off` lifts it without opening the editor, and `fog on` brings it
+  back (`fog` alone switches). It's an order (`god_fog`) under the same rule: the host sends that player everything
+  (`World.fogless_peers`) and his own view stops hiding and shading what his side can't see (`World.view_team` -1).
+  Nobody's men see or shoot any further for it, and other players keep their own fog of war but are told.
 
 ## The console: finding out why it's slow
 
@@ -503,6 +507,47 @@ themselves; the player joins in.
 
 The code: `scripts/game/missions/trench_map.gd` (the ground), `scripts/game/missions/trench_assault.gd` (the rules and
 both sides' orders), `scripts/ui/hud/hud_trench.gd`. `FL_DEBUG_TRENCH=1` prints the state of the fight every 20 s.
+
+### Famous battles
+
+A campaign of real battles of the last decades, one mission each, under their own heading on the Missions panel in the
+order they were fought (`MissionList.battles()`: any entry with a `battle` date). Each has its own hand-laid ground,
+follows what happened in the order it happened, fields the vehicles of its day, and ends by saying how the real one
+went. The voices on the radio are posts ("Troop command", "Gunner"), never the people who were there.
+
+| Battle | Where and when | How it plays |
+|---|---|---|
+| **73 Easting** | Southern Iraq, 26 February 1991 | A cavalry troop, nine M1A1s and twelve M3A2 Bradleys, in a sandstorm, beside an oil field whose blown wells burn all round the horizon, each its own way: roaring jets, rolling plumes, split wellheads, burning lakes and dying ones (`OilFires.KINDS`). The outpost's crew gives up when the scouts reach it; the village opens up with 23 mm guns; then the tanks take the lead over a rise that hides eight dug-in T-72s until its crest. The Abrams sees and hits about twice as far as a T-72 does. The first volley is a film: from above the troop, then behind two tank rounds and a missile from the gun to what they hit (`RoundRide`), then back over the burning line. From the moment the first line falls the reserve's laager is waking up: reach it within about two minutes and its eight tanks are caught cold (an optional objective), stop to tidy up and they come over the next rise line abreast. Then hold 73 Easting against the counterattack, with artillery on call. Optional: lose no vehicle. |
+
+A battle's entry can also set the country it lies in (`biome`; other missions stay in the valley) and `armour` (a force
+of vehicles with nobody on foot: it's beaten when the last of them is gone, and the enemy's damaged tanks fight on
+where they are dug in instead of driving back for repairs). Vehicles marked `campaign` in the roster (M1A1, M3A2,
+T-72M1, BMP-1, towed ZU-23) appear only here: no factory builds them and no AI asks for them.
+
+A battle is directed as well as fought. **Scenes** (`MissionScript.scene`, shown by `player/mission_scene.gd`): 73
+Easting opens on a short film of the troop coming out of the storm, catches the first volley over the crest, and ends
+looking back over the burning field, each under black bars with the place typed on and the radio as subtitles. The
+battle carries on under them, Space, Enter, Escape or a click skips one, and a player already in a vehicle isn't shown
+them. The opening puts the player **at the controls of the lead tank**, with the objective and the radio on the
+screen; the rest of the troop keeps its places round whatever he drives, and climbing out (M) gives the usual view from
+above. **Its own light** (`MissionScript.turn_light`): the sun goes down while the second line burns, so the last stand
+is fought by firelight and star shells. Lorries carrying shells blow up with their load, the reserve's
+ammunition dump goes up in a chain, the Guard's mortars and rockets fall round the troop, and the army's guns and
+rockets close the battle.
+
+The code: `scripts/game/missions/easting_map.gd` (the ground), `easting_mission.gd` (the battle and its autopilot),
+`scripts/game/vehicles/models/vm_gulf.gd` (the vehicles).
+
+**Sandstorm** is a weather of its own, for any battle: a low sun burning through blown sand, the storm glowing on its
+side and dull on the other, the distance closing in a few hundred metres past the camera, grains and low sheets of dust
+streaming downwind (`weather/blowing_sand.gd`), and a trailing plume behind every vehicle. It changes only the look. A
+burning well's smoke is one ribbon along the way the wind takes it, its billows drawn in its shader (`oil_smoke.gdshader`).
+
+**Smoke off fires**, in every battle, with effects on High and up: whatever burns where it stands (a wreck, a house, a
+tree) and the ground a fuel blast went up on send up one body of smoke (`fx/smoke_column.gd`), marched through from the
+eye in `shaders/vfx/smoke_column.gdshader`: it climbs, broadens, leans over with the wind, shades itself and glows over
+its flames, and leaves the ground whole once its fire is out. Moving vehicles, grass fires, Low and the browser keep the
+particles. `FL_NO_SMOKE_COLUMNS=1` shows the particles everywhere, for comparing the two.
 
 ### Holdout, the wave defence
 
@@ -749,6 +794,8 @@ two minutes, a FOB taking damage (with the key that jumps there).
   moving one way while he aims another turns his hips and legs towards where he's going and his shoulders
   back to the target. Kicking, lying on a grenade, cooking one (grenade in hand), breathing at rest, a
   knee-buckle before the fall, three ways to lie dead.
+- Equipment (`soldier_gear.gd`): every soldier near the camera is dressed by side and job from one set of modelled
+  heads, helmets, hats, vests, rigs, packs and pouches; what he wears changes only how he looks.
 - Kit: Coalition soldiers wear combat uniforms printed in a tonal slate camouflage under plate carriers,
   camouflage-covered helmets with goggles (or a field cap behind the line), radio headsets and knee pads, and
   carry carbines with optics; Rebels wear balaclavas, berets, field caps and mismatched field jackets and trousers
@@ -1628,7 +1675,7 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   adds a column beside the map layers (`hud_trackpad.gd`) for what only keys did: Back (Esc: cancel, deselect, then
   the menu), a view dial (drag to turn and tilt, click to square up), Shift and Option latched on until clicked
   off (every click reads as if they were held: add to the selection, run, pick out one man, ping, draw),
-  Follow (Turn the building while placing), Drop your commander (then a click where he comes down), the order of
+  Follow (Turn the building while placing), Your soldier (then a click where he comes down, and the barracks), the order of
   battle and the doctrine tree. One vehicle picked out has Take controls on its orders card. The control
   groups get a strip of chips (`hud_groups.gd`): click selects, twice goes there, a two-finger click sets it, +
   makes the selection the next free group. At a vehicle's controls or on foot (`TrackpadStick`), two fingers slid
@@ -3066,7 +3113,7 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   Moving Abrams and T-55 tanks leave a faint exhaust trail at the outlet. Damage vents fire and soot through the engine grille, including on the wreck. Each eddy uses the heat and opacity baked from the same volume, so its bright base rolls into darker smoke.
   The ridge camera cuts from the eyepiece to the firing muzzle on discharge, then looks down over the tracks. Nearby shots and impacts jolt the lens when camera shake is enabled.
   The Abrams has a turbine note and the T-55 and Bradley use a diesel recording. Both tanks have a recorded gun report
-  and elevate and recoil their main barrels independently of the turret. The visible cradle eases into elevation changes and brakes as it settles. The Abrams has recessed wheel pressings,
+  and elevate and recoil their main barrels independently of the turret. The visible cradle eases into elevation changes and brakes as it settles. A modern tank's or carrier's gun is stabilised (`Vehicle.gun_stabilised`): it stays on its line while the hull pitches, rolls and brakes under it. The Abrams has recessed wheel pressings,
   a second row of rim fasteners, stencilled turret bins and strapped canvas rolls. Its rolling loop comes from
   a moving Abrams and blends with the turbine as the hull accelerates. The ridge film uses fictional breakaway
   plates to show a dent and a tear, with the damaged skirt moving at its upper attachment.
@@ -3265,10 +3312,13 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   them as long as the eye would smear them at their speed. The host draws all of them between simulation ticks.
   On Medium effects and up, bursts on the ground and in water are footage: two heavy shells' columns of earth, a
   narrower one, a mortar bomb's or grenade's low fan, a fuel fireball and a water column, plus a view from straight
-  above for a camera overhead. Each is lit by the battle's sun and fires, tinted to its ground (mud, dry earth, snow,
+  above for a camera overhead. So are the rest of a battle's blasts: a shell or rocket on armour (a white flash, burning
+  metal flung out of it and a knot of dirty smoke), a burst in the air, the ammunition jet out of a tank's hatch, the
+  bank of dust when masonry comes down, and the flames of burning vehicles, spilt fuel and buildings (`FilmedFire`, a
+  loop laid out as a few sheets in whatever burns). Each is lit by the battle's sun and fires, tinted to its ground (mud, dry earth, snow,
   stone), held behind walls and casts its shade on the field. Fragments, clods, a skirt of dust and a ring over the
   ground are added in the scene (`FilmedBlasts`, `assets/blast_films`, `tools/vfx/film_flipbooks.py`).
-  Elsewhere (Low effects, the browser, airbursts and hits on armour) smoke and dust billows come from CC0
+  Elsewhere (Low effects and the browser) smoke and dust billows come from CC0
   JangaFX fluid simulations baked into animated textures.
   Six directional lighting channels let them respond to the battlefield's sun and sky. Two elevation views and
   motion-assisted frame blending preserve detail as the cloud rolls and expands. Depth fading softens its
@@ -3672,7 +3722,22 @@ paratroopers', `paradrop.gd`).
 - **Towers.** At the foot of a tower's stairs or ladder the use key takes him up it (the prompt says so); up
   there his keys don't walk him, but he looks, aims, crouches and fires as on the ground, and the use key brings
   him down again.
-- **The drop.** From the map, Shift+M drops him by parachute over the ground under the cursor: anywhere on land,
+- **The barracks.** From the map, Shift+M (or "Your soldier" on a Barracks' orders, or Drop in in Trench Assault)
+  opens `BarracksScreen`: his rifle on a bench in a hut (`BarracksRoom`, a small world of its own; the battle goes on
+  but isn't drawn meanwhile) with himself beside it. Seven slots (`Loadout.SLOTS`): sight, muzzle, grip, magazine,
+  light or laser, armour, pouches, each with two to four choices, the first what he's issued. The M4 takes a
+  holographic sight, a micro red dot, a 4x scope or its own irons; the AKM its irons, a red dot with a chevron or
+  a 4x scope; both a suppressor or a muzzle brake, a vertical or angled grip, magazines of 20, 30 or 40, a torch or a
+  laser. The bars on the right show what the whole kit comes to, green and red against what he was issued. Each
+  choice costs something: a grip or a brake holds a burst down but slows the rifle to his eye, a 40-round magazine is
+  slower to change, heavy plates (+30 health) slow him to 0.92 and a light rig (-25) quickens him to 1.08. A
+  suppressor hides his flash, so firing at night no longer shows him to the enemy, and is heard as a dull crack.
+  What he picked is kept for next time, a kit a side (`kit_0`, `kit_1` in the settings).
+  The kit goes to the host with the order to drop, one small number a slot; the host checks it
+  (`Loadout.clean`) and works out the same weapon from it as the player's computer does (`Loadout.weapon`), so what's
+  drawn, heard and hit agree. The attachments are modelled as the rifles are (`tools/weapons/m4_kit.py`,
+  `akm_kit.py`) and hung on them by `ViewmodelRifle`; his hands move to the grip or the magazine he took.
+- **The drop.** He walks out of the door of his own nearest finished Barracks (`Pilot.walk_out`), or drops by parachute over the ground that was under the cursor: anywhere on land,
   the enemy's ground included, but not off the map or into deep water. He comes down as the paratroopers do
   (`Paradrop.fall`, the same canopy over him): out at their 75 m, a second of free fall, then down at about 5 m/s
   on the wind, some 14 seconds in the air, where anyone who sees him can shoot him and he cannot shoot back. With
@@ -3718,14 +3783,14 @@ paratroopers', `paradrop.gd`).
   it up and rolls it over while his other hand takes the magazine out, fetches the next, drives it home and slaps the
   bolt catch (`CommanderHands.CHANGE`). The hands are the infantry character's own (`FirstPersonArms`): posed once in its aiming idle,
   skinned on the processor and cut down to the forearms, gloves and fingers, a still mesh in his uniform's
-  camouflage round the textured carbine every rifleman carries, whose holographic sight lights its ring and dot
-  when aimed. The rebels' commander holds a detailed AKM (`ViewmodelAkm`: stamped receiver, laminated wood,
-  gas tube, slant brake, curved ribbed magazine) and aims over its iron sights. Without the infantry pack (the
+  camouflage round a rifle modelled for this view alone (`ViewmodelRifle`, from `tools/weapons`): the M4, whose
+  holographic sight lights its ring and dot when aimed and whose bolt stays back on an empty magazine, or the
+  rebels' AKM, aimed over its iron sights, whose bolt he draws himself after one (`CommanderHands.RACK`). Without the infantry pack (the
   browser build) the simple rifle and hands stand in, the M4's ACOG aiming as the scope's eyepiece at 0.27 of
   the field. The camera rides his eye height (1.62 m standing, 1.05 crouched, 0.36 prone),
   bobs and rolls a little with his stride, and his own shots are shown and heard at once on his computer ahead of the
   host's word on what they hit: a flash of burning gas (`assets/vfx/gun`), a different one each round and smaller when aimed, the empty case
-  thrown out of the port (`ViewmodelCarbine`: turned brass in the cartridge's own shape, and the M4's charging handle), a thread of smoke after a burst, and the shot in layers (`Sfx.own_shot`: one of three
+  thrown out of the port (`ViewmodelCarbine`: turned brass in the cartridge's own shape), a thread of smoke after a burst, and the shot in layers (`Sfx.own_shot`: one of three
   takes, the action working, the echo rolling off once he stops, the rest of the battle ducked under it). The red dot
   stays on the line of his eye while the rifle jumps round it (`CommanderHud._draw_reflex`). Over his right shoulder is the other view (V);
   aiming brings it in close. Under the canopy the camera sits behind and above him, far enough back to have the whole canopy on the

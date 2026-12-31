@@ -435,6 +435,7 @@ func _launch_local_server() -> void:
 	if args.has("scenario"):
 		options["scenario"] = String(args.scenario)
 		options["scenario_player"] = args.has("play")
+		options["scenario_barracks"] = args.has("scenario-barracks")
 	if args.has("mission"):
 		options["mission"] = String(args.mission)
 		options["mission_autoplay"] = args.has("autoplay") or not args.has("play")
@@ -517,7 +518,8 @@ const SCENARIO_MOODS := {"flares": "night", "fire": "dusk", "burn": "dusk"}
 func start_local(a: Dictionary) -> void:
 	var team := -1
 	if a.has("play"):
-		team = int(MissionList.find(String(a.mission)).get("side", 0)) if a.has("mission") else 0
+		# (--team=1: the other side's, to see a battle as the rebels do)
+		team = int(MissionList.find(String(a.mission)).get("side", 0)) if a.has("mission") else int(a.get("team", 0))
 	if a.has("listen"):
 		Net.host_game(int(a.get("port", Net.DEFAULT_PORT)), team)
 	else:
@@ -560,6 +562,7 @@ func start_local(a: Dictionary) -> void:
 		Net.set_setting("debug", true)
 		Net.set_setting("debug_cover", a.has("debug-cover"))
 		Net.set_setting("static", a.has("static"))
+		Net.set_setting("scenario_barracks", a.has("scenario-barracks"))
 	elif a.has("mission"):
 		# --play: command the force yourself (--autoplay: the autopilot still gives orders)
 		Net.set_setting("mission", String(a.mission))
@@ -1222,7 +1225,7 @@ func watch_orders(file: String) -> String:
 	if not OS.has_feature("template"):
 		argv.append_array(["--path", ProjectSettings.globalize_path("res://")])
 	argv.append_array(["--", "--play-orders=" + ProjectSettings.globalize_path(file), "--record-replay=" + ProjectSettings.globalize_path(folder)])
-	replay_sim_pid = OS.create_process(OS.get_executable_path(), argv, false)
+	replay_sim_pid = LocalServer.launch_sim(argv)
 	if replay_sim_pid <= 0:
 		return "Couldn't start the replay's simulation."
 	open_replay(ProjectSettings.globalize_path(folder), _battle_length(file))

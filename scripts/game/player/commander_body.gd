@@ -223,7 +223,7 @@ static func _use_weapon(s: Soldier, inp: PilotInput, moved: bool) -> void:
 		return
 	if inp.has(PilotInput.FIRE) and s.fire_t <= 0.0 and s.reload_t <= 0.0:
 		var late := s.fire_t
-		var c := Gunplay.cone(s.posture, s.ctl_ads, 1.0 if moved else 0.0, s.hop_h > 0.0, s.ctl_bloom)
+		var c := Gunplay.cone(s.posture, s.ctl_ads, 1.0 if moved else 0.0, s.hop_h > 0.0, s.ctl_bloom, float(w.get("hip", 1.0)))
 		var dir := Gunplay.scatter(aim_dir(inp), c, world.rng.randf(), world.rng.randf())
 		var seen := fire_sight(s, dir, w)
 		var before := s.ctl_hits
@@ -325,7 +325,7 @@ static func _walk(s: Soldier, inp: PilotInput, dt: float) -> bool:
 				door.open_door(s, false)
 		var ok := func(a: Vector3, b: Vector3) -> bool:
 			return world.nav.can_step(a, b) and (world.water == null or not world.water.too_deep(b))
-		s.position = foot_step(s.position, inp, foot_speed(inp) * mul, dt, ok)
+		s.position = foot_step(s.position, inp, foot_speed(inp) * mul * s.kit_pace, dt, ok)
 		s._last_dir = dir.normalized()
 	# a jump: up off his feet, over what's low in front of him, and down again
 	if inp.has(PilotInput.JUMP) and s.hop_h <= 0.0 and s.posture == Soldier.Post.STAND and s.life == Soldier.Life.ALIVE:

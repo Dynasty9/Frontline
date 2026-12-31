@@ -411,7 +411,7 @@ func on_spawned() -> void:
 		StructureBridges.sync_deck(self)
 	StructureBridges.ford_check(self)
 	if world.has_view:
-		if defer_view:
+		if defer_view or _sliced_on_host():
 			view_active = false
 			set_process(false)
 		else:
@@ -811,6 +811,7 @@ func exit_pos() -> Vector3:
 
 var hit_from := Vector3.INF  # the last blast that reached it (a tree falls away from it)
 var hole_from := Vector3.INF  # the last blast that reached it that could hole masonry
+var swept_from := Vector3.INF  # (host) the nuclear burst that carries its rubble off (StructureRuin.leave_heap)
 var holes := PackedVector3Array()  # its shell holes: a house wall's along it, up it, radius; a roof's x, z, radius
 
 
@@ -2074,6 +2075,12 @@ func _damage_view() -> void:
 
 # --- fire --------------------------------------------------------------------------
 
+## Whether a bunker is one of the Rebels' log-and-earth dugouts. In the desert
+## there's no timber to build one of, so theirs are concrete like anyone's.
+func log_built() -> bool:
+	return skind == StructureKind.BUNKER and team == 1 and (world == null or Biomes.of(world.settings) != Biomes.DESERT)
+
+
 ## What it burns as (a key of Fires.FUEL), or "" if it won't burn: wood, cloth
 ## and fuel do; stone, brick, concrete, earth, sandbags and steel don't.
 func fire_kind() -> String:
@@ -2096,7 +2103,7 @@ func fire_kind() -> String:
 			# pitched roofs are tiles on timber; a church's slate on great oak trusses
 			return "church_roof" if BuildingMaterials.house(variant / 2) == "church" else "roof"
 		StructureKind.BUNKER:
-			return "log_bunker" if team == 1 else ""
+			return "log_bunker" if log_built() else ""
 		StructureKind.AMMO_CACHE:
 			return "crates"  # (and when it's burnt through, it cooks off)
 		StructureKind.CAMO_NET, StructureKind.BARRICADE:
@@ -2305,9 +2312,10 @@ func _burn_view() -> void:
 				# (most of the flame comes out of the vents as the fire burns
 				# through: along the ridge only a few tongues lick up, here and
 				# there, not a row of them)
-				var n := maxi(6, int(fl.get(&"amount")) / 4)
-				fl.set(&"amount", n)
-				fl.set_meta(&"amount", n)
+				if not fl is FilmedFire:
+					var n := maxi(6, int(fl.get(&"amount")) / 4)
+					fl.set(&"amount", n)
+					fl.set_meta(&"amount", n)
 				_draw_over_roof(_fire_fx)
 		world.fx.vfx.fire_views.set_fire(_fire_fx, burn)
 		if skind == StructureKind.ROOF:
@@ -2943,12 +2951,25 @@ var _sliced_model := false  # built in slices, not yet shown (set_view_active)
 ## or a post's view works its parts every frame, and must have them all there
 ## at once.
 func can_slice_model() -> bool:
-	if not SlicedBuild.allowed() or model != null or srv or skind in [StructureKind.CAR, StructureKind.WRECK]:
+	if not SlicedBuild.allowed() or model != null or skind in [StructureKind.CAR, StructureKind.WRECK]:
+		return false
+	if srv and not (world.loaded and team >= 0):
 		return false
 	if team >= 0 and not skind in STILL_WORKS and not skind in BASE_WORKS:
 		return false
 	var share := StructureModelShare.key_of(self)
 	return not (share > 0 and StructureModelShare.shared.get(share) != null)
+
+
+## Whether the host leaves this piece's model to StructureView, built in slices
+## as a client's is, rather than building it whole the tick it's placed: a
+## side's works put down once the battle is on (a barracks was a 20 to 40 ms
+## tick of the commander's when his engineers broke ground). Nothing the
+## battle does reads a model (a host without a screen never has one), so only
+## the drawing waits: the site shows a few frames later, faded in as it is for
+## everyone else.
+func _sliced_on_host() -> bool:
+	return srv and world.loaded and team >= 0 and can_slice_model()
 
 
 ## (StructureView) The model built for about `budget_us` more: true once it's
@@ -3077,7 +3098,7 @@ func _build_model() -> void:
 	# (and the concrete bunker and the research post: their stains, which
 	# merge_static would leave as a draw call each, go into their merged
 	# meshes with the rest)
-	_bake = Mats.Bake.new() if skind in BAKED or (skind == StructureKind.BUNKER and team != 1) or skind == StructureKind.RESEARCH else null
+	_bake = Mats.Bake.new() if skind in BAKED or (skind == StructureKind.BUNKER and not log_built()) or skind == StructureKind.RESEARCH else null
 	_body = []
 	_ruined = _ruin_wall()
 	_crown_parts = []
@@ -3102,7 +3123,7 @@ func _draw_parts(rng: RandomNumberGenerator, bags: Array) -> void:
 	for p: Variant in parts:
 		if skind in [StructureKind.WATCHTOWER, StructureKind.TREE, StructureKind.TRENCH, StructureKind.CAR, StructureKind.WRECK, StructureKind.LOW_WALL, StructureKind.ROOF, StructureKind.BRIDGE, StructureKind.DOCK, StructureKind.TOWN, StructureKind.CHURCH, StructureKind.CRATES, StructureKind.CLOCKTOWER, StructureKind.WATER_TOWER, StructureKind.RADAR, StructureKind.ROOF_LADDER] or skind in WorksModels.OWN_KINDS:
 			break
-		if skind == StructureKind.BUNKER and team != 1:
+		if skind == StructureKind.BUNKER and not log_built():
 			break  # (the pillbox draws its walls from its parts itself, as one pour)
 		if skind == StructureKind.FOB and p.s.y > 2.0:
 			continue  # (the command post: HESCO, drawn below)

@@ -12,8 +12,10 @@ extends RefCounted
 ## turret with the 25 mm Bushmaster and its coax, the TOW launcher box on the
 ## left, the IBAS sight and the commander's independent viewer, smoke
 ## dischargers, the stowage basket round the back.
-static func build(k: VehicleModels, team: int, rng_seed := 0) -> void:
-	var cam := VmCore._cam(team)
+## `paint`: another coat than the side's own (VmGulf's desert sand); `civ`: false
+## for the older vehicles, before the commander had a viewer of his own.
+static func build(k: VehicleModels, team: int, rng_seed := 0, paint := "", civ := true) -> void:
+	var cam := paint if paint != "" else VmCore._cam(team)
 	var m := k.root
 	var roof := 1.8
 	# running gear: front sprocket, six road wheels, rear idler
@@ -153,7 +155,8 @@ static func build(k: VehicleModels, team: int, rng_seed := 0) -> void:
 	# on its column on the right, the hatches
 	VehicleMounts.sight(k, t, Vector3(-0.45, tr_v + 0.18, -0.42), Vector3(0.5, 0.36, 0.5), [Rect2(Vector2.ZERO, Vector2(0.34, 0.16))], cam)
 	VehicleDoors.leaf(k, t, Vector3(0.44, 0.06, 0.2), Vector3(-0.45, tr_v + 0.38, -0.59), cam, null, Vector3(0.6, 0, 0), 1)
-	VehicleMounts.sight(k, t, Vector3(0.55, tr_v + 0.36, 0.55), Vector3(0.34, 0.28, 0.34), [Rect2(Vector2(0, 0.02), Vector2(0.22, 0.12))], cam, null, Vector3(0.14, 0.16, 0.36))
+	if civ:
+		VehicleMounts.sight(k, t, Vector3(0.55, tr_v + 0.36, 0.55), Vector3(0.34, 0.28, 0.34), [Rect2(Vector2(0, 0.02), Vector2(0.22, 0.12))], cam, null, Vector3(0.14, 0.16, 0.36))
 	VmCore._hatch(k, t, Vector3(0.42, tr_v, 0.0), 0.3, cam)
 	VmCore._hatch(k, t, Vector3(-0.4, tr_v, 0.42), 0.28, cam)
 	for s: float in [-1.0, 1.0]:

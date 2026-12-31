@@ -95,6 +95,8 @@ static func _threat_near(v: Vehicle, r: float) -> Entity:
 static func should_withdraw(v: Vehicle) -> bool:
 	if v.brain_state in ["withdraw", "evade"] or v.brain_overruled or v.track_broken or v.hp > v.max_hp * 0.35:
 		return false
+	if v.world.mission and v.world.mission.def.get("armour", false) and v.team == v.world.mission.foe:
+		return false  # (dug in to be fought where it stands)
 	var f: Structure = v.world.rules.nearest_fob(v.team, v.position)
 	if f == null:
 		return false

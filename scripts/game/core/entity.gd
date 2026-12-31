@@ -7,8 +7,11 @@ var world: World
 var eid := 0
 var team := -1:
 	set(value):
+		var was := team
 		team = value
 		if self is Soldier:
+			if value != was:
+				Soldier.lineup_rev += 1
 			(self as Soldier).body.team = value  # (his row: the spatial hash reads it)
 		if world != null and self is Structure:
 			world.refresh_owned_structure(self)
@@ -45,10 +48,26 @@ var net_dirty := true:
 		net_dirty = value
 		if value and world != null and self is Structure:
 			world.mark_static_dirty(self)
-var net_pos := Vector3.ZERO
-var net_yaw := 0.0
-var net_init := false
-var selected := false
+var net_pos := Vector3.ZERO:
+	set(value):
+		net_pos = value
+		if self is Soldier:
+			(self as Soldier).body.set_net_pos(value)  # (his row: his frame is run from it, SoldierBody.view_men)
+var net_yaw := 0.0:
+	set(value):
+		net_yaw = value
+		if self is Soldier:
+			(self as Soldier).body.set_net_yaw(value)
+var net_init := false:
+	set(value):
+		net_init = value
+		if self is Soldier:
+			(self as Soldier).body.set_net_known(value)
+var selected := false:
+	set(value):
+		selected = value
+		if self is Soldier:  # (the minimap reads a man's from his row)
+			(self as Soldier).body.selected = value
 var hit_by: Array = []  # (server) the last enemy to hurt it: [owner, team, unit, soldier eid] (see BattleStats)
 
 
@@ -169,6 +188,10 @@ var _ip_moving := false
 
 
 func ip_capture() -> void:
+	if self is Soldier:  # (a man's are kept in his row: SoldierBody.ip_capture_all)
+		var me := PackedInt32Array([(self as Soldier).body.slot()])
+		SoldierBody.ip_capture_all(me)
+		return
 	_ip_a = _ip_b
 	_ip_b = transform
 	if _ip_a.origin.distance_squared_to(_ip_b.origin) > 16.0:
@@ -178,6 +201,11 @@ func ip_capture() -> void:
 
 ## The offset that puts a child model where the unit "is" this frame.
 func ip_offset() -> Transform3D:
+	if self is Soldier:  # (a man's are kept in his row)
+		var body: SoldierBody = (self as Soldier).body
+		if not body.ip_moving():
+			return Transform3D.IDENTITY
+		return body.ip_offset(transform, world.simulation_fraction())
 	if not _ip_moving:
 		return Transform3D.IDENTITY
 	var g := _ip_a.interpolate_with(_ip_b, world.simulation_fraction())

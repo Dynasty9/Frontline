@@ -45,6 +45,39 @@ func add_rect(r: Rect2, col: Color) -> void:
 	_put(_plain, r.size, r.get_center(), col)
 
 
+## A row of `colors.size()` plain rectangles `size` large, the first centred
+## on `c` and each after it `step` further along, each its colour at `alpha`
+## (a squad's pips: as add_rect for each, in one call).
+func add_row(c: Vector2, step: float, size: Vector2, colors: PackedColorArray, alpha: float) -> void:
+	if _plain[0] == null:
+		_plain[0] = _multimesh(_quad(Rect2(0, 0, 1, 1)))
+	var n: int = _plain[1]
+	var count := colors.size()
+	var buf: PackedFloat32Array = _plain[2]
+	_plain[2] = PackedFloat32Array()  # (as in _put)
+	if buf.size() < (n + count) * STRIDE:
+		buf.resize(maxi(16, (n + count) * 2) * STRIDE)
+	var i := n * STRIDE
+	var x := c.x
+	for col: Color in colors:
+		buf[i] = size.x
+		buf[i + 1] = 0.0
+		buf[i + 2] = 0.0
+		buf[i + 3] = x
+		buf[i + 4] = 0.0
+		buf[i + 5] = size.y
+		buf[i + 6] = 0.0
+		buf[i + 7] = c.y
+		buf[i + 8] = col.r
+		buf[i + 9] = col.g
+		buf[i + 10] = col.b
+		buf[i + 11] = alpha
+		i += STRIDE
+		x += step
+	_plain[2] = buf
+	_plain[1] = n + count
+
+
 ## Draws the symbols on `ci` (with the atlas), here in its drawing order.
 func draw_symbols(ci: CanvasItem) -> void:
 	for k: Variant in _kinds:
@@ -59,6 +92,10 @@ func draw_rects(ci: CanvasItem) -> void:
 static func _put(kind: Array, size: Vector2, c: Vector2, col: Color) -> void:
 	var n: int = kind[1]
 	var buf: PackedFloat32Array = kind[2]
+	# (taken out of the list while it's written: a packed array is copied on
+	# its first write while anything else holds it too, and with the list
+	# still holding it every symbol or pip copied the whole buffer)
+	kind[2] = PackedFloat32Array()
 	if buf.size() < (n + 1) * STRIDE:
 		buf.resize(maxi(16, (n + 1) * 2) * STRIDE)
 	var i := n * STRIDE

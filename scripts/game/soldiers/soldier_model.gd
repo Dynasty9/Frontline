@@ -119,6 +119,8 @@ const TORSO := [[-0.03, 0.152, 0.098, 0.1], [0.1, 0.156, 0.104, 0.1], [0.22, 0.1
 const THIGH := [[0.03, 0.094, 0.094, 0.1], [-0.1, 0.1, 0.106, 0.1], [-0.26, 0.086, 0.09, 0.084], [-0.4, 0.07, 0.072, 0.07], [-0.47, 0.064, 0.066, 0.064]]
 const SHIN := [[0.02, 0.067, 0.068, 0.068], [-0.1, 0.066, 0.064, 0.078], [-0.22, 0.056, 0.056, 0.06], [-0.3, 0.054, 0.054, 0.056]]
 const UPPER_ARM := [[0.0, 0.07, 0.07, 0.068], [-0.08, 0.068, 0.073, 0.066], [-0.18, 0.06, 0.063, 0.058], [-0.3, 0.05, 0.05, 0.05]]
+## How far the middle of the character's jacket sleeve is from his arm bone.
+const SLEEVE_MIDDLE := Vector3(0.006, 0, -0.012)
 const FOREARM := [[0.02, 0.05, 0.05, 0.05], [-0.05, 0.057, 0.055, 0.054], [-0.15, 0.047, 0.046, 0.046], [-0.205, 0.04, 0.04, 0.04]]
 ## the head: a squared jaw set forward, cheekbones, a high brow
 const HEAD := [[0.012, 0.03, 0.022, 0.03, -0.058], [0.035, 0.06, 0.05, 0.06, -0.035], [0.07, 0.078, 0.082, 0.078, -0.012],
@@ -147,14 +149,12 @@ static func clip_files() -> PackedStringArray:
 	return out
 
 
-## The weapons held in both hands: the men carrying one wear the animated
-## character (the drone operator, with a pistol and a tablet, doesn't).
-const LONG_ARMS := ["rifle", "ak", "smg", "lmg", "gpmg", "sniper_rifle"]
 ## Only the joints and the kit the animated character carries are made: its
 ## own body takes the place of the one built here (see build).
 var _kit_only := false
 ## The steps of the model being made (begin, step), and what each leaves the next.
 var _job := {}
+var armour := "standard"  # what a player chose for his own man (Loadout.GEAR): set before he's built
 var _as_built := false  # drawn as built here, whatever he is (the character couldn't be had)
 
 
@@ -195,6 +195,8 @@ func step() -> bool:
 			_make_source()
 		4:
 			_make_skin()
+		5:
+			skinned.put_on()
 		_:
 			_make_whole()
 			whole = true
@@ -219,8 +221,7 @@ func _make_kit(utype: String, team: int, rng_seed: int) -> void:
 	# that is made. Making the rest only to throw it away was half of what
 	# bringing a man up close cost, a stutter of its own as each squad came
 	# near the camera.)
-	var skin_role: bool = not is_crew and not bearer and u.get("weapon", "") in LONG_ARMS
-	var use_skin: bool = utype == "rifleman" or (skin_role and InfantryAssets.gameplay_model == InfantryAssets.SWAT)
+	var use_skin: bool = utype == "rifleman" or (InfantryAssets.gameplay_model == InfantryAssets.SWAT)
 	var skin_world: World = host_world if host_world != null else (get_parent().world if get_parent() is Soldier else null)
 	var will_skin: bool = use_skin and not _as_built and is_inside_tree() and skin_world != null and not InfantryAssets.gameplay_model.is_empty()
 	_kit_only = will_skin
@@ -249,16 +250,17 @@ func _make_kit(utype: String, team: int, rng_seed: int) -> void:
 		_kit_rebel(k, medic, rng)
 	_head_gear(k, team, is_crew, bearer, rng)
 	if medic or bearer:
-		# a white armband with a red cross (a plain red one on a bearer)
+		# a white armband with a red cross on its outside, turned to the front
 		var sleeve := arm_l
-		if medic:
+		if medic or _kit_only:
 			medical_band = _joint(arm_l, Vector3.ZERO)
 			sleeve = medical_band
-		var band := Color(0.8, 0.79, 0.74) if medic else Color(0.62, 0.1, 0.08)
-		_p(sleeve, BodyMesh.loft([_at(UPPER_ARM, -0.11, 0.006), _at(UPPER_ARM, -0.18, 0.006)], 10), "suit", band)
-		if medic:
-			_p(sleeve, Res.box(Vector3(0.012, 0.045, 0.016)), "plain", Color(0.62, 0.1, 0.08), Vector3(-0.068, -0.145, 0))
-			_p(sleeve, Res.box(Vector3(0.012, 0.016, 0.045)), "plain", Color(0.62, 0.1, 0.08), Vector3(-0.068, -0.145, 0))
+		# (pulled in at its hems)
+		var rings := [_at(UPPER_ARM, -0.108, 0.009), _at(UPPER_ARM, -0.122, 0.014), _at(UPPER_ARM, -0.15, 0.011), _at(UPPER_ARM, -0.17, 0.015), _at(UPPER_ARM, -0.184, 0.009)]
+		_p(sleeve, BodyMesh.loft(rings, 14), "suit", Color(0.6, 0.58, 0.51))
+		var turned := Basis(Vector3.UP, -0.8)
+		for bar: Vector3 in [Vector3(0.012, 0.052, 0.018), Vector3(0.012, 0.018, 0.052)]:
+			_p(sleeve, Res.box(bar), "plain", Color(0.55, 0.09, 0.07), Vector3(0, -0.146, 0) + turned * Vector3(-0.076, 0, 0), Vector3(0, -0.8, 0))
 
 	var dark := Color(0.1, 0.1, 0.1)
 	var steel := Color(0.15, 0.15, 0.15)
@@ -303,8 +305,11 @@ func _make_kit(utype: String, team: int, rng_seed: int) -> void:
 				m2010(gun, dark, fde)
 		"pistol":
 			look = "op"
-			Res.mi(gun, Res.box(Vector3(0.22, 0.05, 0.14)), Res.mat(steel), Vector3(-0.1, 0, 0.05), Vector3.ZERO, false)
-			Res.mi(gun, Res.box(Vector3(0.18, 0.11, 0.02)), Res.mat(Color(0.3, 0.5, 0.6), 0.3, 1.0), Vector3(-0.1, 0.07, 0.11), Vector3(-0.5, 0, 0), false)
+			# (a tablet in a thick case, tipped up to his face)
+			var tipped := Vector3(-0.7, 0, 0)
+			var tablet := Vector3(-0.1, 0.04, 0.0)
+			Res.mi(gun, Res.box(Vector3(0.25, 0.17, 0.022)), Res.mat(steel), tablet, tipped, false)
+			Res.mi(gun, Res.box(Vector3(0.2, 0.125, 0.004)), Res.mat(Color(0.3, 0.5, 0.6), 0.3, 1.0), tablet + Basis.from_euler(tipped).z * 0.012, tipped, false)
 		_:
 			has_gun = false
 			gun.visible = false
@@ -391,9 +396,9 @@ func _make_merged() -> bool:
 # squad's gunners and specialists move and look like its riflemen: each
 # holds his own weapon on the character's rifle grip (a rifleman keeps the
 # character's own carbine) and carries his launcher, mortar or spade on
-# its back. Crews (in their vehicles' hatches and seats), stretcher
-# bearers (no weapon to hold) and the drone operator (a pistol and a
-# tablet) stay as they're built here.
+# its back. Stretcher bearers (no weapon to hold) and the drone operator (a
+# tablet in his hands) move as the joints built here do, not as the
+# character's rifle clips, in the same body.
 
 ## The fourth step: the character his motion is read from.
 func _make_source() -> void:
@@ -406,14 +411,36 @@ func _make_source() -> void:
 	skinned.camo_gear = k.swat_gear
 	skinned.camo_seed = Vector2(float(rng_seed % 101) * 0.37, float(rng_seed % 89) * 0.53)
 	skinned.side_key = Mats.man_key(_job.team)
+	if SoldierGear.ready():
+		skinned.worn = SoldierGear.outfit(_job.utype, _job.team, rng_seed, armour)
 	if not skinned.build_source(MocapCharacter.CLIPS):
 		_without_skin()
 
 
 ## The fifth step: the character he wears.
 func _make_skin() -> void:
+	var held := _held_as()
+	if not held.is_empty():
+		skinned.prop_at = Vector3(0, 0.09, 0.03)
+		skinned.support_at = skinned.prop_at + held[0]
+	elif str((Defs.UNITS[_job.utype] as Dictionary).get("weapon", "")) == "pistol":
+		skinned.support_at = Vector3(0.2, 0.0, 0.0)  # (under the far edge of the drone operator's tablet)
 	if not skinned.build_skin(gun if _job.utype != "rifleman" else null):
 		_without_skin()
+
+
+## Where the supporting palm goes on his weapon, from its grip (forward +z, up
+## from the bore): under its handguard. Nothing for the character's own carbine
+## and what isn't held in both hands.
+func _held_as() -> Array[Vector3]:
+	var theirs: bool = _job.team == 1
+	match str((Defs.UNITS[_job.utype] as Dictionary).get("weapon", "")) if _job.utype != "rifleman" else "":
+		"rifle", "smg": return [Vector3(0, -0.02, 0.23)]
+		"ak": return [Vector3(0, -0.036, 0.27)]
+		"lmg": return [Vector3(0, -0.05, 0.31) if theirs else Vector3(0, -0.085, 0.32)]
+		"gpmg": return [Vector3(0, -0.05, 0.31) if theirs else Vector3(0, -0.095, 0.29)]
+		"sniper_rifle": return [Vector3(0, -0.03, 0.29) if theirs else Vector3(0, -0.045, 0.23)]
+	return []
 
 
 ## The character can't be had: he's begun again, to be drawn as built here.
@@ -428,7 +455,7 @@ func _without_skin() -> void:
 	begin(_job.utype, _job.team, _job.seed)
 
 
-## The last step: the character he wears put on the joints and kit built here.
+## The last step (after what he wears is put on him): the character put on the joints and kit built here.
 func _make_whole() -> void:
 	var utype: String = _job.utype
 	var skin_world: World = _job.skin_world
@@ -448,15 +475,16 @@ func _make_whole() -> void:
 	for item: Node3D in [tube, back_item]:
 		if item:
 			_attach_kit(_mount(item), "Spine2")
-	if medical_band:
+	if medical_pack:
 		_attach_kit(medical_pack, "Spine2")
+	if medical_band:
 		var shoulder: Vector3 = skinned.target_rest[skinned.bones["LeftArm"]].origin
 		var elbow: Vector3 = skinned.target_rest[skinned.bones["LeftForeArm"]].origin
 		var sleeve_axis := Basis(Quaternion(Vector3.DOWN, shoulder.direction_to(elbow)))
-		medical_band.global_transform = skinned.global_transform * Transform3D(sleeve_axis, shoulder)
+		medical_band.global_transform = skinned.global_transform * Transform3D(sleeve_axis, shoulder + sleeve_axis * SLEEVE_MIDDLE)
 		_attach_kit(medical_band, "LeftArm")
 	if role_prop:
-		skinned_muzzle = Basis(Vector3.UP, PI) * muzzle_local
+		skinned_muzzle = Basis(Vector3.UP, PI) * muzzle_local + skinned.prop_at
 	root.visible = false
 	# Keep pose/attachment pivots, but discard geometry replaced by the skin.
 	for mesh in root.find_children("*", "MeshInstance3D", true, false):
@@ -1611,7 +1639,7 @@ func pose(dt: float, life: int, posture: int, act: int, speed: float, backwards:
 			if revived: skinned.revive()
 			# Firing over a wall is a pose for a man standing at it: once he moves off
 			# along it or away, he walks as anyone does.
-			var captured_walk := not (over_wall and speed < 0.25) and not (cover_h > Cover.KNEEL_MAX and speed < 0.1) and (posture == Soldier.Post.STAND or (posture == Soldier.Post.CROUCH and rifle_driver != null))
+			var captured_walk := has_gun and look != "op" and not (over_wall and speed < 0.25) and not (cover_h > Cover.KNEEL_MAX and speed < 0.1) and (posture == Soldier.Post.STAND or (posture == Soldier.Post.CROUCH and rifle_driver != null))
 			var activity := "mixamo_basic_shooter__toss_grenade" if act == Soldier.Act.THROW else "mixamo_activities__Smoking" if act == Soldier.Act.IDLE_SMOKE else ("mixamo_activities__Digging" if act == Soldier.Act.BUILD else "")
 			if posture == Soldier.Post.STAND:
 				if act == Soldier.Act.LIMP: activity = "mixamo_injured__injured_walk" if speed > 0.1 else "mixamo_injured__injured_idle"

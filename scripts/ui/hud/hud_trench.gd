@@ -52,7 +52,7 @@ func _ready() -> void:
 	_drop = UiKit.primary_button("Drop in", DROP_W, TILE.y)
 	_drop.pressed.connect(func() -> void:
 		Sfx.ui("click")
-		hud.world.send_cmd({"t": "trench", "deploy": true}))
+		hud.open_barracks(Vector3.ZERO))
 	add_child(_drop)
 
 

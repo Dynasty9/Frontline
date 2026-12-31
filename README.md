@@ -86,6 +86,10 @@ Want something shorter, with a story? **Missions** on the main menu has five-min
 - **Trench Assault**: drop into a battle that is already going on. One side attacks and the other defends five dug-in trench positions, one at a time, on shelled steppe. Fight from the trench on foot, come back as often as you fall, and spend the supply that comes in on machine guns, snipers, drones, armour and artillery. Play either side.
 - **Holdout**: a longer one, about forty minutes. Hold FOB Bastion and three outposts against twelve ever-bigger waves coming down a valley's lanes, every third led by a named vehicle. Earn supply as you hold, spend it on squads, wire, mines and gun nests, and between waves pick one of three offers: men, kit or fire support. **Holdout: Endless** has no last wave. Play it as the Coalition or the Rebels, at one of five levels from Recruit to Nightmare, and spend the command points each run earns on three perk trees per side.
 
+**Famous battles** is a campaign of real ones, in the order they were fought:
+
+- **73 Easting** (Southern Iraq, 26 February 1991): lead a cavalry troop of Abrams and Bradleys through a sandstorm into the front of a Republican Guard brigade.
+
 Objectives are marked on screen and on the map, and radio warnings announce major threats. Coalition missions also have optional goals for preserving key vehicles. Choose **Host Co-op** to play one with friends: it's listed in the server browser for them to join.
 
 | | |
@@ -118,7 +122,7 @@ Prefer the middle mouse to pan rather than turn? Swap them in **Settings → Int
 
 On a Mac's trackpad, scroll with two fingers to drag the map and pinch to zoom; hold Option to turn and tilt instead, and Shift to turn what you're placing. **Settings → Interface → Two-finger scroll** makes two fingers zoom instead (handy on a Magic Mouse).
 
-No keyboard? You can play a whole battle on a Mac's trackpad alone. **Settings → Interface → Trackpad tools** (on from the start on a Mac) puts a column of buttons beside the map for what the keys do: back out and open the menu, a dial you drag to turn and tilt the view, Shift and Option held down for you until you click them off, dropping your commander where you click next, and the order of battle and research. **Take controls** on a vehicle's orders puts you in its seat. Your control groups show as chips: click one to select it, click again to go there, two-finger click to set it, and **+** makes the selection a new group. At a vehicle's controls or on foot, slide two fingers up to drive or walk (the throttle stays open until you slide back down), sideways to steer, pinch to zoom the sight, and pinch in hard for everything else as buttons: back to the map, reload, jump, grenades, boarding, missiles, smoke, climbing.
+No keyboard? You can play a whole battle on a Mac's trackpad alone. **Settings → Interface → Trackpad tools** (on from the start on a Mac) puts a column of buttons beside the map for what the keys do: back out and open the menu, a dial you drag to turn and tilt the view, Shift and Option held down for you until you click them off, kitting out your soldier and dropping him where you click next, and the order of battle and research. **Take controls** on a vehicle's orders puts you in its seat. Your control groups show as chips: click one to select it, click again to go there, two-finger click to set it, and **+** makes the selection a new group. At a vehicle's controls or on foot, slide two fingers up to drive or walk (the throttle stays open until you slide back down), sideways to steer, pinch to zoom the sight, and pinch in hard for everything else as buttons: back to the map, reload, jump, grenades, boarding, missiles, smoke, climbing.
 
 **Selecting**
 

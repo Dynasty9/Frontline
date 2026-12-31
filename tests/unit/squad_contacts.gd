@@ -162,6 +162,7 @@ func test_every_ask_about_contacts_gets_the_old_answer() -> void:
 		breacher.bt_breach = [house, [], null]
 		breachers.append(breacher)
 	var kept := 0
+	var quiet_held := 0
 	for step in 400:
 		# (a lull now and then, long enough for contacts to go cold and be forgotten)
 		world.time += 26.0 if step % 90 == 89 else (9.0 if step % 40 == 39 else 0.4)
@@ -178,8 +179,13 @@ func test_every_ask_about_contacts_gets_the_old_answer() -> void:
 			forgotten += squad.known.size() - left.size()
 			squad._forget_stale_contacts()
 			eq(squad.known.keys(), left, "step %d: who is still known" % step)
+		# (as it stands, out of contact held from an earlier ask: only a
+		# report, a shot heard or a change of contacts may end that)
+		eq(squad.in_combat(), _in_combat_before(squad), "step %d: in contact, as last worked out" % step)
+		var held := squad._combat_cache_t == Squad.COMBAT_HOLDS
 		squad._combat_cache_t = -1.0  # (asked afresh)
 		eq(squad.in_combat(), _in_combat_before(squad), "step %d: in contact" % step)
+		quiet_held += int(held and squad._combat_cache_t == Squad.COMBAT_HOLDS)
 		fighting += int(squad.in_combat())
 		var p := Vector3(rng.randf_range(-80.0, 80.0), 1.0, rng.randf_range(-80.0, 80.0))
 		for age: float in [5.0, 10.0]:
@@ -201,6 +207,7 @@ func test_every_ask_about_contacts_gets_the_old_answer() -> void:
 			check(there == (_inside_before(squad, breacher.bt_breach[0]) != null), "step %d: whether anyone is still in house %d" % [step, breacher.bt_breach[0].eid])
 			kept += int(there and is_same(last, breacher.bt_breach[2]))
 	check(fighting > 100 and fighting < 400, "in contact at %d of 400 steps" % fighting)
+	check(quiet_held > 0, "out of contact held between asks at %d steps" % quiet_held)
 	check(found > 100, "%d times someone in the house asked about" % found)
 	check(kept > 100, "%d times the man seen in there last still was" % kept)
 	check(nearest > 100 and housed > 100 and forgotten > 50, "%d nearest, %d in houses, %d forgotten" % [nearest, housed, forgotten])

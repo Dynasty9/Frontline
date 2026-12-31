@@ -85,6 +85,10 @@ var _snapped := false  # whether this frame's opaque picture was taken
 ## picture is wrong, but on a GPU-bound machine with no GPU timer (Metal) the
 ## frame time it saves is what that pass costs.
 static var skip: PackedStringArray = OS.get_environment("FL_SSGI_SKIP").split(",", false)
+## Parts of the prep pass a measuring run leaves out (FL_SSGI_PREP_COST=
+## nosun,nobounce,onetap): the sun march, last frame's bounce, three of the
+## four colour reads. Wrong picture, same use as `skip`.
+static var prep_cost: PackedStringArray = OS.get_environment("FL_SSGI_PREP_COST").split(",", false)
 
 
 func _init() -> void:
@@ -143,7 +147,11 @@ func _setup() -> void:
 
 
 func _compile(pass_name: String, body: String) -> bool:
-	var sh := _compute_shader(rd, HEADER + body, "Bounce light " + pass_name, "Bounce light %s pass" % pass_name)
+	var head := HEADER
+	if pass_name == "prep":
+		for part in prep_cost:
+			head = head.replace("#version 450\n", "#version 450\n#define PREP_%s\n" % part.to_upper())
+	var sh := _compute_shader(rd, head + body, "Bounce light " + pass_name, "Bounce light %s pass" % pass_name)
 	if not sh.is_valid():
 		return false
 	_shaders[pass_name] = sh
@@ -251,7 +259,7 @@ func _run(pass_name: String, groups: Vector2i) -> void:
 ## when the view is resized and come back at the new size). Two of the
 ## surface and history images, so last frame's can be read while this
 ## frame's is written.
-const IMAGES := ["gbuf_0", "gbuf_1", "rad", "raw", "hist_0", "hist_1", "filt"]
+const IMAGES := ["gbuf_0", "gbuf_1", "rad", "raw", "hist_0", "hist_1", "filt", "seen"]
 
 
 func _textures(buffers: RenderSceneBuffersRD, hs: Vector2i, size: Vector2i) -> Dictionary:
@@ -298,14 +306,15 @@ func _build_sets(color: RID, depth: RID, normal: RID, t: Dictionary) -> void:
 		var hist: RID = t["hist_" + cur]
 		var hist_prev: RID = t["hist_" + prev]
 		_sets["prep_" + cur] = _uniforms("prep", [_smp(1, color, true), _smp(2, depth, true), _smp(3, normal, true),
-			_img(4, gb), _img(5, t["rad"]), _smp(6, t["filt"], false), _smp(7, t["opaque"], true), _smp(8, gb_prev, true)])
+			_img(4, gb), _img(5, t["rad"]), _smp(6, t["filt"], false), _smp(7, t["opaque"], true), _smp(8, gb_prev, true),
+			_img(9, t["seen"])])
 		_sets["gather_" + cur] = _uniforms("gather", [_smp(1, gb, true), _smp(2, t["rad"], true), _img(3, t["raw"])])
 		_sets["temporal_" + cur] = _uniforms("temporal", [_smp(1, gb, true), _smp(2, t["raw"], true), _smp(3, gb_prev, true),
 			_smp(4, hist_prev, false), _img(5, hist)])
 		_sets["denoise_" + cur] = _uniforms("denoise", [_smp(1, gb, true), _smp(2, hist, true), _img(3, t["filt"])])
 		_sets["composite_" + cur] = _uniforms("composite", [_img(1, color), _smp(2, depth, true), _smp(3, normal, true),
 			_smp(4, gb, true), _smp(5, t["filt"], true), _smp(6, t["rad"], true), _smp(7, t["raw"], true), _smp(8, hist, true),
-			_smp(9, t["opaque"], true)])
+			_smp(9, t["opaque"], true), _smp(13, t["seen"], false)])
 
 
 func _uniforms(shader: String, uniforms: Array[RDUniform]) -> RID:

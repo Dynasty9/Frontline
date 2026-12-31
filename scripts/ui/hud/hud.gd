@@ -175,6 +175,7 @@ var _theme_rev := 0
 var menu_panel: HudPauseMenu  # the pause dialog (Esc)
 var settings_panel: SettingsPanel
 var manual: Control
+var barracks: BarracksScreen  # made the first time a player kits out his soldier
 var doctrine: HudDoctrine  # the research tree (its key, or the Research Post)
 var stats_panel: Control  # the battle statistics (hold Tab, or Esc > Battle Statistics)
 var _stats_pinned := false  # opened from the menu (stays until closed), not just peeked at
@@ -819,6 +820,26 @@ func open_manual(cat := "", key := "", side := -1) -> void:
 	manual.open(cat, key, side)
 
 
+## To the barracks, to kit out his soldier and send him in (over `at`, if he
+## jumps); with one on the field already, straight back into him.
+func open_barracks(at: Vector3) -> void:
+	if world.local_team < 0:
+		return
+	if HudTrench.has_body(world):
+		world.send_cmd({"t": "drop", "pos": at})
+		return
+	if barracks == null:
+		barracks = BarracksScreen.create(self)
+	barracks.open(at)
+
+
+## The barracks made ready while the battle loads (World._view_warm_up).
+func warm_barracks() -> void:
+	if barracks == null and world.local_team >= 0:
+		barracks = BarracksScreen.create(self)
+		await barracks.prepare()
+
+
 ## The doctrine tree, open or shut (observers have none of their own).
 func toggle_doctrine() -> void:
 	if doctrine.visible:
@@ -938,7 +959,7 @@ func _update_calm(rdt: float) -> void:
 	var hidden := bool(Settings.get_v("hud_hide"))
 	# everything up: as the battle opens, on the tactical map, behind a dialog
 	var all_up := _reveal_t < REVEAL_HOLD or tactical or log_panel.visible or menu_panel.visible \
-		or help_panel.visible or (settings_panel != null and settings_panel.visible) or over_panel.visible or (stats_panel != null and stats_panel.visible) or (manual != null and manual.visible)
+		or help_panel.visible or (settings_panel != null and settings_panel.visible) or over_panel.visible or (stats_panel != null and stats_panel.visible) or (manual != null and manual.visible) or (barracks != null and barracks.open_now())
 	var mm_top := minimap_panel.global_position.y
 	var obj_bottom := objectives.global_position.y + objectives.need_h + 8.0
 	var card_top := card_panel.global_position.y - 10.0 if card_panel.visible else vs.y * 0.62
@@ -1803,7 +1824,7 @@ func mode_text() -> String:
 			"smoke":
 				return "Left-click to throw smoke"
 			"drop":
-				return "Your commander: click where he comes down by parachute  -  right-click cancels"
+				return "Your soldier: click where he should come down, then kit him out  -  right-click cancels"
 			"mortar_he", "pit_he":
 				return "Left-click: mortar fire mission (HE)"
 			"arty_he":

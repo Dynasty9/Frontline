@@ -10,9 +10,14 @@ varying float rock_damp;
 // out, baked once into rings round the camera, each a layer of three texture
 // arrays at twice the last one's spacing, laid out by world position and
 // wrapping round (a clipmap), so as the camera moves only the strip it moves
-// onto is baked again. Steep faces, the water's edges and anything nearer
-// than ground_cache_near are worked out every frame as before.
-const float GROUND_CACHE_STEEP = 0.7;
+// onto is baked again. The water's edges and anything nearer than
+// ground_cache_near are worked out every frame as before.
+// Steep faces are kept too (any slope under this, rise over run): a cliff's
+// texels are stretched down its face, but the ring is picked by the pixel's
+// footprint over the map, which a steep face shrinks the same way, so a
+// finer ring serves it. (Left live, at 0.7, the cliffs at a commander's height
+// were a quarter of the ground and 5 ms of an M4 Pro's frame at Cinematic.)
+const float GROUND_CACHE_STEEP = 9.0;
 #ifdef GROUND_BAKE
 // where the camera was as the tile was baked (GroundCache keeps tiles baked
 // from a camera near where it is now): the fades with distance below
@@ -63,6 +68,13 @@ uniform float ground_cache_sharp = 1.25;
 uniform float ground_cache_floor = 0.5;
 // (measuring: what's read from the cache tinted red)
 uniform bool ground_cache_tint = false;
+// (measuring, FL_GROUND_CACHE_WHY=ring: see ground_cache_read)
+uniform bool ground_cache_why_ring = false;
+// (measuring, FL_GC_WHY_READY=ring: that ring's ready map painted over its
+// window, white ready, black not; grey outside the window)
+uniform int ground_cache_why_ready = -1;
+// (FL_GC_WHY_READS=1 with it: the reads the ring test makes, see ground_cache_read)
+uniform bool ground_cache_why_reads = false;
 // (measuring, FL_GC_MAX_TAPS: the most taps along a slanted footprint)
 uniform float ground_cache_max_taps = 4.0;
 // (measuring, FL_GROUND_CACHE_WHY: every pixel the cache doesn't hold painted
@@ -101,12 +113,54 @@ vec3 ground_cache_sharp_read(sampler2DArray tex, vec3 uv) {
 	return max(c / w, vec3(0.0));
 }
 
+// (measuring, FL_GROUND_CACHE_WHY=ring: the first unready ring's colour,
+// 0 black, 1 blue, 2 cyan, 3 green, 4 orange, 5 magenta, 6 white, 7 pink;
+// 0.6 as bright when only the tap ends failed, and a third as bright when the
+// rings ran out rather than the next being too coarse)
+vec3 ground_cache_why_paint(int ring, float how, bool ran_out) {
+	vec3 pal[8] = vec3[8](vec3(0.0), vec3(0.0, 0.0, 1.0), vec3(0.0, 1.0, 1.0), vec3(0.0, 1.0, 0.0), vec3(1.0, 0.5, 0.0), vec3(1.0, 0.0, 1.0), vec3(1.0), vec3(1.0, 0.5, 0.6));
+	vec3 c = pal[clamp(ring, 0, 7)] * how;
+	return ran_out ? c * 0.333 : c;
+}
+
 bool ground_cache_read(vec2 p, float dist, vec2 fdx, vec2 fdy, out vec3 col, out float ao, out vec3 n, out float rough, out float spec, out float pud, out float damp, out float wet_k, out float ring_on, out float grey) {
 	col = vec3(0.0); ao = 1.0; n = vec3(0.0, 1.0, 0.0); rough = 1.0; spec = 0.5; pud = 0.0; damp = 0.0; wet_k = 0.0; ring_on = 0.0; grey = 0.0;
 	if (dist < ground_cache_near) {
 		GROUND_CACHE_NOT(1.0, 1.0, 1.0)
 	}
 	bool unready = false;
+#ifdef GROUND_CACHE_WHY
+	if (ground_cache_why_ready >= 0) {
+		vec4 wr = ground_cache_rings[ground_cache_why_ready];
+		vec2 wo = abs(p - wr.xy);
+		if (max(wo.x, wo.y) > wr.w) {
+			GROUND_CACHE_NOT(0.3, 0.3, 0.3)
+		}
+		float wspan = wr.z * ground_cache_size;
+		vec3 wuv = vec3(p / wspan, float(ground_cache_why_ready));
+		float rv = textureLod(ground_cache_ready, wuv, 0.0).r;
+		if (ground_cache_why_reads) {
+			// (R the footprint's corners' reads, G the tap ends', B the reach
+			// out along the footprint in parts of a tile, 1 a whole tile)
+			float wh = 2.0 * wr.z / wspan;
+			float wc = min(min(textureLod(ground_cache_ready, wuv + vec3(-wh, -wh, 0.0), 0.0).r, textureLod(ground_cache_ready, wuv + vec3(wh, wh, 0.0), 0.0).r),
+				min(textureLod(ground_cache_ready, wuv + vec3(wh, -wh, 0.0), 0.0).r, textureLod(ground_cache_ready, wuv + vec3(-wh, wh, 0.0), 0.0).r));
+			float wlx = length(fdx);
+			float wly = length(fdy);
+			vec2 walong = wlx > wly ? fdx : fdy;
+			vec3 wt = vec3(walong * 0.5 / wspan, 0.0);
+			float wtap = min(textureLod(ground_cache_ready, wuv + wt, 0.0).r, textureLod(ground_cache_ready, wuv - wt, 0.0).r);
+			GROUND_CACHE_NOT(wc, wtap, clamp(0.5 * max(wlx, wly) / (wr.z * float(ground_cache_size) / 8.0), 0.0, 1.0))
+		}
+		GROUND_CACHE_NOT(rv, rv, rv)
+	}
+	// (measuring, FL_GROUND_CACHE_WHY=ring: an unready pixel painted by the
+	// first ring found unready, r = ring / 8, and by which reads failed: g 1
+	// the footprint's corners, g 0.5 only the tap ends; b = rings unready / 8)
+	int why_ring = -1;
+	float why_how = 0.0;
+	float why_n = 0.0;
+#endif
 	// A pixel's footprint on the ground is long and thin where the ground is
 	// seen at a slant: the ring is picked by its width (the finest detail the
 	// pixel can still show), and up to four taps along its length average what
@@ -132,6 +186,11 @@ bool ground_cache_read(vec2 p, float dist, vec2 fdx, vec2 fdy, out vec3 col, out
 		// stones, so it's worked out as before)
 		if (ring.z > footprint * ground_cache_sharp) {
 			if (unready) {
+#ifdef GROUND_CACHE_WHY
+				if (ground_cache_why_ring) {
+					GROUND_CACHE_NOT(ground_cache_why_paint(why_ring, why_how, false).r, ground_cache_why_paint(why_ring, why_how, false).g, ground_cache_why_paint(why_ring, why_how, false).b)
+				}
+#endif
 				GROUND_CACHE_NOT(1.0, 1.0, 0.0)
 			}
 			GROUND_CACHE_NOT(0.0, 1.0, 0.0)
@@ -145,11 +204,34 @@ bool ground_cache_read(vec2 p, float dist, vec2 fdx, vec2 fdy, out vec3 col, out
 		ready = min(ready, textureLod(ground_cache_ready, vec3(uv.xy + vec2(h, h), uv.z), 0.0).r);
 		ready = min(ready, textureLod(ground_cache_ready, vec3(uv.xy + vec2(h, -h), uv.z), 0.0).r);
 		ready = min(ready, textureLod(ground_cache_ready, vec3(uv.xy + vec2(-h, h), uv.z), 0.0).r);
+#ifdef GROUND_CACHE_WHY
+		float corners_ready = ready;
+#endif
 		// (and the ends of the taps)
 		vec2 tap_uv = along * 0.5 / span;
 		ready = min(ready, textureLod(ground_cache_ready, vec3(uv.xy + tap_uv, uv.z), 0.0).r);
 		ready = min(ready, textureLod(ground_cache_ready, vec3(uv.xy - tap_uv, uv.z), 0.0).r);
+#ifdef GROUND_CACHE_WHY
+		// (measuring, FL_GC_WHY_READS=1 without FL_GC_WHY_READY: the first ring
+		// a pixel tries, its reads as this loop makes them: R the corners, G
+		// all six, B = ring / 8)
+		if (ground_cache_why_reads) {
+			// (the ring by colour: 0 red, 1 orange, 2 yellow, 3 cyan, 4 magenta,
+			// 5 purple, 6 grey, 7 brown; a third as bright when a tap end
+			// failed, black when a corner did)
+			vec3 rpal[8] = vec3[8](vec3(1.0, 0.0, 0.0), vec3(1.0, 0.5, 0.0), vec3(1.0, 1.0, 0.0), vec3(0.0, 1.0, 1.0), vec3(1.0, 0.0, 1.0), vec3(0.5, 0.0, 1.0), vec3(0.5), vec3(0.5, 0.25, 0.0));
+			vec3 rc = corners_ready < 0.5 ? vec3(0.0) : rpal[i] * (ready < 0.5 ? 0.333 : 1.0);
+			GROUND_CACHE_NOT(rc.r, rc.g, rc.b)
+		}
+#endif
 		if (ready < 0.5) {
+#ifdef GROUND_CACHE_WHY
+			if (why_ring < 0) {
+				why_ring = i;
+				why_how = corners_ready < 0.5 ? 1.0 : 0.6;
+			}
+			why_n += 1.0;
+#endif
 			unready = true;
 			continue;
 		}
@@ -191,10 +273,19 @@ bool ground_cache_read(vec2 p, float dist, vec2 fdx, vec2 fdy, out vec3 col, out
 		ring_on = fract(d.z) * 2.0;
 #ifdef GROUND_CACHE_WHY
 		col = mix(col, vec3(0.6, 0.0, 0.0), 0.6);
+		// (and with the ring paint on, cyan: proof the switch reaches the ground)
+		if (ground_cache_why_ring) {
+			col = vec3(0.0, 0.8, 0.8);
+		}
 #endif
 		return true;
 	}
 	if (unready) {
+#ifdef GROUND_CACHE_WHY
+		if (ground_cache_why_ring) {
+			GROUND_CACHE_NOT(ground_cache_why_paint(why_ring, why_how, true).r, ground_cache_why_paint(why_ring, why_how, true).g, ground_cache_why_paint(why_ring, why_how, true).b)
+		}
+#endif
 		GROUND_CACHE_NOT(1.0, 1.0, 0.0)
 	}
 	GROUND_CACHE_NOT(0.0, 0.0, 1.0)
@@ -501,6 +592,7 @@ vec3 track_normal(vec3 base, vec2 outward, float slope, float coverage) {
 
 void fragment() {
 	vec2 p = wpos.xz;
+	float old_water = 0.0;  // rain left standing in shell holes and on trodden mud (set with the scars below)
 	float bog_still = 0.0;  // a bog's open pool: still water, glassy (set with the fen below)
 	if (texture(trench_mask, (p + __MAP_HALF__) / __MAP_SIZE__).r > 0.5) {
 		discard;
@@ -1123,6 +1215,10 @@ void fragment() {
 					gravel_col = mix(gravel_col, fines * 0.55, pothole);
 					stony *= 1.0 - pothole;
 					puddle = max(puddle, wet * pothole * gravelled * track);
+					// (a desert's roads lie under the sand that blows across them: tan
+					// like the ground beside them, only packed darker by the wheels)
+					float pale = dot(gravel_col, vec3(0.2126, 0.7152, 0.0722));
+					gravel_col = mix(gravel_col, vec3(0.34, 0.262, 0.16) * clamp(0.55 + pale * 2.2, 0.7, 1.15), land_sand * 0.8);
 					dust = mix(dust, gravel_col, gravelled);
 					road_data = mix(road_data, mix(vec2(trail_data.x, 0.7), stones_data, stony), gravelled);
 					road_n = normalize(mix(road_n, mix(normalize(mix(geometric, trail_n, 0.4)), stones_n, stony), gravelled));
@@ -1212,6 +1308,8 @@ void fragment() {
 					vec3 pressed = vec3(0.07, 0.058, 0.041) * pow(clamp(lane_light, 0.3, 1.6), 0.5);
 					// (churned: darker, wetter mud, the tread's marks in it)
 					pressed = mix(pressed, vec3(0.045, 0.036, 0.026) * (0.75 + 0.5 * lane_grain), churn * 0.8);
+					// (in sand a wheel turns up only the damper, browner sand under it)
+					pressed = mix(pressed, moss * vec3(0.66, 0.6, 0.53) * (0.8 + 0.4 * lane_grain), land_sand);
 					// the turf at its edges is flattened and bruised, not torn away
 					float bare = height_blend(moss_sample.a, 1.0 - lane_soil.a * 0.5, min(1.0, wheel * 1.25));
 					moss = mix(moss, moss * vec3(0.8, 0.78, 0.62), smoothstep(0.05, 0.6, wheel) * 0.5);
@@ -1340,15 +1438,21 @@ void fragment() {
 				// long after the rain, one more than its neighbour
 				if (hole_water > 0.0) {
 					float level = mix(-0.75, -0.34, smoothstep(0.35, 0.65, texture(detail_tex, p / 29.0 + 0.4).r));
-					float sunk = hd + (d3 - 0.5) * 0.12 + (d2 - 0.5) * 0.12 + (clods - 0.5) * 0.1;
+					// (water finds its own level: only the bigger lumps of the
+					// bank break its edge, or it looks torn out of paper)
+					float sunk = hd + (d3 - 0.5) * 0.05 + (d2 - 0.5) * 0.12 + (clods - 0.5) * 0.05;
 					// (a margin of soaked black mud, the shallows brown with silt,
 					// and the sky lying in what's deep enough to be still)
-					float shore = hole_water * smoothstep(level + 0.16, level + 0.01, sunk) * scar_churn;
+					float shore = hole_water * smoothstep(level + 0.22, level + 0.01, sunk) * scar_churn;
 					float pond = hole_water * smoothstep(level + 0.02, level - 0.1, sunk) * scar_churn;
 					moss *= 1.0 - 0.6 * shore;
 					moss_data.y = mix(moss_data.y, 0.42, shore);
-					moss = mix(moss, vec3(0.066, 0.05, 0.032) + air_color * 0.012 * pond, pond * 0.9);
+					// (milky with the clay stirred up in it, more in one place than the next)
+					vec3 silt = vec3(0.034, 0.024, 0.0135) * (0.65 + 0.7 * smoothstep(0.3, 0.7, d1 * 0.5 + d2 * 0.5));
+					float deep = smoothstep(level - 0.04, level - 0.3, sunk);
+					moss = mix(moss, mix(silt, silt * 0.45, deep), pond * 0.92);
 					puddle = max(puddle, pond * pond);
+					old_water = pond * pond;
 					// and it stands on the flat too, where boots, tracks and wheels have
 					// puddled the soil till it holds water: long wheel ruts brim full, and
 					// shallow sheets of it a stride or two across in the low spots
@@ -1361,10 +1465,11 @@ void fragment() {
 					float brim = lie + rutted * 0.13 - clod * 0.015 + (d2 - 0.5) * 0.02;
 					float soaked = hole_water * flat_ground * smoothstep(0.56, 0.65, brim);
 					float standing = hole_water * flat_ground * smoothstep(0.66, 0.7, brim);
-					moss *= 1.0 - 0.4 * soaked;
+					moss *= 1.0 - 0.55 * soaked;
 					moss_data.y = mix(moss_data.y, 0.46, soaked * 0.8);
-					moss = mix(moss, vec3(0.062, 0.047, 0.031), standing * 0.9);
+					moss = mix(moss, silt * mix(1.0, 0.5, smoothstep(0.7, 0.8, brim)), standing * 0.92);
 					puddle = max(puddle, standing * 0.92);
+					old_water = max(old_water, standing);
 				}
 			}
 		}
@@ -1553,11 +1658,13 @@ void fragment() {
 		rough = mix(rough, 0.45, max(wm.a * 0.8, wet_sand * 0.6));
 		rough = mix(rough, 0.07, film);
 		rough = mix(rough, 0.16, puddle);
+		rough = mix(rough, 0.06, old_water);  // (the clouds lie in it, not a grey blur of them)
 		rough = mix(rough, 0.04, bog_still);  // (calm enough to mirror the reeds and the sky)
 		rough = mix(rough, 0.5, slush);
 		rough = mix(rough, 0.45, road_slush);
 		g_rough = mix(rough, 0.42, thawed);
 		g_spec = mix(mix(0.25, 0.38, wet), 0.5, film);
+		g_spec = mix(g_spec, 0.33, old_water);  // (water throws back a fiftieth of what falls straight on it)
 		float e = 0.12;
 		float hc = hgt(p);
 		float hx = hgt(p + vec2(e, 0.0));
@@ -1591,7 +1698,7 @@ void fragment() {
 			g_col = col;
 			// (the cache keeps only what moves with nothing but the ground itself:
 			// not where the surf runs, the banks the water's edge draws on by the
-			// centimetre, nor steep faces, which a map seen from above stretches)
+			// centimetre)
 			g_keep = wm.b <= 0.0 && wm.g <= 0.0 && wm.a <= 0.0 && slope < GROUND_CACHE_STEEP && !outside;
 		}
 #endif
@@ -1641,6 +1748,13 @@ void fragment() {
 			ALBEDO = mix(ALBEDO, vec3(dot(ALBEDO, vec3(0.3, 0.5, 0.2))), g_grey);
 			EMISSION = mix(EMISSION, vec3(dot(EMISSION, vec3(0.3, 0.5, 0.2))), g_grey);
 		}
+#ifdef GROUND_CACHE_WHY
+		// (measuring, with the ring paint on: what this shader draws without
+		// the cache, magenta, whatever the reason)
+		if (ground_cache_why_ring && !from_cache) {
+			ALBEDO = vec3(1.0, 0.0, 1.0);
+		}
+#endif
 #endif
 	}
 }

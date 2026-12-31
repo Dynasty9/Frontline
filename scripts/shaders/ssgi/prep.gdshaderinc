@@ -8,6 +8,40 @@ layout(rgba16f, set = 0, binding = 5) uniform restrict writeonly image2D rad_img
 layout(set = 0, binding = 6) uniform sampler2D prev_filt_tex;
 layout(set = 0, binding = 7) uniform sampler2D opaque_tex;
 layout(set = 0, binding = 8) uniform sampler2D prev_gbuf_tex;
+layout(rgba16f, set = 0, binding = 9) uniform restrict writeonly image2D seen_img;
+
+// How much of the world behind still shows through smoke, dust or a flame drawn
+// over it. A cloud as bright as what it hides leaves the brightness as it was:
+// through brown dust over brown desert, every rock and wire post showed as a
+// thin lit outline. But a cloud is smooth where the world behind has an edge, so
+// the share of the world's own contrast round this pixel that is left in the
+// picture is the share the cloud lets through (the slope of one against the
+// other). It speaks only where there is contrast to go by, so it is asked twice:
+// `apart` pixels from one sample to the next, close by for an edge, and wider
+// for the flat side of a hull, which has none of its own: through a tank's
+// black smoke another tank behind it showed as a pale ghost of its skirts.
+float still_seen(ivec2 at, ivec2 lim, int apart) {
+	const vec3 lumw = vec3(0.2126, 0.7152, 0.0722);
+	float mo = 0.0;
+	float mc = 0.0;
+	float oo = 0.0;
+	float oc = 0.0;
+	for (int i = 0; i < 9; i++) {
+		ivec2 q = clamp(at + (ivec2(i % 3, i / 3) - 1) * apart, ivec2(0), lim);
+		// (held to a range, so a spark can't outweigh the rest)
+		float o = min(dot(clean(texelFetch(opaque_tex, q, 0).rgb), lumw), 16.0);
+		float c = min(dot(clean(texelFetch(color_tex, q, 0).rgb), lumw), 16.0);
+		mo += o;
+		mc += c;
+		oo += o * o;
+		oc += o * c;
+	}
+	mo /= 9.0;
+	mc /= 9.0;
+	float spread = max(oo / 9.0 - mo * mo, 0.0);
+	float slope = clamp((oc / 9.0 - mo * mc) / max(spread, 1e-9), 0.0, 1.0);
+	return mix(1.0, slope, smoothstep(0.03, 0.12, sqrt(spread) / max(mo, 1e-4)));
+}
 
 // Reprojection can land on a surface uncovered by a moving hull or camera.
 // Validate each bilinear tap: checking only the nearest depth still lets a
@@ -56,8 +90,14 @@ void main() {
 		// it lit the gun barrel it hung in front of. Fires and flashes still
 		// throw their light, through the lights they bring, off the walls and
 		// ground those light)
+#ifndef PREP_ONETAP
 		sum += clean(P.opt.w > 0.5 ? texelFetch(opaque_tex, f, 0).rgb : texelFetch(color_tex, f, 0).rgb);
+#endif
 	}
+	imageStore(seen_img, h, vec4(P.opt.w > 0.5 ? min(still_seen(best, m, 2), still_seen(best, m, 18)) : 1.0));
+#ifdef PREP_ONETAP
+	sum = 4.0 * clean(P.opt.w > 0.5 ? texelFetch(opaque_tex, best, 0).rgb : texelFetch(color_tex, best, 0).rgb);
+#endif
 	if (bd <= 1e-7) {
 		imageStore(gbuf_img, h, vec4(0.0, 0.0, 0.0, 0.0));  // the sky: nothing to light, nothing to bounce
 		imageStore(rad_img, h, vec4(0.0));
@@ -80,6 +120,7 @@ void main() {
 	vec3 lv = normalize(transpose(mat3(C.cam)) * P.sun.xyz);
 	if (dot(n, lv) > 0.0 && P.sun.y > 0.0) {
 		sunvis = 1.0;
+#ifndef PREP_NOSUN
 		vec3 from = v + n * (0.05 - v.z * 0.002);
 		float jit = ign(vec2(h) + vec2(31.0, 7.0), P.misc.x);
 		// (steps close enough not to step over a wall's thickness near the
@@ -123,12 +164,14 @@ void main() {
 				}
 			}
 		}
+#endif
 	}
 	// light bounces more than once: a wall lit by the sunlit street lights
 	// the floor beside it in turn. Last frame's bounce light, found again
 	// through last frame's camera, is added to what each surface sends out,
 	// so every frame carries the light one bounce further (it converges in a
 	// few frames, each bounce weaker by the surface's colour)
+#ifndef PREP_NOBOUNCE
 	if (C.info.x > 0.5) {
 		vec4 world = C.cam * vec4(v, 1.0);
 		vec4 was = C.prev_vp * world;
@@ -147,6 +190,7 @@ void main() {
 			c += ra * again * P.opt.x * mix(1.0, SUNLIT, sunny);
 		}
 	}
+#endif
 	// (fires and muzzle flashes are far brighter than any wall: kept in
 	// bounds so a single hot pixel can't light the street)
 	vec3 r = min(c, vec3(8.0));

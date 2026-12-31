@@ -626,6 +626,12 @@ static func _tilt_section(profile: Array) -> Array:
 ## The tilt's meshes, cached by section, bows and lie: [[mesh, bay, width]...]
 ## (width 0 the left curtain, 1 the roof, 2 the right), the bound hems, the
 ## lacing cord.
+##
+## The first of each lie and truck is 10-20 ms of sums with no part added
+## between them, so a model being built a slice a frame (VehicleModels.Sliced)
+## couldn't hand back: the frame a supply truck's spare met a new lie ran that
+## much over its slice. It hands back between rows and widths (Mats.breathe:
+## nothing here touches what the main thread uses meanwhile).
 static func _tilt_meshes(profile: Array, bows: Array, variant: int) -> Array:
 	var key := "%s|%s|%d" % [str(profile), str(bows), variant]
 	if _tilts.has(key):
@@ -668,6 +674,7 @@ static func _tilt_meshes(profile: Array, bows: Array, variant: int) -> Array:
 	var grid := PackedVector3Array()
 	grid.resize(rows * cols)
 	for r in rows:
+		Mats.breathe()
 		var bay := mini(bay_of[r], bows.size() - 2)
 		var length: float = float(bows[bay + 1]) - float(bows[bay])
 		var u := us[r]
@@ -702,6 +709,7 @@ static func _tilt_meshes(profile: Array, bows: Array, variant: int) -> Array:
 	var shade := PackedVector3Array()
 	shade.resize(rows * cols)
 	for r in rows:
+		Mats.breathe()
 		for q in cols:
 			var ts := grid[r * cols + mini(q + 1, cols - 1)] - grid[r * cols + maxi(q - 1, 0)]
 			var tz := grid[mini(r + 1, rows - 1) * cols + q] - grid[maxi(r - 1, 0) * cols + q]
@@ -735,6 +743,7 @@ static func _tilt_meshes(profile: Array, bows: Array, variant: int) -> Array:
 			var z0: float = zs[r0]
 			var z1: float = zs[r1]
 			for r in range(r0, r1):
+				Mats.breathe()
 				for q: int in qs:
 					# (corners as the section sample each lies on, then the grid
 					# index: no integer division where a worker builds this)
@@ -768,6 +777,7 @@ static func _tilt_meshes(profile: Array, bows: Array, variant: int) -> Array:
 	var hems: Array[ArrayMesh] = []
 	var cords: Array[ArrayMesh] = []
 	for q: int in [0, cols - 1]:
+		Mats.breathe()
 		var hem_v := PackedVector3Array()
 		var hem_n := PackedVector3Array()
 		var cord_v := PackedVector3Array()

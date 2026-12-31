@@ -52,6 +52,7 @@ var body := SoldierBody.new()
 var utype := "rifleman":
 	set(v):
 		utype = v
+		body.set_view_pose(-1, -1)  # (his kind's distant poses are looked up again)
 		is_mg = v in MG_TYPES
 		body.show_mg = is_mg
 		_sync_gunner()
@@ -64,14 +65,25 @@ var wdef: Dictionary = {}:
 	set(v):
 		wdef = v
 		_sync_weapon()
+## (a player's own soldier) what he took from the barracks (Loadout), and what
+## it makes of his pace on foot.
+var loadout := PackedInt32Array()
+var kit_pace := 1.0
 var gun_override: Dictionary = {}:
 	set(v):
 		gun_override = v
 		_sync_gunner()
 		_sync_weapon()
+## Bumped whenever a man joins or leaves the battle's list, or a squad or a
+## side: while it holds, the army's men stand in the same squads in the same
+## order, so the order of battle can keep the squads it gathered from them
+## (HudOrbat._squads_by_sid) rather than walk every man ten times a second.
+static var lineup_rev := 0
 var sname := ""
 var sid := 0:
 	set(v):
+		if v != sid:
+			lineup_rev += 1
 		sid = v
 		body.sid = v
 var squad: Squad = null:
@@ -321,7 +333,11 @@ var _stuck_t: float:
 		body.stuck_t = v
 var _pose_dt := 0.0
 var _pose_skip := 0
-var view_lod := false
+var view_lod: bool:
+	get:
+		return body.get_view_lod()
+	set(v):
+		body.set_view_lod(v)
 ## Seen from the command height a man is a dozen pixels tall, as dark as the
 ## shrubs round him, and a squad crossing a field reads as tufts of grass. RTS
 ## games draw their men larger the further off the camera is, and so does this
@@ -332,7 +348,17 @@ var view_lod := false
 const VIEW_GROW := 1.35
 const VIEW_GROW_NEAR := 25.0
 const VIEW_GROW_FAR := 75.0
-var view_scale := 1.0
+var view_scale: float:
+	get:
+		return body.get_view_scale()
+	set(v):
+		body.set_view_scale(v)
+## Whether _choose_view_lod found him near and in frame in this _view_process,
+## and how far from the camera (m): _pose_due takes both rather than asking
+## the camera again. Cleared when _view_process ends, so a man posed from his
+## body's native frame (view_drawn alone) asks for himself.
+var _view_framed := false
+var _view_dist := 0.0
 ## FL_DEBUG_UNIT_VIEW=0: men drawn at their own size and colours, for before/after pictures.
 static var view_plain := OS.get_environment("FL_DEBUG_UNIT_VIEW") == "0"
 # test gallery: [posture, act, life, view speed] frozen
@@ -353,7 +379,10 @@ var ctl_peer := 0:
 		ctl_peer = v
 		body.ctl = v != 0
 var ctl_in: PilotInput = null  # (host) what those hands are doing
-var hide_model := false  # (view) the player is looking through his eyes
+var hide_model := false:  # (view) the player is looking through his eyes
+	set(v):
+		hide_model = v
+		body.set_view_inside(v)
 var view_muzzle: Node3D = null  # (view) then, the muzzle of the rifle drawn in front of his eyes (CommanderHands)
 var ctl_starve := 0.0
 var ctl_hits := 0  # (host) his player's rounds that have found a man (the hit marker on his glass)
@@ -686,11 +715,49 @@ var intel_left := 0
 var intel_t := 0.0
 var prison_dest: Structure = null
 
-# view
-var model: SoldierModel
-var _last_view_pos := Vector3.ZERO
-var _view_speed := 0.0
-var _vis := true
+# view: what a frame keeps from the last is in his row, where most men's frames
+# are run without this script (SoldierBody.view_men, as _view_process here)
+var model: SoldierModel:
+	set(v):
+		model = v
+		body.set_view_model(v)
+var _last_view_pos: Vector3:
+	get:
+		return body.get_last_view()
+	set(v):
+		body.set_last_view(v)
+var _view_speed: float:
+	get:
+		return body.get_view_speed()
+	set(v):
+		body.set_view_speed(v)
+var _vis: bool:
+	get:
+		return body.get_view_shown()
+	set(v):
+		body.set_view_shown(v)
+# where his body is drawn, the way it faces, and where that is from his node
+var _body_pos: Vector3:
+	get:
+		return body.get_body_pos()
+	set(v):
+		body.set_body_pos(v)
+var _body_yaw: float:
+	get:
+		return body.get_body_yaw()
+	set(v):
+		body.set_body_yaw(v)
+var body_offset: Transform3D:
+	get:
+		return body.get_body_offset()
+	set(v):
+		body.set_body_offset(v)
+# (a body at rest) until his next look
+var _corpse_t: float:
+	get:
+		return body.get_corpse_t()
+	set(v):
+		body.set_corpse_t(v)
 
 
 func ekind() -> String:
@@ -892,6 +959,8 @@ func apply_props(d: Dictionary) -> void:
 	if d.has("pers"):
 		pers = int(d.pers)
 		_unpack_pers()
+	if d.has("kit"):
+		loadout = d.kit
 	if d.has("ctl"):
 		ctl_peer = int(d.ctl)
 		if world and world.pilot:
@@ -902,6 +971,8 @@ func apply_props(d: Dictionary) -> void:
 func get_props() -> Dictionary:
 	var d := {"utype": utype, "team": team, "owner": owner_peer, "pos": position, "yaw": rotation.y, "name": sname,
 		"squad": sid, "max_hp": max_hp, "life": life, "posture": posture, "stance": stance, "roe": roe, "pers": pers}
+	if not loadout.is_empty():
+		d["kit"] = loadout
 	if ctl_peer != 0:
 		d["ctl"] = ctl_peer
 	return d
@@ -996,21 +1067,34 @@ func _ready() -> void:
 		set_process(false)
 
 
+## The weapon of his trade, with what he hung on it if he's a player's own
+## (Loadout).
+func own_weapon() -> Dictionary:
+	var w: Dictionary = Defs.WEAPONS.get(udef.weapon, {})
+	return w if loadout.is_empty() else Loadout.weapon(udef.weapon, w, loadout)
+
+
 func on_spawned() -> void:
 	udef = Defs.UNITS[utype]
-	wdef = Defs.WEAPONS.get(udef.weapon, {})
+	wdef = own_weapon()
+	if not loadout.is_empty():
+		kit_pace = Loadout.share(udef.weapon, loadout, "pace")
 	if srv:
 		if chute < 0.0 and world.water and world.water.too_deep(position):
 			position = world.nav.nearest_walkable(position)
 			position.y = world.ground_y(position)
 		var armor := world.rules.has_upgrade(team, "armor")
 		base_hp = float(udef.hp) * (1.2 if armor else 1.0)
+		if not loadout.is_empty():
+			base_hp = maxf(base_hp + Loadout.number(udef.weapon, loadout, "hp", 0.0), 1.0)
 		max_hp = base_hp
 		hp = max_hp
 		if not wdef.is_empty():
 			mag = int(wdef.mag)
 			reserve = int(wdef.ammo) - mag
 		frags = int(udef.frags) + (1 if world.rules.has_upgrade(team, "grenades") and not is_bearer() else 0)
+		if not loadout.is_empty():
+			frags = int(Loadout.number(udef.weapon, loadout, "frags", frags))
 		smokes = int(udef.smokes)
 		rockets = int(udef.get("rockets", 0))
 		manpads = int(udef.get("manpads", 0))
@@ -1872,14 +1956,24 @@ func nothing_on() -> bool:
 	var now := world.time
 	if task != "" or not world.drones.is_empty() or now >= bt_next_breach \
 			or (mortar_rounds > 0 and now >= mortar_cd) or (manpads > 0 and now >= manpads_cd) or (rockets > 0 and now >= rocket_cd) \
-			or (drones_left > 0 and now >= drone_cd) or (frags > 0 and now >= grenade_cd) or mag + reserve < _scrounges_at \
-			or dive_t > 0.0 or is_bearer():
+			or (drones_left > 0 and now >= drone_cd) or (frags > 0 and now >= grenade_cd and may_throw_now()) \
+			or mag + reserve < _scrounges_at or dive_t > 0.0 or is_bearer():
 		return false
 	if not world.projectiles.is_empty() and (world.grenades.shells_up() or not world.grenades.about(position).is_empty()):
 		return false
 	if now < melee_cd or wdef.is_empty():
 		return true
 	return world.grid != null and world.grid.melee_candidate(position, team, 1.9) == null
+
+
+## A grenade ready in his hand is nothing to look into unless he could throw
+## it now: a man holding his fire, on the move, pinned down, with no squad or
+## lying in ambush lets it be (SoldierSpecialWeapons.try_grenade asks this
+## before anything else, and changes nothing when the answer is no). Most men
+## with a grenade are one of these most of the time, and this spares them the
+## whole round of reflexes at every look round (nothing_on).
+func may_throw_now() -> bool:
+	return suppression <= 70.0 and squad != null and not squad.ambush and may_fire() and not is_moving()
 
 
 ## Where a man at a halt keeps watch: towards the threat, spread across the
@@ -3355,7 +3449,8 @@ func _start_reload() -> void:
 
 
 func _finish_reload() -> void:
-	var take := mini(int(cur_weapon().get("mag", 30)), reserve)
+	# (the rounds left in the old magazine stay his: only what's missing is taken)
+	var take := mini(maxi(int(cur_weapon().get("mag", 30)) - mag, 0), reserve)
 	mag += take
 	reserve -= take
 
@@ -3966,9 +4061,6 @@ func read_state(b: StreamPeerBuffer) -> void:
 
 
 const BODY_TURN_RATE := TAU  # half a turn in half a second
-var _body_pos := Vector3.INF
-var _body_yaw := 0.0
-var body_offset := Transform3D.IDENTITY
 
 
 ## The battle can reverse a route or change facing in a tick. Give the visible
@@ -3996,8 +4088,10 @@ func _update_body(dt: float) -> void:
 			lag = Vector3.ZERO
 	_body_pos = here + lag
 	_body_yaw = rotate_toward(_body_yaw, yaw, BODY_TURN_RATE * dt)
-	body_offset.origin += transform.basis.inverse() * lag
-	body_offset.basis = body_offset.basis.rotated(Vector3.UP, angle_difference(yaw, _body_yaw))
+	var offset := body_offset
+	offset.origin += transform.basis.inverse() * lag
+	offset.basis = offset.basis.rotated(Vector3.UP, angle_difference(yaw, _body_yaw))
+	body_offset = offset
 
 
 ## Where his shots visibly leave his weapon (view): the crew-served gun's
@@ -4055,7 +4149,6 @@ func supp_value() -> float:
 
 # --- view ----------------------------------------------------------------------------------
 
-var _corpse_t := 0.0
 ## His own model while it's made, a step a frame (_make_model_step).
 var _making: SoldierModel
 
@@ -4076,6 +4169,9 @@ static func view_grow(distance: float) -> float:
 
 ## Each frame: follow the host's snapshots, show or hide him, choose between the
 ## shared distant figure and his own model, and pose the model when it's due.
+## On a client his body does the same up to view_drawn, and the whole of it for
+## a man far off or out of sight (SoldierBody.view_men): what changes here
+## changes there. tests/unit/native_view.gd holds the two together.
 func _view_process(dt: float, blend := -1.0) -> void:
 	if not world.has_view:
 		return
@@ -4088,10 +4184,20 @@ func _view_process(dt: float, blend := -1.0) -> void:
 	if not _update_shown():
 		return
 	_update_body(dt)
-	var view_camera := get_viewport().get_camera_3d()
+	var army := world.soldier_view
+	var view_camera := army.frame_cam if army != null and army.frame_cam != null else get_viewport().get_camera_3d()
 	_choose_view_lod(view_camera)
 	if view_scale != 1.0:
 		body_offset = body_offset.scaled_local(Vector3.ONE * view_scale)
+	view_drawn(dt, view_camera)
+	_view_framed = false
+
+
+## The rest of his frame, from what he's drawn as on: he strides as the distant
+## figure, or his own model (made first, if he hasn't one) is posed when due.
+func view_drawn(dt: float, view_camera: Camera3D) -> void:
+	if not view_lod and model == null and view_camera != null and world.soldier_view and debug_pose.is_empty() and not _make_model_step(view_camera):
+		view_lod = true  # keep the shared model visible while his own is made
 	if view_lod:
 		_stride_distant(dt)
 		return
@@ -4151,12 +4257,21 @@ func _update_shown() -> bool:
 ## How large he's drawn (VIEW_GROW), and whether he's far or out of frame
 ## enough to be the shared distant figure rather than his own model.
 func _choose_view_lod(view_camera: Camera3D) -> void:
-	if view_camera != null and world.soldier_view and debug_pose.is_empty():
-		var distance := view_camera.global_position.distance_to(position)
+	var army := world.soldier_view
+	_view_framed = false
+	if view_camera != null and army and debug_pose.is_empty():
+		# the army's walk has the camera's place and frustum read once a frame
+		var shared := view_camera == army.frame_cam
+		var distance := (army.frame_cam_pos if shared else view_camera.global_position).distance_to(position)
 		view_scale = view_grow(distance)
-		view_lod = distance > (80.0 if view_lod else 90.0) or not view_camera.is_position_in_frustum(position + Vector3(0, 1.0, 0))
-		if not view_lod and model == null and not _make_model_step():
-			view_lod = true  # keep the shared model visible while his own is made
+		if distance > (80.0 if view_lod else 90.0):
+			view_lod = true
+		else:
+			var head := position + Vector3(0, 1.0, 0)
+			view_lod = not (army.in_frame(head) if shared else view_camera.is_position_in_frustum(head))
+			# near and in frame: _pose_due needn't ask again
+			_view_framed = not view_lod
+			_view_dist = distance
 	else:
 		view_lod = false
 		view_scale = 1.0
@@ -4185,17 +4300,17 @@ func _ensure_model() -> void:
 		World.lacc("models: soldiers (full)", lt)
 
 
-## The next step of his own model, as the frame allows (may_make_model): true
-## once it's whole and he has it. It's made over a few frames, hidden, while
-## the shared distant figure stands in for him.
-func _make_model_step() -> bool:
-	if not world.soldier_view.may_make_model():
+## The next step of his own model, as the frame allows and nearest the camera
+## first (may_make_model): true once it's whole and he has it. It's made over a
+## few frames, hidden, while the shared distant figure stands in for him.
+func _make_model_step(view_camera: Camera3D) -> bool:
+	if not world.soldier_view.may_make_model(self, view_camera.global_position.distance_to(position), _making != null):
 		return false
 	var started := Time.get_ticks_usec()
 	if _making == null:
 		_begin_model()
 	var whole := _making.step()
-	world.soldier_view.made_model(Time.get_ticks_usec() - started)
+	world.soldier_view.made_model(Time.get_ticks_usec() - started, whole)
 	if whole:
 		_model_made()
 	return whole
@@ -4205,6 +4320,8 @@ func _begin_model() -> void:
 	if _making != null:
 		return
 	_making = SoldierModel.new()
+	if not loadout.is_empty():
+		_making.armour = Loadout.pick_id(udef.weapon, loadout, "armour")
 	_making.visible = false
 	add_child(_making)
 	_making.begin(utype, team, eid * 31 + 7)
@@ -4224,8 +4341,9 @@ func _model_made() -> void:
 ## Skipped, the model still follows him.
 func _pose_due(view_camera: Camera3D, station: Structure) -> bool:
 	var every := 1
-	var cd := view_camera.global_position.distance_to(position)
-	if not view_camera.is_position_in_frustum(position + Vector3(0, 1.0, 0)):
+	# (in frame and how far, as _choose_view_lod found them this frame)
+	var cd := _view_dist if _view_framed else view_camera.global_position.distance_to(position)
+	if not _view_framed and not view_camera.is_position_in_frustum(position + Vector3(0, 1.0, 0)):
 		every = 6
 	else:
 		every = 3 if cd > 90.0 else (2 if cd > 50.0 else 1)
@@ -4277,6 +4395,8 @@ func _pose_model(pdt: float, station: Structure, at_pit: bool, cm: Structure) ->
 	model.ladder = ladder_target if is_instance_valid(ladder_target) and ladder_target is Structure and ladder_target.skind == StructureKind.WATCHTOWER and view_act == Act.CLIMB else null
 	var pose_started := Time.get_ticks_usec()
 	model.pose(pdt, life, posture, view_act, _view_speed, back, (flags & F_SHOOTING) != 0)
+	if model._baked:
+		body.set_model_rests(true)
 	if view_scale != 1.0 and not model.crew:
 		model.transform = model.transform.scaled_local(Vector3.ONE * view_scale)
 	if world.soldier_view != null:

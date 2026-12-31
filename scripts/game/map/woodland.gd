@@ -32,10 +32,16 @@ func setup() -> void:
 	var scans := ["fern_02", "dead_tree_trunk_02", "", "", "", "fern_02", "tree_stump_01", "nettle_plant", "nettle_plant", "rock_moss_set_01", "rock_moss_set_01", "grass_medium_01", "grass_medium_01", "pine_sapling_small-twig", "pine_sapling_small-bark", "pine_sapling_small-twig", "pine_sapling_small-bark"]
 	scans.append("shrub_02")
 	scans.append("")
-	var shader := CloudShadow.make(MapDims.shader(SHADER), CloudShadow.BACKLIGHT | CloudShadow.NO_SPECULAR | CloudShadow.FOLD | CloudShadow.PROBES_VERTEX)
+	var flags := CloudShadow.BACKLIGHT | CloudShadow.NO_SPECULAR | CloudShadow.FOLD | CloudShadow.PROBES_VERTEX
+	var shader := CloudShadow.make(MapDims.shader(SHADER), flags)
+	# (the light off GrassLight's maps, where there are any: the grass's)
+	var packed := CloudShadow.make(MapDims.shader("#define WOOD_PACKED\n#define PROBE_V_LOCAL\n" + SHADER), flags | CloudShadow.PROBES_MAP) if Grass._light_map() and PACK else shader
+	var solid := CloudShadow.make(MapDims.shader("#define WOOD_SOLID\n" + SHADER), flags) if OPAQUE_SOLIDS else shader
 	for i in meshes.size():
 		var material := ShaderMaterial.new()
-		material.shader = shader
+		material.shader = (packed if types[i] in PACKED else shader) if types[i] in CUT_OUT else solid
+		if i in COST_KINDS:
+			material.shader = _cost_shader(flags)
 		material.set_shader_parameter("kind", types[i])
 		material.set_shader_parameter("evergreen", i in [13, 15])  # (the pine saplings' needles keep their green in winter)
 		if scans[i] != "":
@@ -188,6 +194,97 @@ static func place(job: Grass.ChunkJob, aabbs_v: Array[AABB]) -> void:
 	job.wood_cd = colors
 
 
+## The kinds (the shader's `kind`) drawn through holes in their pictures (ferns,
+## nettles, grasses, needles, litter, the snow's well). The rest (deadwood,
+## stumps, stones, toadstools, butterflies) are solid, and drawn as solid: a
+## shader that can cut a hole in a pixel can't be drawn front to back with the
+## hidden pixels skipped, nor its shadow without running it (FL_WOOD_ALL_CUT=1:
+## all with holes, as before, to compare).
+const CUT_OUT: Array[int] = [0, 2, 5, 7]
+## The kinds (likewise) small enough to take their light as a whole plant:
+## ferns, nettles, grasses, saplings' needles, the shrub (FL_WOOD_PACK=0: at
+## every corner, as the rest do, to compare).
+const PACKED: Array[int] = [0, 5]
+static var PACK := OS.get_environment("FL_WOOD_PACK") != "0"
+static var OPAQUE_SOLIDS := not OS.has_environment("FL_WOOD_ALL_CUT")
+
+
+## The scans' lighter versions are taken this much sooner than the engine
+## would (its lod_bias). By its own measure a stump's first lighter version,
+## within a few centimetres of the scan, would wait till it was 900 m off: so
+## every stump, rock and nettle in reach drew all its triangles, two or three
+## thousand on something a few dozen pixels across (1.7 ms of the frame close
+## to the ground on the MacBook). At 0.05 it comes in at about 50 m.
+## The saplings' needles and the ferns keep the engine's choice: their
+## lighter versions change the fronds' shapes where the eye can tell. So do
+## the fallen trunk and the shrub: their lighter versions leave out the loose
+## twigs and the pale dry stems.
+const LIGHTER := 0.05
+const FULL_DETAIL: Array[int] = [0, 1, 5, 13, 15, 17]
+## FL_WOOD_LOD_BIAS=b: every kind at that bias instead (1: the engine's own), to compare.
+static var LOD_BIAS := float(OS.get_environment("FL_WOOD_LOD_BIAS")) if OS.has_environment("FL_WOOD_LOD_BIAS") else 0.0
+
+
+## Measuring what one kind's drawing is made of: FL_WOOD_COST=solid,unshaded,...
+## leaves those parts out of the kinds in FL_WOOD_COST_KIND (5, the big fern,
+## unless told): solid (no holes cut), unshaded (no lights), norecv (no shadows
+## read), noprobes (the engine's own ambient), nomap (no surface map), nomarks
+## (no burnt or thawed ground).
+static var COST_KINDS: Array[int] = _cost_kinds()
+
+
+static func _cost_kinds() -> Array[int]:
+	var out: Array[int] = []
+	if OS.has_environment("FL_WOOD_COST"):
+		var kinds := OS.get_environment("FL_WOOD_COST_KIND") if OS.has_environment("FL_WOOD_COST_KIND") else "5"
+		for part in kinds.split(",", false):
+			out.append(int(part))
+	return out
+
+
+static func _cost_shader(flags: int) -> Shader:
+	var parts := OS.get_environment("FL_WOOD_COST").split(",", false)
+	var src := SHADER
+	if "unshaded" in parts:
+		src = src.replace("render_mode cull_disabled,", "render_mode unshaded, cull_disabled,")
+	if "norecv" in parts:
+		src = src.replace("render_mode cull_disabled,", "render_mode shadows_disabled, cull_disabled,")
+	if "nomap" in parts:
+		src = src.replace("vec4 detail = texture(surface_map, UV);", "vec4 detail = vec4(0.5, 0.5, 1.0, 0.9);")
+	if "nomarks" in parts:
+		src = src.replace("vec2 marks = terrain_heights(scar, uv);", "vec2 marks = vec2(0.0);")
+	if "solid" in parts:
+		src = "#define WOOD_SOLID\n" + src
+	if "noprobes" in parts:
+		flags &= ~CloudShadow.PROBES_VERTEX
+	return CloudShadow.make(MapDims.shader(src), flags)
+
+
+## FL_WOOD_LOD=5:0.5,0:0.3: those kinds at those lod_bias, the rest as they are.
+static var LOD_OF: Dictionary = _lod_of()
+
+
+static func _lod_of() -> Dictionary:
+	var out := {}
+	for part in OS.get_environment("FL_WOOD_LOD").split(",", false):
+		out[int(part.get_slice(":", 0))] = float(part.get_slice(":", 1))
+	return out
+
+
+## The kinds that cast shadows (FL_WOOD_CASTERS=1,6,...: only these, to price
+## each one's shadow; empty: none).
+static var CASTERS: Array[int] = _casters()
+
+
+static func _casters() -> Array[int]:
+	var out: Array[int] = [1, 6, 9, 10, 13, 14, 15, 16]
+	if OS.has_environment("FL_WOOD_CASTERS"):
+		out.clear()
+		for part in OS.get_environment("FL_WOOD_CASTERS").split(",", false):
+			out.append(int(part))
+	return out
+
+
 ## The forest floor's meshes for what place() worked out (main thread).
 func add_nodes(grass: Grass, job: Grass.ChunkJob, nodes: Array) -> void:
 	var transforms := job.wood_xf
@@ -205,10 +302,11 @@ func add_nodes(grass: Grass, job: Grass.ChunkJob, nodes: Array) -> void:
 		materials[i].set_shader_parameter("trench_mask", grass.mat.get_shader_parameter("trench_mask"))
 		materials[i].set_shader_parameter("scar", grass.scar_tex)
 		var node := grass._mm(meshes[i], materials[i], transforms[i], colors[i], 95.0 if i in [1, 6, 9, 10, 13, 14, 15, 16] else 65.0, StringName("Wood%d_" % i))
-		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if i in [1, 6, 9, 10, 13, 14, 15, 16] else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if i in CASTERS else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		node.lod_bias = LOD_BIAS if LOD_BIAS > 0.0 else float(LOD_OF.get(i, 1.0 if i in FULL_DETAIL else LIGHTER))
 		# Wind and butterfly flight move beyond the imported mesh bounds.
 		node.extra_cull_margin = 1.5
-		if i == STUMP:
+		if i == STUMP and i in CASTERS:
 			_cast_lighter(node, transforms[i], colors[i])
 		nodes.append(node)
 
@@ -237,6 +335,7 @@ func _cast_lighter(node: MultiMeshInstance3D, transforms: Array, colors: Array) 
 		caster.multimesh = mm
 		caster.material_override = node.material_override
 		caster.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+		caster.gi_mode = GeometryInstance3D.GI_MODE_DISABLED  # (what it stands in for is there already)
 		caster.visibility_range_end = node.visibility_range_end
 		caster.visibility_range_end_margin = node.visibility_range_end_margin
 		caster.visibility_range_fade_mode = node.visibility_range_fade_mode
@@ -366,6 +465,17 @@ uniform bool evergreen = false;
 global uniform float snow_cover;  // how deep the snow weather lies (Atmosphere._snow_tick)
 // TERRAIN_TEXTURE_HELPER
 // CLOUD_SHADOW
+#ifdef WOOD_PACKED
+// What a whole plant shares, handed to its pixels once a triangle and packed
+// two to a word, not blended across it: a Mac's graphics card writes every
+// number of every corner to memory, and a fern has 1,200 corners (GRASS_PACKED
+// in Grass does the same). The light, the burnt ground and the thawed snow are
+// read where the plant stands.
+varying flat uvec4 wood_a;  // variation damp, burnt thawed, probe k e.x, e.y e.z
+varying flat uvec2 wood_b;  // probe t.x t.y, t.z
+varying vec2 wood_h;  // root_light, rise
+#define PROBE_V_AT origin
+#else
 varying vec3 wpos;
 varying float variation;
 varying float damp;
@@ -373,6 +483,7 @@ varying float burnt;
 varying float thawed;  // (snow) melted off by a fire or an engine (SnowMelt)
 varying float rise;  // metres above its root
 varying float root_light;
+#endif
 // (a hash without sin, so it holds steady at the map's far corners)
 float wood_hash(vec2 p) {
 	vec3 q = fract(vec3(p.xyx) * 0.1031);
@@ -386,6 +497,18 @@ float wood_noise(vec2 p) {
 	return mix(mix(wood_hash(i), wood_hash(i + vec2(1.0, 0.0)), f.x), mix(wood_hash(i + vec2(0.0, 1.0)), wood_hash(i + vec2(1.0, 1.0)), f.x), f.y);
 }
 void vertex() {
+#ifdef WOOD_PACKED
+	vec3 wpos;
+	float variation;
+	float damp;
+	float burnt;
+	float thawed;
+	float rise;
+	float root_light;
+	float probe_v_k;
+	vec3 probe_v_e;
+	vec3 probe_v_t;
+#endif
 	root_light = smoothstep(0.0, 0.35, VERTEX.y);
 	variation = INSTANCE_CUSTOM.r;
 	damp = INSTANCE_CUSTOM.b;
@@ -410,7 +533,11 @@ void vertex() {
 	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	vec2 uv = (wpos.xz + __MAP_HALF__) / __MAP_SIZE__;
 	float height = terrain_height(deform_tex, uv);
+#ifdef WOOD_PACKED
+	vec2 marks = terrain_heights(scar, (origin.xz + __MAP_HALF__) / __MAP_SIZE__);
+#else
 	vec2 marks = terrain_heights(scar, uv);
+#endif
 	burnt = marks.r;
 	thawed = marks.g;
 	rise = VERTEX.y * scale;
@@ -424,16 +551,39 @@ void vertex() {
 	if (textureLod(trench_mask, uv, 0.0).r > 0.3 || height - terrain_geology(deform_tex, uv) < -0.12 || (kind == 4 && burnt > 0.1)) VERTEX *= 0.0;
 	VERTEX.y += height / scale;
 	wpos.y += height;
+	// PROBE_V_HERE
+#ifdef WOOD_PACKED
+	wood_h = vec2(root_light, rise);
+	wood_a = uvec4(packHalf2x16(vec2(variation, damp)), packHalf2x16(vec2(burnt, thawed)), packHalf2x16(vec2(probe_v_k, probe_v_e.x)), packHalf2x16(probe_v_e.yz));
+	wood_b = uvec2(packHalf2x16(probe_v_t.xy), packHalf2x16(vec2(probe_v_t.z, 0.0)));
+#endif
 }
 void fragment() {
+#ifdef WOOD_PACKED
+	vec3 wpos = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	float root_light = wood_h.x;
+	float rise = wood_h.y;
+	vec2 pk_vd = unpackHalf2x16(wood_a.x);
+	vec2 pk_bt = unpackHalf2x16(wood_a.y);
+	vec2 pk_ke = unpackHalf2x16(wood_a.z);
+	float variation = pk_vd.x;
+	float damp = pk_vd.y;
+	float burnt = pk_bt.x;
+	float thawed = pk_bt.y;
+	float probe_v_k = pk_ke.x;
+	vec3 probe_v_e = vec3(pk_ke.y, unpackHalf2x16(wood_a.w));
+	vec3 probe_v_t = vec3(unpackHalf2x16(wood_b.x), unpackHalf2x16(wood_b.y).x);
+#endif
 	vec4 photograph = texture(surface, UV);
 	if (OUTPUT_IS_SRGB) photograph.rgb = mix(photograph.rgb / 12.92, pow((photograph.rgb + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), photograph.rgb));
 	vec3 col = photograph.rgb;
+#ifndef WOOD_SOLID
 	ALPHA = 1.0;
 	ALPHA_SCISSOR_THRESHOLD = 0.25;
 	if (kind == 0 || kind == 2 || kind == 5) {
 		ALPHA = photograph.a;
 	}
+#endif
 	if (kind == 0 || kind == 5) col *= mix(vec3(0.62,0.76,0.55), vec3(0.88,0.92,0.72), variation) * mix(0.6, 1.0, root_light);
 	if (kind == 1) col *= mix(vec3(0.55,0.52,0.43), vec3(0.8,0.83,0.65), variation);
 	if (kind == 6) col *= mix(vec3(0.9), vec3(0.6,0.7,0.57), damp);
@@ -451,7 +601,9 @@ void fragment() {
 		// (needles and dead leaves, darker in the damp; the rim ragged)
 		float litter = wood_noise(wpos.xz * 4.1) * 0.6 + wood_noise(wpos.xz * 13.0) * 0.4;
 		col = mix(vec3(0.035, 0.026, 0.017), vec3(0.085, 0.06, 0.035), litter) * mix(1.1, 0.75, damp);
+#ifndef WOOD_SOLID
 		ALPHA = 1.0 - smoothstep(0.55, 0.85, COLOR.r + (wood_noise(wpos.xz * 2.3 + variation * 9.0) - 0.5) * 0.45);
+#endif
 	}
 	if (kind == 4) {
 		vec3 wing = photograph.rgb * 0.8;

@@ -20,7 +20,7 @@ caption = "A squad made into a group, the view turned on the dial, an armoured c
     a fire mission's rounds. With Option lit, a click on one of your men picks him out alone, a click on the
     ground pings it for your side, and a right-drag draws on the map.
   - **Follow** keeps the selection in view (while you place a building it turns it 90° instead).
-  - **Drop your commander**, then click where he should come down.
+  - **Your soldier**, then click where he should come down: the barracks opens to kit him out and send him in.
   - The last two open the order of battle and the research tree. The controls are in the menu.
 - **Take controls** on a vehicle's orders puts you in its seat, with or without a trackpad.
 - **Control groups** show as chips beside them: click one to select it, click it again to go there, click with

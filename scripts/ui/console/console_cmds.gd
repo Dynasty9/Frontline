@@ -29,6 +29,7 @@ const LIST := [
 	["weather", "[NAME]", "The battle's time of day and weather, for everyone in it: day, dawn, dusk, night, rain, snow... (Tab lists them). Alone, says what it is."],
 	["vet", "RANK | mixed [coalition | rebels]", "Sets the veterancy of every squad of your side (or a side): 0 green, 1 blooded, 2 veteran, 3 elite, or mixed."],
 	["god", "[on | off]", "God mode: put soldiers, squads and vehicles of either side down where you click, turn them, remove them."],
+	["fog", "[on | off]", "The fog of war: off shows you the whole map and every enemy on it, on brings it back. Only for you; your men see no further."],
 	["draw", "[VIEW]", "Debug views: normal, overdraw (where see-through effects pile up), wireframe, unshaded, lighting, normals, shadows, ssao."],
 	["set", "SETTING VALUE", "Changes a setting now, as Settings would (set shadows off, set grass 0, set scale 0.77)."],
 	["settings", "[filter]", "The settings and their values."],
@@ -38,7 +39,7 @@ const LIST := [
 	["clear", "", "Clears the console."],
 	["close", "", "Closes the console (so do Esc and the console key)."],
 ]
-const ALIASES := {"?": "help", "cls": "clear", "diag": "why", "diagnose": "why", "lag": "why", "exit": "close", "benchmark": "bench"}
+const ALIASES := {"?": "help", "cls": "clear", "diag": "why", "diagnose": "why", "lag": "why", "exit": "close", "benchmark": "bench", "fow": "fog"}
 
 ## The benchmark's steps: [setting, the value it's tried at, what that is].
 ## Settings already there are skipped.
@@ -129,7 +130,7 @@ func complete(cmd: String, args: PackedStringArray) -> Array:
 			return ["0", "1", "2", "3"]
 		"bench":
 			return ["quick", "stop"]
-		"god":
+		"god", "fog":
 			return ["on", "off"]
 		"weather":
 			return SettingsPanel.weathers() if args.is_empty() else []
@@ -754,6 +755,31 @@ func c_god(a: PackedStringArray) -> void:
 	con.out("God mode on: pick a unit on the left, click the ground to put it there (R turns it), right-click a unit to remove it. god again (or Esc) leaves.")
 	# (out of the way of the battle it edits)
 	con.close()
+
+
+func c_fog(a: PackedStringArray) -> void:
+	var w := _solo_battle()
+	if w == null:
+		return
+	if w.client_loading():
+		con.bad("The battle is still loading.")
+		return
+	if int(w.local_team) < 0:
+		con.bad("You're watching: there's no side of yours to have a fog of war. %s switches whose view you have." % Keys.label("view_side"))
+		return
+	var word := a[0].to_lower() if not a.is_empty() else ""
+	if not word in ["", "on", "off"]:
+		con.bad("fog takes on or off (alone, it switches).")
+		return
+	var off := not bool(w.fog_off) if word == "" else word == "off"
+	if off == bool(w.fog_off):
+		con.out("The fog of war is already %s." % ("off" if off else "on"))
+		return
+	w.set_fog_off(off)
+	if off:
+		con.out("Fog of war off: you see the whole map and everyone on it. Your men still see only what they did. fog on brings it back.")
+	else:
+		con.out("Fog of war on: you see what your side sees.")
 
 
 func c_draw(a: PackedStringArray) -> void:

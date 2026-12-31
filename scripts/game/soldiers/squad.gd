@@ -297,7 +297,7 @@ func report_pos(p: Vector3) -> void:
 
 
 func in_combat() -> bool:
-	if _combat_cache_t == world.time:
+	if _combat_cache_t == world.time or _combat_cache_t == COMBAT_HOLDS:
 		return _combat_cache
 	# (any contact reported in the last 8 s: the freshest one tells)
 	if _tp_stale:
@@ -305,8 +305,20 @@ func in_combat() -> bool:
 	if world.time - _newest_t < 8.0:
 		_set_combat(world.time, true)
 		return true
-	_set_combat(world.time, not heard.is_empty() and world.time - float(heard.back()[1]) < 6.0)
-	return _combat_cache
+	if not heard.is_empty() and world.time - float(heard.back()[1]) < 6.0:
+		_set_combat(world.time, true)
+		return true
+	# Out of contact it stays out, however long it waits, until word of an
+	# enemy or a shot heard comes in (_report_at, report_pos) or its contacts
+	# change (contacts_changed), and each of those clears this: so the answer
+	# holds (COMBAT_HOLDS) and nobody, its men's native upkeep included, asks
+	# again each tick.
+	_set_combat(COMBAT_HOLDS, false)
+	return false
+
+
+## In _combat_cache_t: the answer stands until something clears it.
+const COMBAT_HOLDS := INF
 
 
 ## The in_combat cache, here and on the squad's body (for its men's fight
@@ -484,6 +496,7 @@ func _add_sightings(out: Array, origin: Vector3, n: int, ids: PackedInt32Array, 
 ## `known` was changed other than through report() or _forget_stale_contacts().
 func contacts_changed() -> void:
 	_tp_stale = true
+	_set_combat(-1.0, _combat_cache)
 
 
 ## For the side's map summary (Rules.team_summary): every contact this squad

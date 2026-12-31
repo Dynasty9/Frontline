@@ -1902,7 +1902,7 @@ groups out of view were drawn whenever a corner of the cell showed or could
 cast a shadow into view. The box was also fixed at -4 to 12 m up, and so left
 out men on higher ground.
 
-`SoldierViewBatch._fit` now keeps each box close round its men. It is sent to
+`SoldierViewBatch._fit` (since moved to `SoldierDraw`) now keeps each box close round its men. It is sent to
 the renderer again only when they leave it or it has grown 6 m too large. Men
 far off are drawn 1.35 times life size (`Soldier.VIEW_GROW`), so the groups'
 `lod_bias` is 1.35 too: no man is drawn coarser than the mesh detail setting
@@ -5131,6 +5131,45 @@ Looked at in the same runs and left, us a frame on main:
 - **Cosmetic terrain collision** (65 to 95): rebuilding collision tiles as the
   camera pans, the heights already summed natively.
 
+## The men's frame run natively (27 December 2026)
+
+What each man costs every frame on a client was two loops in script: his own
+frame (`Soldier._view_process`: eased towards the host's last word of him,
+shown or hidden, his own model or the shared distant figure, his stride) and
+placing the distant men and the shapes of hidden ones (`SoldierViewBatch`).
+Both now run in Rust over the men's rows, which already held most of what they
+read:
+
+- `SoldierBody.view_men` runs every man's frame and returns only the men whose
+  script has something left to do: those drawn close up, whose own models are
+  posed (`Soldier.view_drawn`), and the few it doesn't know (under a canopy, or
+  frozen by the test gallery). What a frame keeps from the last (`view_lod`, `body_offset`,
+  `_view_speed`...) lives in his row; the Soldier's fields of those names read it there.
+- `SoldierDraw` holds the groups' buffers, boxes and counts, places every man
+  and shape, looks round for what may hide a man, and hands the renderer each
+  buffer. Where it lacks a kind's poses or a group it says so, and the script
+  makes them and asks again. Poses, materials and nodes are still the script's.
+
+In a battle this computer runs itself (`world.srv`) the script still runs each
+man's own frame (he is drawn between two ticks there); placing is native in both.
+
+480 + 20 in combat on 2 km, seed 3, a separate server, 4-core cloud VM, dummy
+renderer under a virtual display, 1280x720, Low, the whole field in view
+(`--zoom=130`), main and this in turn, 15 s each, ms a frame:
+
+| | main | this | main | this |
+| --- | --- | --- | --- | --- |
+| Each man's frame (`soldiers`) | 2.56 | 0.60 | 2.76 | 0.66 |
+| Distant men and shapes (`distant soldiers`) | 4.48 | 0.78 | 4.71 | 0.87 |
+| Whole frame, p50 | 30.4 | 21.6 | 33.5 | 21.7 |
+
+The dummy renderer draws nothing, so the whole frame is the processor's share alone.
+
+Checked against the script: `native_view.gd` follows 600 men for 90 frames through
+moves, turns, falls, jumps and going out of sight, one twin each way; and one
+made-up scene of 700 men over 80 frames, placed by both builds, gave 38,776 groups
+with the same men in the same order, every transform the same to the bit.
+
 ## The haze set on the Environment only where it changed (27 December 2026)
 
 Every frame the atmosphere works the distance fog out afresh (`Atmosphere._apply_haze`,
@@ -5165,3 +5204,698 @@ the atmosphere's frame (the haze was about 270 of its 500 to 630; cloud shadows
 33, wetness 34, the render passes 29, ground detail 70), the HUD 742, the camera
 628 (the pointer's position, already tried), the overlay's symbols 444, distant
 soldiers 422, the minimap 322.
+
+## The camera's frustum read once a frame for the whole army (27 December 2026)
+
+Each man's view asked the camera twice a frame whether he was in frame
+(`Camera3D.is_position_in_frustum`, once to choose between his own model and
+the shared distant figure, once to choose how often to pose him), and the
+camera works its frustum out afresh on every call; each also looked the
+camera up through the viewport. The army's walk over its men
+(`SoldierViewBatch._process`) now reads the camera, its place and its frustum's
+planes once (`frame_cam`, `frame_planes`), each man tests his head against
+those planes (`in_frame`), and his posing takes the answer and the distance
+already found (`Soldier._view_framed`). Who is drawn how, and how often each
+is posed, is exactly as before. Test: `soldier_view_frame.gd` (the planes
+agree with the camera's own answer at 5,043 points round its view).
+
+Both ways in one battle, switched every 30 frames by a temporary switch, the
+men's walk timed (`soldiers` view row) (2-core cloud VM, 8 GB, Godot 4.8,
+dummy renderer under a virtual display, 1920x1080, Low, `--scenario=stress
+--units=500 --stress-mode=combat --perf-at=5 --perf-ticks=900`), us a frame,
+450 frames each:
+
+| Seed | main | this |
+| --- | --- | --- |
+| 3 | 7,472 | 7,265 |
+| 5 | 8,503 | 8,356 |
+| 7 | 8,613 | 8,509 |
+
+Measured again once the men's frame went native on clients (above), which
+leaves the script walking them in a battle this computer runs, where this
+applies: 9,397 -> 9,265, 9,175 -> 9,019 and 9,344 -> 9,242 on seeds 3, 5, 7.
+On a client the men's body asks the camera natively and this changes nothing.
+
+Lower on every seed, 0.10 to 0.21 ms a frame with 500 men (about 0.4% of a
+35 ms frame); it grows with the men in view. Separate runs of each build
+(three each) could not show it: the whole frame and the men's walk vary
+between runs by more than this saves. Main-thread script time only: no GPU
+time or frame rate measured.
+
+Looked at in the same runs and left, us a frame:
+
+- **The men's walk, 500 men** (temporary timers): posing about 4,100 (held to
+  its 3 ms budget past arm's length; the rifle's bones are in an open pull
+  request), choosing the level of detail about 2,000 before this change (timer
+  costs included), the body's place about 1,000.
+- **Speech bubbles in an AI battle** (`ovl speech`, 100 to 150): drawing the
+  text 59, gathering 22 to 32, the bubble's style box 19, measuring 15. Under
+  1 bubble on screen on average.
+
+## The near men's rifle poses run natively (28 December 2026)
+
+A man drawn close up is posed from captured clips: they're mixed for his speed
+and stance, his boots planted, his hands put on his rifle. That was some 200
+calls a man between GDScript and his `Skeleton3D`. `ManPose`
+(`native/src/man_pose.rs`) now works the whole pose out away from the skeleton,
+which is given it once, bone by bone. `rifle_animation_controller.gd` still
+decides what he is doing: which clips, their weights, reloads, jumps.
+
+- `PoseClip` holds a clip's poses, 30 a second, once for every man who wears the
+  model. The prone clips are held too now (they were played by an
+  `AnimationPlayer` for each man): 1.2 MB and about 45 ms, behind the loading
+  screen, for the first man made.
+- While a pose is being worked out, `SkinnedRifleman.working` is set, and its
+  `joint`, `set_world` and hit and recoil layers act on the pose, not the skeleton.
+- The skeleton is given its bones from the script: the same calls made from the
+  extension (`Object.call`) took five times as long.
+
+One man, in a 480 + 20 battle seen from close up, 4-core cloud machine, stand-in
+renderer, microseconds a pose: standing, walking or crouched 351 -> 118, prone
+137 -> 72. The frame's posing time (`POSE_BUDGET_US`, 3 ms) was always spent and
+still is there, so what is saved goes on posing men more often: 13 a frame
+before, 21 now (two runs of each, in turn: 13.1 to 13.5 against 21.1 to 21.8).
+With few men near (24 men, no vehicles) the frame keeps it: 0.64 -> 0.36 ms a frame
+to pose the same 2.5 men, again two runs of each.
+
+On a real graphics card (MacBook Pro M4 Pro, High, 1728x1080, 480 + 20 in
+combat, separate server, two runs of each in turn, ms a frame; "before" is main
+ahead of the men's native frame, 34a99b9):
+
+| | Before | Men's frame native | And the near poses |
+| --- | --- | --- | --- |
+| Far (zoom 130): soldiers | 1.24, 1.29 | 0.20, 0.20 | 0.20, 0.20 |
+| Far: distant soldiers | 2.41, 2.43 | 0.39, 0.41 | 0.43, 0.39 |
+| Far: whole frame, p50 | 33.6, 33.7 | 34.4, 34.2 | 34.1, 33.0 |
+| Near (zoom 25): soldiers | 6.10, 6.30 | 5.12, 5.32 | 4.91, 4.80 |
+| Near: distant soldiers | 2.62, 2.76 | 0.59, 0.68 | 0.58, 0.57 |
+| Near: whole frame, p50 | 57.3, 57.8 | 57.6, 57.2 | 58.0, 57.3 |
+
+The scripts' time fell by about 3 ms a frame and the frame rate did not change:
+the graphics card takes 27 of the 34 ms far and 49 of the 57 near, so there it is
+probably what holds the frame back.
+
+Against the old script, side by side through 3,600 standing and 3,000 prone
+poses on sloping ground (turns, stance changes, reloads, jumps, throws, hits,
+recoil): joints within 0.7 mm standing; prone, within 0.2 mm but for the fingers,
+which are up to 4.7 mm off for an instant where a clip's keys fall between the
+table's.
+
+Still script: the poses made up in code (`pose_procedural`, about 110 us), the
+coded figure under every man (`SoldierModel.pose` and `_apply`, about 50 us, also
+worked out for men posed from clips), and activities.
+
+## The shade under men and vehicles sent only when it changes (28 December 2026)
+
+Every frame the shade on the ground round men's boots and under hulls
+(`UnitShade`) laid its capsules out into the grid's 256 cells afresh and handed
+the ground's and the roads' materials (and the town's paving, near it) the grid
+and all three arrays again, changed or not. Each set gives the renderer a copy
+and marks the material for it to bring up to date before the frame. Now a frame
+whose capsules are all as they were keeps last frame's cells (the scratch
+arrays are swapped, not copied), and only what changed is sent: the grid when
+the camera moves, the arrays when a capsule does, everything when the materials
+are gathered again. What the shaders hold each frame is the same. Test:
+`unit_shade.gd` (`test_a_frame_that_changes_nothing_keeps_its_cells`).
+
+Main and this in turn, three rounds each, one AI battle (2-core cloud VM, 8 GB,
+Godot 4.8, dummy renderer under a virtual display, 1920x1080, Low, `--aivai
+--seed=3 --preset=low --perf-at=20 --perf-ticks=900`), the shade's own time
+(`unit_shade`), ms over the 900 frames:
+
+| Camera | main | this |
+| --- | --- | --- |
+| held (`--focus=0,0 --zoom=120`) | 36.6, 36.6, 37.2 | 14.0, 14.2, 14.6 |
+| observers' auto-camera | 109.2, 111.3, 90.8 | 96.3, 94.0, 107.6 |
+
+Held, lower in all three: about 0.025 ms a frame, under 1% of it. With the
+auto-camera nothing clear: the men there are nearly all on the move, so the
+capsules change every frame, and the whole frame varied 9.5 to 12.7 ms between
+runs. Main-thread script time only; the render thread's material updates saved
+weren't measured, and neither was GPU time or frame rate.
+
+Where the shade's time went on main with the auto-camera, us a frame: laying
+out the cells 34, placing the capsules 23, sending them 28, gathering who is
+near 6. Laying out the cells is mostly the walk over all 256 cells to number
+them; a layout that walks only the cells a capsule reaches is what is left to
+try for a battle on the move.
+
+## A squad out of contact stays out until something changes (28 December 2026)
+
+Every man's native upkeep needs to know whether his squad is in contact
+(`Squad.in_combat`), and the squad's row kept the answer for one tick only: so
+each squad was called back into script once a tick, about 90 calls a tick in
+the 480-man idle stress battle (`Object.call` from `ask_squad`, then
+`in_combat` and `_set_combat` with two property writes to the native row).
+
+Out of contact, the answer can't change with time alone: it turns only when
+word of an enemy comes in (`_report_at`), a shot is heard (`report_pos`) or the
+contacts change (`contacts_changed`, `_forget_now`), and each of those already
+clears the cache. So a squad out of contact now marks its answer as holding
+(`Squad.COMBAT_HOLDS`, infinity in `_combat_cache_t` and in the native row's
+`combat_t`), and neither its men's upkeep nor its own script asks again until
+one of those clears it. In contact the answer is still worked out once a tick,
+as it ages.
+
+Paired on a 2-core cloud machine (Godot 4.8 headless, native extension built
+with the installed stable cargo), `python3 tools/perf_ab.py --base origin/main
+--mode idle --rounds 6`:
+
+| | base | this | change |
+| --- | --- | --- | --- |
+| soldiers | 4.47 ±0.18 | 4.26 ±0.15 | −0.31 (−7%), faster in 5 of 6 |
+| tick total | 6.61 ±0.27 | 6.42 ±0.29 | −0.31 (−5%), faster in 5 of 6 |
+| tick p50 | 6.49 ±0.31 | 6.33 ±0.29 | −0.33 (−5%), faster in 4 of 6 |
+
+The battle is unchanged: the test port's fingerprints match `main` at every
+check of `attack` (seed 3), `tactics` (1), `breach` (2), `tank` (1),
+`bridge_ai` (1, 512 m) over 60 s and a full-map battle (seed 3) over 180 s.
+`tests/unit/squad_contacts.gd` now also asks without clearing the cache first,
+at each of its 400 steps, and checks the answer held across steps.
+
+## A man who can't throw his ready grenade keeps to his sector (28 December 2026)
+
+Each time a man thinks, `Soldier.nothing_on` tells `SoldierBrain.think` whether
+any reflex could come to anything; if none can he just keeps his place and his
+sector, and otherwise he goes through the whole round of them (grenades near
+him, shells, drones, hand to hand, scavenging, a breach, mortar, rockets,
+drone, grenade). A grenade ready in his hand counted as something on, though
+`SoldierSpecialWeapons.try_grenade` does nothing at all for a man holding his
+fire, on the move, pinned (suppression over 70), with no squad or in an
+ambush. In the 480-man idle stress battle that sent two thirds of all thinks
+(28,910 of 43,782 in 30 s) round the whole chain for nothing.
+
+Now `Soldier.may_throw_now` holds those conditions, `try_grenade` asks it
+first as before, and `nothing_on` counts a ready grenade only when it says
+yes. `native_carry.gd`'s check that a man with nothing on finds nothing now
+also varies fire discipline, suppression and ambush, and asks that some of the
+quiet men held a ready grenade.
+
+Paired on a 2-core cloud machine (Godot 4.8 headless, native extension built
+with the installed stable cargo), `python3 tools/perf_ab.py --base origin/main
+--mode idle --rounds 6`:
+
+| | base | this | change |
+| --- | --- | --- | --- |
+| soldiers | 2.96 ±0.06 | 2.82 ±0.07 | −0.18 (−6%), faster in 6 of 6 |
+| tick total | 4.25 ±0.12 | 4.17 ±0.12 | −0.14 (−3%), faster in 4 of 6 |
+| tick p50 | 4.23 ±0.14 | 4.14 ±0.14 | −0.13 (−3%), faster in 4 of 6 |
+
+The battle is unchanged: `tools/same_battle.py` finds every fingerprint the
+same as `main` in all nine of its battles (attack, breach, tank, tactics,
+trenches, stress, march, hills and the 240 s AI battle).
+
+Looked at and left (too small to measure): the squads told of a shooter as he
+gives himself away (`Squad.report_to` from `Combat.fire_bullet`), 0.11 ms a
+tick in the 480-man fight, with 0.05 ms more finding them; the native pocket
+check on route ends (`CellPockets.apart`), 8 us a call and well under one call
+a tick (the script profiler puts it far higher: its `Object.call` times are
+not to be trusted).
+
+## The shade's cells laid out from those a man reaches (28 December 2026)
+
+Each frame the shade on the ground (`UnitShade`) laid its capsules out into
+the grid by walking all 256 cells to number them and building all 64 of the
+shaders' cell entries, though a few dozen men near the camera reach a few
+dozen cells. It now notes each cell the first time a capsule reaches it, lays
+out only those, and writes only the cell entries that changed: those cells and
+last frame's (back to nought). Each cell's capsules still take one run of the
+arrays and a pixel reads only its own cell's, so the runs may lie in any
+order; when there are more capsules than the arrays hold, the cells are taken
+in their own order as before, so the same ones go without. What every cell
+holds is what the whole grid gives it. Test: `unit_shade.gd`
+(`test_the_cells_laid_out_from_those_reached_match_the_whole_grid`, through
+spread-out men, the same moved, and a crowd past what the arrays hold).
+
+Both ways in one battle, switched every 30 frames by a temporary switch, the
+shade's own time and its layout's (2-core cloud VM, 8 GB, Godot 4.8, dummy
+renderer under a virtual display, 1920x1080, Low, observers' auto-camera,
+`--aivai --preset=low --perf-at=20 --perf-ticks=1800`), us a frame, 450 frames
+each way a window:
+
+| Seed, window | Shade, whole grid | Shade, cells reached | Layout, whole grid | Layout, cells reached |
+| --- | --- | --- | --- | --- |
+| 3 | 105.2 | 87.6 | 37.5 | 16.1 |
+| 3, second run | 100.5 | 76.2 | 35.4 | 13.6 |
+| 3, second run, next window | 107.5 | 86.2 | 38.0 | 17.9 |
+| 5 | 101.4 | 72.0 | 34.1 | 12.9 |
+| 7 | 122.3 | 95.1 | 36.7 | 17.3 |
+| 11 | 91.5 | 72.9 | 33.8 | 14.1 |
+| 11, next window | 108.3 | 91.6 | 37.8 | 18.8 |
+
+Lower in all seven windows: about 0.02 ms a frame, the layout down to under
+half. Under 1% of a frame. Main-thread script time only: no GPU time or frame
+rate measured. What is left of the shade's frame in a battle on the move is
+placing the capsules and sending them to the materials.
+
+## The minimap's men handed to the renderer in one go (28 December 2026)
+
+Every fourth frame the minimap draws its men's layer (`HudMinimap._draw_units`):
+two `draw_rect` calls a man (the dark edge, then his colour), and each side's
+colour worked out again for every man. With 500 men that layer was about 4.6 ms
+of script, 1.2 to 1.35 ms a frame on average. The squares are now laid out in
+packed arrays and handed to the renderer as one triangle list
+(`RenderingServer.canvas_item_add_triangle_array`), in the same order, so where
+dots overlap the same one is on top; a parachutist's canopy is drawn between
+the men before him and after, as before. Each side's colour is worked out once
+a draw. Test: `minimap_dots.gd` (every square is the rectangle `draw_rect` was
+given, in order, with its colour; the canopy splits the batch).
+
+Main and this in turn (2-core cloud VM, 8 GB, Godot 4.8, dummy renderer under
+a virtual display, 1920x1080, Low, `--scenario=stress --units=500
+--stress-mode=combat --seed=3 --preset=low --perf-at=5 --perf-ticks=900`), the
+minimap's own time (`minimap drawing`), ms a frame over 900 frames:
+
+| | main | this |
+| --- | --- | --- |
+| minimap drawing | 1.300, 1.252, 1.352 | 0.466, 0.501 |
+
+About 0.8 ms a frame less with 500 men; it grows with the men on the map.
+Main-thread script time only, on the stand-in renderer that makes calls into
+the renderer look dearer than they are: no GPU time or frame rate measured.
+
+Looked at in the same battle and left, ms a frame on main: the overlay's labels
+1.6 and speech 0.84 (`hud_overlay.gd`, changed by an open pull request), the
+order of battle 0.97, distant soldiers 0.7, the overlay's symbols 0.7.
+
+## The order of battle works out only the rows on screen (28 December 2026)
+
+Ten times a second the order of battle (`HudOrbat`) compares everything its
+rows show with what it drew last, and draws again if anything differs. That
+comparison worked out every listed squad's state (`Hud.squad_state`: its
+orders, its men's flags, its code in words) though the list scrolls under a
+window of about ten rows: an observer's list of both sides' squads in a
+500-man battle ran 2,474 px under a 322 px window, nine rows of it on screen.
+The list is now laid out once (`HudOrbat._layout`), for the comparison and the
+drawing alike, and a squad's state, its men's pips and a vehicle's health and
+code are asked only for rows on screen. Every unit's place in the list is still
+compared, so a squad joining or leaving it, or one changing between infantry
+and support, still draws the list again; a squad scrolled to is drawn as it is
+then. Test: `orbat_rows.gd` (the states worked out are the rows drawn, at five
+scrolls; a change out of sight draws nothing, one on screen does).
+
+Main and this in turn, three rounds each (2-core cloud VM, 8 GB, Godot 4.8,
+native extension built with the installed stable cargo, dummy renderer under a
+virtual display, 1920x1080, Low, observer, `--scenario=stress --units=500
+--stress-mode=combat --seed=3 --preset=low --perf-at=5 --perf-ticks=900`), the
+list's own time (`roster drawing`), ms over the 900 frames:
+
+| | main | this |
+| --- | --- | --- |
+| roster drawing | 1,049.0, 884.9, 925.6 | 415.9, 446.1, 426.9 |
+
+About 0.55 ms a frame less, lower in all three; it grows with the squads out of
+sight. Of main's time, the comparison was about 60% and the squads' states more than half
+of that. Main-thread script time only, on the stand-in renderer: no GPU time or
+frame rate measured.
+
+Looked at in the same battle and left, ms a frame on main: each man's own frame
+in a battle this computer runs (`soldiers`, about 9, in `soldier.gd` and
+`soldier_view_batch.gd`, changed by an open pull request), the overlay's
+symbols 0.8 to 1.7, speech 0.65 and labels 0.6 (`hud_overlay.gd`, changed by an
+open pull request), distant soldiers 0.7.
+
+## A quiet squad's morale check reads only its men's suppression (28 December 2026)
+
+Twice a second each squad's morale check (`SquadBrain.morale_tick`) went over
+its men for five things: suppression, whether each is dug in or behind
+something solid, nerve, strain and discipline. All but the suppression only
+temper a drain or a recovery, and a squad out of the fight at its usual morale
+(most squads, most of the time) has neither. It now sums the suppression, and
+goes over the men for the rest (`_men_state`) only when its morale is draining
+or below its usual, with the same sums in the same order. Battles play the
+same: `python3 tools/same_battle.py` against main, 9 of 9 battles identical
+(attack, breach, tank, tactics, trenches, stress, march, hills, AI battle).
+
+Main and this in turn (2-core cloud VM, 8 GB, Godot 4.8 headless,
+`python3 tools/perf_ab.py --base origin/main --mode idle --rounds 6 --system
+squads`), the squads' time, ms a tick:
+
+| | main | this |
+| --- | --- | --- |
+| squads (median ± typical deviation) | 0.78 ±0.03 | 0.71 ±0.04 |
+
+0.09 ms (11 %) less, faster in 6 of 6 rounds. The profile (combat stress,
+profiler on) also showed `Squad._report_at` 0.34 ms own a tick (88 calls) and
+`Squad.threat_points` 0.19 (17 calls) in `squad.gd`, each a few microseconds a
+call; left.
+
+## A smoke round's screen set only when it changes (28 December 2026)
+
+Every frame each smoke round on the ground set its screen again
+(`ProjectileFx.set_smoke_screen`): on Low and Medium, and in the browser, the
+emitter's emitting, radius and share of particles, and the fog volume's size,
+place and density; on High the screen's box. A cloud holds its full size for
+most of its 27 s, so nearly all of that set what was already there, at some
+35 us a cloud a frame of script. Now a round sets it only when its radius or
+the effects settings it is drawn by have changed (`Projectile.smoke_screen_due`).
+What is drawn is the same. Test: `smoke_screen_view.gd`.
+
+Both ways in one battle, switched every 120 frames by a temporary switch, the
+screen's own time (2-core cloud VM, 8 GB, Godot 4.8, dummy renderer under a
+virtual display, 1920x1080, Low, `--scenario=stress --units=500
+--stress-mode=combat --perf-at=5 --perf-ticks=900`), ms over each build's
+450 frames: seed 3 81.5 -> 37.9, seed 5 82.7 -> 34.5, seed 7 108.5 -> 39.0.
+Then main and this in turn, one run each, the `projectiles` view row, ms over
+900 frames: seed 3 237.5 -> 144.9, seed 5 284.9 -> 148.2, seed 7 303.9 ->
+177.5.
+
+About 0.1 to 0.15 ms a frame less with five smoke rounds burning; it grows
+with the smoke on the field. Main-thread script time only, on the stand-in
+renderer: the render thread's emitter and fog updates saved, GPU time and
+frame rate weren't measured.
+
+Looked at in the same runs and left: the minimap's patches of fighting
+(`HudMinimap._draw_fighting`) walking every man every fourth frame, about
+0.6 ms a walk; asking the engine whether a man is seen only of the first man
+firing in a patch saved under 0.01 ms a frame (paired, seeds 3, 5, 7), within
+what the rounds differ by. Most of that layer's 0.2 ms a frame is drawing its
+rings. The overlay's symbols, labels and speech (`hud_overlay.gd`), distant
+soldiers and the order of battle, all larger, are changed by open pull requests.
+
+## The map symbols' buffers written in place (28 December 2026)
+
+The overlay hands its squad and vehicle symbols and the squads' strength pips to
+`SymbolBatch`, which keeps each kind's instances in a packed buffer inside a
+list. Each symbol or pip read that buffer out of the list and wrote into it
+while the list still held it, and a packed array is copied on its first write
+while anything else holds it: every symbol and every pip copied its whole
+buffer, some 560 copies a frame with 500 men on the map. The buffer is now taken
+out of the list while it's written (`SymbolBatch._put`), and a squad's pips go
+in as one row (`SymbolBatch.add_row`) rather than a call a man. What is drawn is
+the same. Test: `symbol_batch.gd` (a row of pips is the rectangles one at a
+time, through several growths of the buffer).
+
+Both ways in one battle, switched every 30 frames by a temporary switch, the
+overlay's symbols (`_nato_markers`) timed (2-core cloud VM, 8 GB, Godot 4.8,
+native extension built with the installed stable cargo, dummy renderer under a
+virtual display, 1920x1080, Low, `--scenario=stress --units=500
+--stress-mode=combat --preset=low --perf-at=5 --perf-ticks=900`), ms over each
+build's 450 frames:
+
+| Seed | main | this |
+| --- | --- | --- |
+| 3 | 480.0 | 416.2 |
+| 5 | 503.6 | 454.7 |
+| 7 | 334.4 | 300.0 |
+
+Lower on every seed, 10 to 13% of the symbols' time, about 0.08 to 0.14 ms a
+frame; it grows with the squads on screen. Main-thread script time only, on the
+stand-in renderer: no GPU time or frame rate measured.
+
+Looked at in the same battle and left, ms a frame (temporary timers, one run):
+placing the squads' symbols (`_place_squads`: nudging crowded ones apart, the
+placement grid, the atlas cell's key) about 1.0 for some 34 squads on screen,
+the largest part of the symbols; the men on screen (`_men_on_screen`, a walk
+over every man, unprojecting those alive) 0.5 to 0.6; the squads' figures
+(`_build_groups`, every 100 ms) 0.4 to 0.9, half of it the first walk over
+every man; speech 0.3 to 0.8. The overlay is drawn again every frame in this
+battle, as the observers' camera is always moving. Each man's own frame on the
+host (`soldiers`, 9 to 10) is still the script's; on clients it is native.
+
+## The order of battle drawn from the list it was compared by (28 December 2026)
+
+Ten times a second the order of battle (`HudOrbat`) gathers every man into his
+squad, finds the squads still in the fight and lays the list out, to compare
+what it shows with what it drew last; when something differs (in a 500-man
+fight, about two checks in five) it drew the sheet again, and the sheet
+gathered every man and laid the list out a second time in the same frame. The
+sheet now takes the comparison's gathering and layout when they are of this
+frame, this side, this scroll and this size (`HudOrbat._gathered`), and
+gathers afresh only when drawn on its own (resized, shown again). Gathering
+men into squads (`_squads_by_sid`) is now a typed walk with one look-up a man.
+What is drawn is the same. Test: `orbat_rows.gd`
+(`test_the_sheet_drawn_from_the_comparisons_list_is_the_fresh_one`: the rows
+and length drawn from the comparison's list are those of a fresh gathering at
+four scrolls).
+
+Main and this in turn, four rounds (2-core cloud VM, 8 GB, Godot 4.8, native
+extension built with the installed stable cargo, dummy renderer under a
+virtual display, 1920x1080, Low, `--scenario=stress --units=500
+--stress-mode=combat --seed=3 --preset=low --perf-at=5 --perf-ticks=900`),
+the list's own time (`roster drawing`), ms over the window:
+
+| | main | this |
+| --- | --- | --- |
+| roster drawing | 588.7, 617.1, 624.1, 647.0 | 544.7, 531.9, 545.0, 517.2 |
+
+About 14% of the list's time, lower in all four, some 0.14 ms a frame.
+Main-thread script time only, on the stand-in renderer: no GPU time or frame
+rate measured.
+
+Where the list's time went on main (temporary timers, one run, about 236
+comparisons and 99 drawings): each comparison about 1.3 ms (gathering men 0.4,
+layout 0.36, the rows on screen 0.4), each drawing 2.8 ms (gathering and
+layout again 1.1, the ten or so rows' text and symbols 1.5). The rows' drawing
+is what is left. Looked at in the same battle and left, ms a frame on main:
+each man's own frame in a battle this computer runs (`soldiers`, 11.4) and
+distant soldiers (1.0), changed by an open pull request; the overlay's rows
+(`hud_overlay.gd`: symbols 1.1, labels 0.9, groups 0.9, men on screen 0.85,
+speech 0.8), changed by an open pull request; the minimap 0.67, changed by an
+open pull request; the ground shade 0.62, the HUD 0.57, the camera 0.39 and
+input 0.36.
+## The minimap's fighting found from the men's rows (28 December 2026)
+
+Every fourth frame the minimap rings the patches of the fight
+(`HudMinimap._draw_fighting`), and to find them it went over every man in
+script, asking each whether he was shown, alive and firing: three trips into
+the engine a man (his node's visibility, his life, and his flags from his
+native row), some 0.6 ms with 500 men to find about nine patches. The men
+alive and firing now come from their rows in one native call
+(`SoldierBody.firing`), in the army's order, and only they are asked whether
+they are shown; each patch is still where the first of them seen in it
+stands. Test: `minimap_fighting.gd` (300 men, shown or not, firing or not, in
+every state of life, crowded into a few patches: the same patches in the same
+order, each where the script put it).
+## The men's frame run natively in a battle this computer runs (28 December 2026)
+
+Watching a battle hosted elsewhere, each man's frame had run in his body
+(`SoldierBody.view_men`) since 27 December; in a battle this computer runs
+itself, every single-player battle among them, the script still ran every
+man's (`Soldier._view_process`). The host's men differ in one thing: they
+aren't eased after snapshots, but drawn between their last two ticks
+(`Entity.ip_capture`, `ip_offset`), their boots trailing a little behind.
+Both now live in the man's row: the tick's end takes every man's place in one
+call (`SoldierBody.ip_capture_all`, which was a script call a man), a man's
+`ip_offset` reads it there, and `view_men` draws the host's men between those
+when told it is the host. The script keeps the men drawn close up, as on a
+client.
+
+`SoldierViewBatch.frame_cam` is no longer set by the army's walk; the men it
+leaves to the script ask the camera as a client's do.
+
+Tests: `native_view.gd` follows 600 men twice for 90 frames through a host's
+ticks (moves, turns, jumps, falls, going out of sight) drawn at fractions
+between them, one twin each way, within 0.5 mm; and the place between two
+ticks matches the engine's own `interpolate_with` within 0.5 mm, with no blur
+across a jump.
+
+Main and this in turn, three rounds each (2-core cloud VM, 8 GB, Godot 4.8,
+native extension built with the installed stable cargo, dummy renderer under a
+virtual display, 1920x1080, Low, `--scenario=stress --units=500
+--stress-mode=combat --seed=3 --preset=low --perf-at=5 --perf-ticks=900`), the
+minimap's own time (`minimap drawing`), ms over 900 frames:
+
+| | main | this |
+| --- | --- | --- |
+| minimap drawing | 481.7, 458.9, 506.2 | 376.3, 341.8, 393.2 |
+
+Lower in all three: about 0.12 ms a frame less with 500 men (0.47 ms each time
+the fighting layer is drawn), a quarter of the minimap's time. Main-thread
+script time only, on the stand-in renderer: no GPU time or frame rate measured.
+
+Where the minimap's time went on main in the same battle, ms over 900 frames:
+the men's dots 235, the fighting 148 (of which the walk over the men 136, the
+rings 11), the camera's box and compass 59, objectives and structures 23. The
+dots' walk over every man (visibility, life, selection, side, place, a
+parachute) is the next of it.
+
+## The minimap's men laid out from their rows (28 December 2026)
+
+The minimap's men's layer (`HudMinimap._draw_units`) still went over every man
+in script to lay out his two squares: his node's visibility, his life, whether
+he's picked out, his side, his place and whether he's under a canopy, several
+trips into the engine a man. Every man's squares are now laid out in one native
+call (`SoldierBody.minimap_dots`) from his row, which now also keeps whether he's
+picked out (`Entity.selected`, mirrored as `life` is), in the army's order;
+only the parachutists' canopies are drawn in script, between the batches as
+before. Its sums are taken in the precision the script took them. Test:
+`minimap_dots.gd` (400 men of every kind on a turned map: every corner and
+colour the script's, to the bit).
+
+Both ways in turn, three rounds each, the same battle and machine as the
+fighting's entry above (the men's own frame native in both), the minimap's
+own time (`minimap drawing`), ms over 900 frames:
+
+| | dots in script | dots native |
+| --- | --- | --- |
+| minimap drawing | 300, 330, 381 | 181, 178, 197 |
+
+Lower in all three: about 0.15 ms a frame with 500 men. Main-thread script
+time only, on the stand-in renderer: no GPU time or frame rate measured.
+--stress-mode=combat --seed=3 --preset=low --perf-at=5 --perf-ticks=900`),
+900 frames:
+
+| | main | this |
+| --- | --- | --- |
+| The men's frame (`soldiers`), ms in all | 8,952, 8,731, 8,531 | 4,949, 5,383, 5,239 |
+| Process, p50 ms a frame | 14.2, 13.8, 13.1 | 10.0, 9.8, 9.4 |
+| Whole frame, p50 ms | 35.2, 31.2, 31.7 | 29.4, 29.0, 27.7 |
+
+About 3.8 ms a frame less of script with 500 men, lower in every round, and
+the whole frame's p50 lower in every round too (by 2 to 6 ms; it varies more
+between runs). What's left of the men's frame is the men drawn close up
+(posing, held to its 3 ms budget, and making their models). Main-thread time
+only, on the stand-in renderer: no GPU time or frame rate measured, and on a
+real card the frame may well be held back by the GPU instead (see the near
+poses' entry above, on the M4 Pro).
+
+## The distant men placed from where their frame left them (30 December 2026)
+
+Each frame the men's frame (`SoldierBody.view_men`) reads every shown man's
+transform from his node, and then the distant figures' placing
+(`SoldierDraw.place`) asked every one of them again: whether his node was still
+there, whether it was shown, and its transform, three trips into the engine a
+man. A man drawn far off by this frame's `view_men` now keeps the transform it
+read in his row, with that pass's number (`View.node_xf`, `node_pass`), and
+`place` takes it from there when that pass is this frame's last
+(`this_frames_pass`); anyone else (the men the script still runs, a frame with
+no `view_men`) is asked as before. Nothing runs between the two in the frame,
+so what is drawn is the same. Test: `native_view.gd`
+(`test_the_distant_men_are_placed_where_their_frame_left_them`: 300 men over
+20 moves, every distant figure where his node and his body's offset put him).
+
+Main and this in turn, three rounds each (2-core cloud VM, 8 GB, Godot 4.8,
+native extension built with the installed stable cargo, dummy renderer under a
+virtual display, 1920x1080, Low, `FL_DEBUG_DISTANT=1 --scenario=stress
+--units=500 --stress-mode=combat --seed=3 --preset=low --perf-at=5
+--perf-ticks=900`), ms over 900 frames:
+
+| | main | this |
+| --- | --- | --- |
+| placing (`distant soldiers/place`) | 673, 690, 534 | 431, 369, 374 |
+| distant soldiers in all | 821, 851, 663 | 589, 501, 516 |
+
+Lower in all three (and in three earlier rounds of a first version, 565, 566,
+580 against 402, 446, 435): about 0.2 ms a frame with 500 men, a quarter of the
+distant men's time. Main-thread script time only, on the stand-in renderer: no
+GPU time or frame rate measured.
+
+Where the placing's time went on main (temporary timers, one run): the native
+call's first pass 396 ms over 900 frames, its second (when a group was lacking)
+63, making the lacking groups in script 45. Looked at the same run and left, ms
+over 900 frames: the overlay's symbols 1,592, groups 552, labels 522, speech
+495, men on screen 467 (`hud_overlay.gd`, changed by an open pull request), the
+HUD 511 (`hud.gd`, likewise), the order of battle 485, the ground's shade under
+the men 423, the camera 295, the atmosphere 274.
+## The shade under men laid out from their rows (30 December 2026)
+
+Every frame the shade on the ground under men and vehicles
+(`UnitShade._place_capsules`) went over the men near the camera in script to
+lay out each one's capsule: whether he's still there and shown, where he
+stands, his posture and life, his turn when he lies down, and the cells his
+shade reaches, several trips into the engine a man, till the shaders' 128
+were placed. In a 500-man fight that is every frame, as men keep moving. The
+men's capsules now come from their rows in one native call a run of men
+(`SoldierBody.shade_capsules`), each checked against the man gathered (his
+instance) and taken in the precision the script took them; the vehicles' are
+still laid out in script, between the men's runs in the same order, so the
+same ones go without when there are more than the shaders hold. Test:
+`unit_shade.gd` (`test_the_men_capsules_from_their_rows_are_the_scripts`:
+300 men of every posture and life, shown or not, some gone since the
+gathering, round and past the grid's edges and past what the shaders hold:
+every capsule and box the script's, to the bit, in order).
+
+Main and this in turn, three rounds (2-core cloud VM, 8 GB, Godot 4.8, native
+extension built with the installed stable cargo and the same library for
+both, dummy renderer under a virtual display, 1920x1080, Low,
+`--scenario=stress --units=500 --stress-mode=combat --seed=3 --preset=low
+--perf-at=5 --perf-ticks=900`), the shade's own time (`unit_shade`), ms over
+900 frames:
+
+| | main | this |
+| --- | --- | --- |
+| unit_shade | 530.4, 484.1, 505.7 | 414.8, 436.4, 395.5 |
+
+Lower in all three: about 0.1 ms a frame less with 500 men (18% of the
+shade's time). Main-thread script time only, on the stand-in renderer: no GPU
+time or frame rate measured.
+
+Where the shade's time went on main (temporary timers, one run, ms over 900
+frames, the timers' own cost included): placing the capsules 215, laying out
+the cells 84, filling them 55, gathering the men near the camera (every
+quarter second) 122, sending the arrays 27. The layout and fill, and the
+gathering's walk over every man, are what is left.
+
+## The men under the ground's shade found from their rows (31 December 2026)
+
+Four times a second the shade under men and vehicles (`UnitShade._gather`)
+walked every man in script to find those who could stand in its grid: whether
+he was still there, where he stood, whether he was gone, dead, indoors or
+riding. Most of an army is off the grid, so most of that walk turned men away.
+The men inside the grid (and its margin), still there, neither gone, dead nor
+hidden, and not riding, are now found from their rows in one native call
+(`SoldierBody.shade_near`), in the army's order; the script looks only at
+them, for the ground under them and their distance from the camera, as
+before. Test: `unit_shade.gd`
+(`test_the_men_gathered_from_their_rows_are_the_scripts`: 400 men of every
+life, some gone, riding, up on a roof or exactly on the grid's margin, over
+three grids: the very men the script's walk found, in the same order, with
+the same rows).
+
+Main and this in turn, three rounds (2-core cloud VM, 8 GB, Godot 4.8, native
+extension built with the installed stable cargo and the same library for
+both, dummy renderer under a virtual display, 1920x1080, Low,
+`--scenario=stress --units=500 --stress-mode=combat --seed=3 --preset=low
+--perf-at=5 --perf-ticks=900`), the shade's own time (`unit_shade`), ms over
+about 1,100 frames:
+
+| | main | this |
+| --- | --- | --- |
+| unit_shade | 400.2, 402.4, 383.4 | 323.1, 331.3, 330.4 |
+
+Lower in all three: about 0.065 ms a frame less with 500 men (18% of the
+shade's time). Main-thread script time only, on the stand-in renderer: no GPU
+time or frame rate measured.
+
+Looked at the same day and left, ms over about 1,100 frames on main: the
+overlay's labels 1,677, speech 903, men on screen 742 and groups 583
+(`hud_overlay.gd`, changed by an open pull request), the men's frame 6,366 and
+the distant men 608 (`soldier_view_batch.gd`, likewise), the HUD 575
+(`hud.gd`, likewise), the order of battle 511 (of which drawing the sheet 154,
+its rows' states 84, gathering the men into squads 76, laying it out 75, most
+of that each squad's symbol), the camera 385, the atmosphere 302.
+## The order of battle keeps its squads while nobody changes squad (31 December 2026)
+
+Ten times a second the order of battle (`HudOrbat._squads_by_sid`) walked
+every man in the battle to put him in his squad, though in a fight men join,
+leave or change squad or side only now and then. A count bumped whenever one
+does (`Soldier.lineup_rev`: a man's squad or side set to something new, a man
+added to or taken off the battle's list) now says whether the last gathering
+still holds, and while it does the list keeps it: the same squads of the same
+men in the same order. Whether each squad is still in the fight, and what its
+row says, are worked out every time as before. Test: `orbat_rows.gd`
+(`test_the_kept_squads_are_a_fresh_gathering`: men moved between squads, out
+of any, over to the other side, killed, joining and leaving, for either side
+and both: every gathering a fresh walk's, in order).
+
+Main and this in turn, three rounds each (2-core cloud VM, 8 GB, Godot 4.8,
+native extension built with the installed stable cargo, the same library for
+both, dummy renderer under a virtual display, 1920x1080, Low,
+`--scenario=stress --units=500 --stress-mode=combat --seed=3 --preset=low
+--perf-at=5 --perf-ticks=900`), the list's own time (`roster drawing`), ms
+over 900 frames:
+
+| | main | this |
+| --- | --- | --- |
+| roster drawing | 501.1, 562.7, 587.0 | 437.6, 404.8, 497.7 |
+
+Lower in every pair: about 0.11 ms a frame less with 500 men (a fifth of the
+list's time). Main-thread script time only, on the stand-in renderer: no GPU
+time or frame rate measured.
+
+Where the list's time went on main (temporary timers, one run, ms over 900
+frames): the comparison 355 (gathering the men 102, laying out the lines 87,
+the rows on screen 100, which squads are alive 27), drawing the sheet when it
+changed about 190. The layout's squad symbols and the rows' states are what
+is left.

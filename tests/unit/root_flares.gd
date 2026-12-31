@@ -95,6 +95,7 @@ func test_a_patch_casts_each_stump_and_flare_once() -> void:
 	var copies := {}
 	for caster: MultiMeshInstance3D in node.get_children():
 		eq(caster.cast_shadow, GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY, "its casters are never seen")
+		eq(caster.gi_mode, GeometryInstance3D.GI_MODE_DISABLED, "nor drawn into the bounced light")
 		eq(caster.material_override, node.material_override, "they follow the ground, the snow and the craters as it does")
 		eq(caster.visibility_range_end, node.visibility_range_end, "and go where it goes")
 		copies[caster.multimesh.mesh] = caster.multimesh.instance_count

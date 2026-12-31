@@ -187,7 +187,9 @@ jobs:
     strategy:
       matrix:
         # (every platform's game has the extension: a replay plays back exactly only where the same sums are done)
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        # (an Intel Mac: GitHub often has no Apple silicon ones free, and gives up on the job after 15 minutes. The
+        # library is built for both kinds of Mac either way.)
+        os: [ubuntu-latest, windows-latest, macos-26-intel]
         web: [false]
         include:
           - os: ubuntu-latest
@@ -360,12 +362,23 @@ jobs:
             -DOUT=build/Frontline-windows-setup.exe installer/windows.nsi
           ls -la build/Frontline-windows-setup.exe
 
-      - name: Hand the build to the Mac installer and the release
+      # (an artifact of its own: the Mac installer's job fetches the Mac app, about
+      # a fifth of the whole export, and a slow line to its runner gave up on all of it)
+      - name: Hand the Mac app to its installer and the release
+        uses: actions/upload-artifact@v7
+        with:
+          name: export-macos
+          path: build/Frontline-macos.zip
+          retention-days: 1
+          compression-level: 0
+
+      - name: Hand the rest of the build to the release
         uses: actions/upload-artifact@v7
         with:
           name: export
           path: |
             build/Frontline-*.zip
+            !build/Frontline-macos.zip
             build/Frontline-windows-setup.exe
           retention-days: 1
           compression-level: 0
@@ -385,7 +398,7 @@ jobs:
   macos-installer:
     needs: [plan, build]
     if: ${{ !cancelled() && needs.build.result == 'success' }}
-    runs-on: macos-latest
+    runs-on: macos-26-intel  # (as for the native library above)
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
@@ -394,7 +407,7 @@ jobs:
 
       - uses: actions/download-artifact@v7
         with:
-          name: export
+          name: export-macos
           path: build
 
       - name: Make the Mac installer
@@ -422,7 +435,7 @@ jobs:
           # the changelog looks up which pull request added each entry
           fetch-depth: 0
 
-      # the run's artifacts so far: the export and the disk image
+      # the run's artifacts so far: the exports, the pieces and the disk image
       - uses: actions/download-artifact@v7
         with:
           merge-multiple: true

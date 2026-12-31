@@ -19,7 +19,7 @@ const ITEMS := [
 	["shift", "Add  (Shift)\nWhile lit, clicks add to the selection and men sent somewhere run, as with Shift held. Two fingers turn a building being placed, or set a fire mission's rounds.", "shift"],
 	["alt", "One man and pings  (Option)\nWhile lit, a click on one of your men picks him out alone, a click on the ground pings it for your side, and a right-drag draws on the map.", "alt"],
 	["follow", "Follow the selection\nThe camera keeps the selected units in view until you pan away.", "follow"],
-	["drop", "Drop your commander\nThen click the ground where he comes down by parachute, and fight on foot. With him on the field already, the click puts you back in him.", "drop"],
+	["drop", "Your soldier\nThen click the ground where he should come down: the barracks opens to kit him out and send him in. With him on the field already, the click puts you back in him.", "drop"],
 	["orbat", "Order of battle\nEvery squad and vehicle on your side, and what each is doing.", "orbat"],
 	["doctrine", "Doctrine tree\nResearch: what each step costs, needs and unlocks.", "doctrine"],
 ]

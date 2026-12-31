@@ -199,7 +199,9 @@ def laid_out(lows: dict[str, bpy.types.Object], specs: dict) -> None:
     bpy.ops.object.mode_set(mode="OBJECT")
 
 
-def baked(low, full, kind: str, image, reach: float, first: bool) -> None:
+def baked(
+    low, full, kind: str, image, reach: float, first: bool, margin: int = 8
+) -> None:
     node = low.data.materials[0].node_tree.nodes["target"]
     node.image = image
     low.data.materials[0].node_tree.nodes.active = node
@@ -208,7 +210,7 @@ def baked(low, full, kind: str, image, reach: float, first: bool) -> None:
     bake.use_clear = first
     bake.cage_extrusion = reach
     bake.max_ray_distance = reach * 2.5
-    bake.margin = 8
+    bake.margin = margin
     bpy.ops.object.select_all(action="DESELECT")
     full.select_set(True)
     low.select_set(True)
@@ -254,8 +256,18 @@ def bleached(color: np.ndarray, mine: np.ndarray, paint: str) -> None:
 
 def main(name: str, sources: Path, out: Path) -> None:
     made = SETS[name]
-    size = made["picture"]
     bpy.ops.wm.read_factory_settings(use_empty=True)
+    fulls, specs = {}, {}
+    for sheet, objects in made["sheets"].items():
+        fulls.update(taken_apart(sources / f"{sheet}.glb", objects))
+        specs.update(objects)
+    for key, full in fulls.items():
+        placed(full, specs[key])
+    bake_set(name, fulls, specs, made["picture"], out)
+
+
+def bake_set(name: str, fulls: dict, specs: dict, size: int, out: Path) -> None:
+    """The objects, each already where it goes, cut down onto one picture."""
     scene = bpy.context.scene
     scene.render.engine = "CYCLES"
     scene.cycles.samples = 1
@@ -263,14 +275,7 @@ def main(name: str, sources: Path, out: Path) -> None:
     scene.render.bake.use_pass_direct = False
     scene.render.bake.use_pass_indirect = False
     scene.render.bake.use_pass_color = True
-    fulls, specs = {}, {}
-    for sheet, objects in made["sheets"].items():
-        fulls.update(taken_apart(sources / f"{sheet}.glb", objects))
-        specs.update(objects)
-    lows = {}
-    for key, full in fulls.items():
-        placed(full, specs[key])
-        lows[key] = lightened(full, key, specs[key])
+    lows = {key: lightened(full, key, specs[key]) for key, full in fulls.items()}
     laid_out(lows, specs)
     for low in lows.values():
         material = bpy.data.materials.new(low.name)
