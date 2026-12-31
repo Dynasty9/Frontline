@@ -128,6 +128,7 @@ func prewarm(at: Vector3) -> void:
 	var flare := projectiles.make_flare_trail()
 	add_child(flare)
 	flare.global_position = p
+	var burnt := ground_fires.prewarm(p)
 	_shockwave(p, 1.0)
 	scorch(p, 1.0)
 	# hide everything again once compiled: the prewarm smoke would otherwise
@@ -146,6 +147,7 @@ func prewarm(at: Vector3) -> void:
 		b.queue_free()
 		ss.queue_free()
 		cm.queue_free()
+		burnt.queue_free()
 		trail.queue_free())
 	Vfx.when_drawn(get_tree(), flare.queue_free)
 

@@ -240,6 +240,18 @@ func _fire_drive(p: Vector3) -> Vector2:
 	return d.limit_length(0.4)
 
 
+## A patch of burnt ground at p, drawn once behind the loading screen, whose
+## shader nothing else in a battle uses: left to the first grass fire, it
+## could stop the picture while it was made. Whoever asks frees it.
+func prewarm(p: Vector3) -> MeshInstance3D:
+	var ground: float = vfx.world.ground_y(p) if vfx.world else p.y
+	var disc := _burn_disc(2.0, Vector3(p.x, ground, p.z))
+	(disc.material_override as ShaderMaterial).set_shader_parameter(&"front", 1.0)
+	vfx.add_child(disc)
+	disc.global_position = p
+	return disc
+
+
 ## The ground under a grass fire, out to `r` round `centre` (draped over the
 ## ground there): charred black inside the fire's front, a ragged glowing line
 ## along the front itself, embers dying out behind it. BURN_SHADER draws it
