@@ -184,11 +184,14 @@ func test_his_arms_hold_the_rifle() -> void:
 		var end_right := _far_end(h.trigger_arm)
 		var end_support := _far_end(h.support)
 		check(not end_right.is_empty() and not end_support.is_empty(), "%s: the sleeves' far ends are known" % weapon)
-		for pose: Array in [["at the hip", 0.0, 0.0, -1.0, 0.0], ["aimed", 1.0, 0.0, -1.0, 0.0], ["sprinting", 0.0, 1.0, -1.0, 0.0],
-				["reloading", 0.0, 0.0, 0.1, 0.0], ["reloading", 0.0, 0.0, 0.18, 0.0], ["reloading", 0.0, 0.0, 0.26, 0.0], ["reloading", 0.0, 0.0, 0.5, 0.0],
-				["reloading", 0.0, 0.0, 0.6, 0.0], ["reloading", 0.0, 0.0, 0.7, 0.0], ["reloading", 0.0, 0.0, 0.8, 0.0], ["reloading", 0.0, 0.0, 0.86, 0.0], ["reloading", 0.0, 0.0, 0.9, 0.0], ["reloading", 0.0, 0.0, 0.95, 0.0],
-				["with the butt", 0.0, 0.0, -1.0, 1.0]]:
+		var poses: Array = [["at the hip", 0.0, 0.0, -1.0, 0.0], ["aimed", 1.0, 0.0, -1.0, 0.0], ["sprinting", 0.0, 1.0, -1.0, 0.0], ["with the butt", 0.0, 0.0, -1.0, 1.0]]
+		for i in 40:
+			poses.append(["reloading" if i < 20 else "reloading empty", 0.0, 0.0, (i % 20) * 0.05 + 0.03, 0.0])
+		for pose: Array in poses:
 			h.jab = pose[4]
+			if h.change != null:
+				h.change.at = -1.0  # (each one from its beginning)
+			h.empty = pose[0] == "reloading empty"
 			h.pose(1.0, pose[1], pose[2], pose[3], 0.0, 0.0, Vector2.ZERO)
 			var xf := cam.global_transform.affine_inverse() * h.gun.global_transform
 			for wide: float in [62.0, 78.0]:  # (the default field of view, and a wide one)

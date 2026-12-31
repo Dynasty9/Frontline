@@ -46,6 +46,8 @@ var kit := PackedInt32Array()  # what he took from the barracks (Loadout)
 var weapon := "rifle"  # his side's rifle, by which his kit is read
 var carried := "rifle"  # and what he has in his hands
 var pump: PumpGun  # the shotgun's works, if that's what it is
+var change: RifleReload  # and how he changes a rifle's magazine (null on the simple rifle)
+var reload_time := 2.0  # how long the change he's at takes him (s)
 var quiet := false  # a suppressor: no flame at the muzzle to speak of, more smoke
 var flare := 1.0  # how big its flash is (a brake's is bigger)
 var lamp: SpotLight3D  # the torch on the rifle, if he has one
@@ -67,15 +69,11 @@ var pulled := false  # his finger on the trigger
 var empty := false  # the last round gone: the bolt stays back till a new magazine is in
 var _since := 9.0  # since the last round (s)
 var _pull := 0.0
-var _racks := false  # (this change of magazine) the old one was empty, on a rifle whose bolt he has to draw himself
 var _grips: FirstPersonArms.Hold  # how his trigger hand is on this one's grip
 var _ready_grip: FirstPersonArms.Hold  # and with his first finger along the receiver, off the trigger
 var _on_trigger := 0.0  # how far that finger is from the one to the other
-var _hooked := 0.0  # and how far his hand is hooked over the bolt's handle instead
-var _let_go := 0.0  # and how open it is on its way there and back
 var _opened: FirstPersonArms.Hold
-var _on_magazine: FirstPersonArms.Hold  # and his other on its magazine
-var _drawn := 0.0  # how far back his hand holds it (0 to 1)
+var on_magazine: FirstPersonArms.Hold  # and his other on its magazine
 var holds: FirstPersonArms.Hold  # how that hand is on this rifle's handguard, or the grip under it
 ## How much higher he takes a shorter magazine (m).
 const MAG_UP := {"mag_short": 0.045}
@@ -85,7 +83,6 @@ var _kick := Vector3.ZERO
 var _kick_v := Vector3.ZERO
 var _rounds := 0
 var _breath := 0.0
-var _seated := false  # (this change of magazine) the new one has gone home
 var lean := 0.0  # -1 .. 1, how he's stepping sideways (right is positive), as the view eases it
 ## The clear glass of his sight: where its middle is on the rifle, and its edge
 ## about that (`_outline`).
@@ -180,7 +177,7 @@ func _real_arms(team: int, look: SkinnedRifleman) -> void:
 	_ready_grip = FirstPersonArms.hold(rifle + " ready")
 	_opened = FirstPersonArms.hold("open").mirrored()
 	holds = FirstPersonArms.hold(rifle + " guard")
-	_on_magazine = FirstPersonArms.hold("shell" if carried == "shotgun" else rifle + " magazine")
+	on_magazine = FirstPersonArms.hold("shell" if carried == "shotgun" else rifle + " magazine")
 	trigger_arm.take(_ready_grip)
 	support.take(holds)
 
@@ -271,6 +268,7 @@ func _real_carbine() -> void:
 	muzzle = ViewmodelRifle.M4_MUZZLE
 	_real_poses()
 	_fit("m4", ViewmodelRifle.M4_SIGHTS, ViewmodelRifle.M4_MUZZLES, ViewmodelRifle.M4_LAMP)
+	change = RifleReload.new(self, false)
 
 
 ## The AKM in the character's hands: its grip under the trigger hand, its lower
@@ -286,6 +284,7 @@ func _real_akm() -> void:
 	muzzle = ViewmodelRifle.AKM_MUZZLE
 	_real_poses()
 	_fit("akm", ViewmodelRifle.AKM_SIGHTS, ViewmodelRifle.AKM_MUZZLES, ViewmodelRifle.AKM_LAMP)
+	change = RifleReload.new(self, true)
 
 
 ## The pump shotgun: his other hand on the pump, a ring to look through.
@@ -309,12 +308,10 @@ func _real_shotgun() -> void:
 ## How the character's arms carry a rifle, kept so the cut ends of his sleeves
 ## (at the elbows) stay below the edge of the view: low at his right hip, turned
 ## in so the receiver shows its side and the muzzle is on the middle of the
-## view; across him and low to run; brought up in front of him, muzzle high and
-## the magazine toward his other hand, to change it; thrust out for a stroke with the butt.
+## view; across him and low to run; thrust out for a stroke with the butt.
 func _real_poses() -> void:
 	hip_pose = [Vector3(0.15, -0.31, -0.38), Vector3(0.05, 0.2, -0.06)]
 	sprint_pose = [Vector3(0.21, -0.37, -0.40), Vector3(-0.3, 0.45, 0.25)]
-	reload_dip = [Vector3(-0.07, 0.1, -0.05), Vector3(0.3, 0.12, -0.5)]
 	jab_pose = [Vector3(0.03, -0.06, -0.12), Vector3(-0.05, 0.05, 0.15)]
 
 
@@ -369,7 +366,7 @@ func fired(jump := 1.0, aim := 0.0) -> void:
 	_since = 0.0
 	var off := sin(float(_rounds) * 2.4)
 	_kick_v += Vector3(1.5, 1.7 + 0.35 * sin(float(_rounds) * 4.1), off * 1.5) * jump * lerpf(HIP_KICK, 1.0, aim)
-	flash.fired(aim, _eye(), gun.transform)
+	flash.fired(aim, eye(), gun.transform)
 	if pump != null:
 		pump.fired()  # (its empty comes out as he hauls the pump back)
 	else:
@@ -378,7 +375,7 @@ func fired(jump := 1.0, aim := 0.0) -> void:
 
 ## The empty out of the port, from the rifle as it is now.
 func throw_case() -> void:
-	flash.throw_case(_eye(), gun.transform, _port, 0.62 if pump != null else 1.0)
+	flash.throw_case(eye(), gun.transform, _port, 0.62 if pump != null else 1.0)
 
 
 ## A knock to the rifle from his own hands: back, up and round (m/s, rad/s).
@@ -387,7 +384,7 @@ func jolt(by: Vector3) -> void:
 
 
 ## His eye in the world: the rifle's frame at full size, for what leaves the rifle.
-func _eye() -> Transform3D:
+func eye() -> Transform3D:
 	return global_transform.orthonormalized() if is_inside_tree() else Transform3D.IDENTITY
 
 
@@ -440,28 +437,18 @@ func pose(dt: float, aim: float, sprint: float, reload: float, step: float, stri
 	rot = rot.lerp(Vector3.ZERO, aim)
 	at = at.lerp(sprint_pose[0], sprint)
 	rot = rot.lerp(sprint_pose[1], sprint)
-	if reload >= 0.0:
-		# rolled to bring the magazine well round to his other hand, held
-		# there while it's changed, and back once it's home
+	if reload >= 0.0 and change == null:
 		var dip := smoothstep(0.0, 0.18, reload) * (1.0 - smoothstep(0.76, 0.93, reload))
 		at += reload_dip[0] * dip
 		rot += reload_dip[1] * dip
-		# (while his other hand is down at his pouches the rifle isn't held
-		# still for it: tipped up to see into the well, and settling back)
-		var seek := smoothstep(0.22, 0.38, reload) * (1.0 - smoothstep(0.44, 0.62, reload))
-		at += Vector3(-0.006, 0.014, 0.012) * seek
-		rot += Vector3(0.07, 0.035, 0.11) * seek
-		if _racks:
-			var over := smoothstep(0.64, 0.74, reload) * (1.0 - smoothstep(0.89, 1.0, reload))
-			# (what the magazine turned it by, it keeps till the bolt is home)
-			at += reload_dip[0] * (over - dip) * over + RACK_ROLL[0] * over
-			rot += reload_dip[1] * (over - dip) * over + RACK_ROLL[1] * over
 	if pump != null:
 		var turned := pump.turn(dt)
 		at += turned[0] * (1.0 - aim * 0.7)
 		rot += turned[1] * (1.0 - aim * 0.7)
-	else:
-		_change_magazine(reload)
+	elif change != null:
+		var turned := change.turn(reload)
+		at += turned[0]
+		rot += turned[1]
 	at = at.lerp(LOWERED[0], lowered)
 	rot = rot.lerp(LOWERED[1], lowered)
 	at += jab_pose[0] * jab
@@ -499,9 +486,11 @@ func pose(dt: float, aim: float, sprint: float, reload: float, step: float, stri
 	rot.z -= lean * 0.045 * (1.0 - aim * 0.75)
 	at.x -= lean * 0.008 * (1.0 - aim)
 	gun.transform = Transform3D(Basis.from_euler(rot), at)
+	if change != null:
+		change.work(reload, reload_time)
 	_work(dt, reload, aim)
-	flash.going = _eye().basis * _going if _going != Vector3.INF else Vector3.ZERO
-	flash.step(dt, _eye(), gun.transform)
+	flash.going = eye().basis * _going if _going != Vector3.INF else Vector3.ZERO
+	flash.step(dt, eye(), gun.transform)
 	light.light_energy = 0.0 if quiet else flash.brightness * lerpf(2.0, 0.4, aim)
 
 
@@ -518,9 +507,9 @@ func _work(dt: float, reload: float, aim: float) -> void:
 		bolt.position.z = pump.back * ViewmodelRifle.PUMP_BACK
 	elif bolt != null:
 		var back := ViewmodelRifle.bolt_at(_since, interval)
-		if empty and stays_open and reload < CATCH:
+		if empty and stays_open and (change == null or change.bolt_waits()):
 			back = maxf(back, smoothstep(0.0, 0.02, _since))
-		bolt.position.z = maxf(back * ViewmodelRifle.BOLT_BACK, _drawn * RACK_BACK)
+		bolt.position.z = maxf(back * ViewmodelRifle.BOLT_BACK, change.drawn * RifleReload.BOLT_DRAWN if change != null else 0.0)
 	if trigger != null:
 		_pull = move_toward(_pull, 1.0 if pulled else 0.0, dt / 0.04)
 		var turn := Basis(Vector3.RIGHT, -_pull * ViewmodelRifle.TRIGGER_PULL)
@@ -530,10 +519,10 @@ func _work(dt: float, reload: float, aim: float) -> void:
 			var wanted := reload < 0.0 and (pump == null or not pump.busy()) and (pulled or aim > 0.4 or _since < ON_TRIGGER)
 			_on_trigger = move_toward(_on_trigger, 1.0 if wanted else 0.0, dt / (0.05 if pulled else 0.16))
 			var one := _ready_grip.toward(_grips, smoothstep(0.0, 1.0, _on_trigger))
-			if _hooked > 0.0:
-				one = one.toward(FirstPersonArms.hold("akm bolt"), _hooked)
-			if _let_go > 0.0:
-				one = one.toward(_opened, _let_go)
+			if change != null and change.hooked > 0.0:
+				one = one.toward(FirstPersonArms.hold("akm bolt"), change.hooked)
+			if change != null and change.let_go > 0.0:
+				one = one.toward(_opened, change.let_go)
 			trigger_arm.bend(one, _pull * _on_trigger)
 
 
@@ -545,108 +534,6 @@ func glass() -> PackedVector3Array:
 	return out
 
 
-## Its way through a change of magazine: [how far through, how far off the
-## magazine's place, how much of the way there from the handguard, how open the
-## hand is]. Down and away with the old one, up with the next, a push to seat
-## it, a slap at the bolt catch above, and back.
-const CHANGE := [
-	[0.0, Vector3.ZERO, 0.0, 0.0],
-	[0.09, Vector3(-0.03, -0.01, 0.0), 0.5, 0.85],
-	[0.17, Vector3.ZERO, 1.0, 0.0],
-	[0.22, Vector3(0.0, -0.07, -0.01), 1.0, 0.0],
-	[0.36, Vector3(-0.1, -0.42, 0.06), 1.0, 0.0],
-	[0.46, Vector3(-0.1, -0.44, 0.06), 1.0, 0.0],
-	[0.6, Vector3(0.0, -0.09, -0.012), 1.0, 0.0],
-	[0.67, Vector3.ZERO, 1.0, 0.0],
-	[0.7, Vector3.ZERO, 1.0, 0.1],
-	[0.79, Vector3(-0.025, 0.07, 0.02), 1.0, 0.9],
-	[0.88, Vector3(-0.03, -0.01, 0.0), 0.6, 0.8],
-	[1.0, Vector3.ZERO, 0.0, 0.0],
-]
-## And the end of it on a rifle with no catch to slap (the AKM): straight back
-## to the handguard, to hold the rifle while the other hand draws the bolt.
-const NO_CATCH := [
-	[0.7, Vector3.ZERO, 1.0, 0.1],
-	[0.74, Vector3(-0.03, -0.02, 0.0), 0.85, 0.85],
-	[0.79, Vector3(-0.025, -0.02, 0.0), 0.25, 0.7],
-	[0.83, Vector3.ZERO, 0.0, 0.0],
-	[1.0, Vector3.ZERO, 0.0, 0.0],
-]
-const TAKEN := 0.17  # when he has hold of the old magazine
-const HOME := 0.67  # and when the new one is in
-const CATCH := 0.79  # and when he lets the bolt go on it
-
-
-## His other hand and the magazine, `reload` of the way through changing it
-## (-1: he isn't).
-func _change_magazine(reload: float) -> void:
-	if support == null:
-		return
-	magazine.transform = Transform3D.IDENTITY
-	if not stays_open:
-		_rack(reload)
-	if reload < 0.0:
-		support.take(holds)
-		_seated = false
-		return
-	support.transform = _change_at(reload)
-	support.bend(_fingers_at(reload))
-	if reload > TAKEN and reload < HOME:
-		magazine.transform = support.transform * _magazine_hand().affine_inverse()
-	elif reload >= HOME and not _seated:
-		# (the heel of his hand sends it home: the rifle jumps)
-		_seated = true
-		_kick_v += Vector3(0.0, 0.5, 0.35)
-
-
-## The AKM's bolt doesn't wait for a new magazine as the M4's does: after an
-## empty one the rifle is rolled over to show its right side, and his trigger
-## hand opens, comes off the grip and round outside the rifle to the bolt's
-## handle, draws it back, lets it fly and goes back the same way. [How far
-## through, how far off its place on the handle, how much of the way there from
-## the grip, how far his fingers are hooked for it, how far back the bolt is
-## held, how open his hand is].
-const RACK := [
-	[0.65, Vector3.ZERO, 0.0, 0.0, 0.0, 0.0],
-	[0.69, Vector3(0.045, -0.01, 0.035), 0.0, 0.0, 0.0, 1.0],
-	[0.74, Vector3(0.075, 0.0, 0.03), 0.6, 0.6, 0.0, 0.5],
-	[0.78, Vector3(0.012, 0.0, -0.022), 1.0, 0.9, 0.0, 0.1],
-	[0.795, Vector3.ZERO, 1.0, 1.0, 0.0, 0.0],
-	[0.805, Vector3.ZERO, 1.0, 1.0, 0.0, 0.0],
-	[0.86, Vector3(0.0, 0.0, RACK_BACK), 1.0, 1.0, 1.0, 0.0],
-	[0.875, Vector3(0.025, 0.004, RACK_BACK + 0.016), 1.0, 0.9, 0.0, 0.2],
-	[0.92, Vector3(0.07, -0.01, 0.05), 0.35, 0.3, 0.0, 0.7],
-	[0.955, Vector3(0.03, -0.005, 0.025), 0.0, 0.0, 0.0, 0.8],
-	[0.985, Vector3.ZERO, 0.0, 0.0, 0.0, 0.0],
-]
-const RACK_BACK := 0.075
-## How the rifle is turned for it, off where he holds it to change the
-## magazine: [how far it's moved, how far it's turned].
-const RACK_ROLL := [Vector3(-0.03, -0.03, 0.0), Vector3(-0.12, 0.12, 0.85)]
-
-
-func _rack(reload: float) -> void:
-	if reload < 0.0:
-		_racks = false
-	elif empty:
-		_racks = true
-	_drawn = 0.0
-	_hooked = 0.0
-	_let_go = 0.0
-	trigger_arm.transform = _grips.at
-	if not _racks or reload <= float(RACK[0][0]) or reload >= float(RACK[-1][0]):
-		return
-	var i := 1
-	while reload > float(RACK[i][0]):
-		i += 1
-	var u := smoothstep(float(RACK[i - 1][0]), float(RACK[i][0]), reload)
-	_drawn = lerpf(RACK[i - 1][4], RACK[i][4], u)
-	_hooked = lerpf(RACK[i - 1][3], RACK[i][3], u)
-	_let_go = lerpf(RACK[i - 1][5], RACK[i][5], u)
-	var hook := FirstPersonArms.hold("akm bolt")
-	trigger_arm.transform = between(_grips.at, hook.at, lerpf(RACK[i - 1][2], RACK[i][2], u), (RACK[i - 1][1] as Vector3).lerp(RACK[i][1], u))
-
-
 ## A hand `much` of the way from one place to another, `off` it: the hollow of
 ## its palm goes straight there, the hand turning about it as it goes.
 static func between(from: Transform3D, to: Transform3D, much: float, off := Vector3.ZERO) -> Transform3D:
@@ -655,33 +542,11 @@ static func between(from: Transform3D, to: Transform3D, much: float, off := Vect
 	return Transform3D(turn, palm - turn * FirstPersonArms.PALM)
 
 
-## The two steps of its way it's between that far through, and how far from the
-## one to the other.
-func _change_step(reload: float) -> Array:
-	var way: Array = CHANGE
-	if not stays_open and reload > float(NO_CATCH[0][0]):
-		way = NO_CATCH
-	var i := 1
-	while i < way.size() - 1 and reload > float(way[i][0]):
-		i += 1
-	return [way[i - 1], way[i], smoothstep(float(way[i - 1][0]), float(way[i][0]), reload)]
+## Where his other hand is on this rifle's magazine.
+func magazine_hand() -> Transform3D:
+	return on_magazine.at.translated(Vector3(0.0, _mag_up, 0.0))
 
 
-## Where his other hand is that far through.
-func _change_at(reload: float) -> Transform3D:
-	var now := _change_step(reload)
-	var u: float = now[2]
-	return between(holds.at, _magazine_hand(), lerpf(now[0][2], now[1][2], u), (now[0][1] as Vector3).lerp(now[1][1], u))
-
-
-## And how its fingers are: they open as it leaves one thing and close on the next.
-func _fingers_at(reload: float) -> FirstPersonArms.Hold:
-	var now := _change_step(reload)
-	var u: float = now[2]
-	var one := holds.toward(_on_magazine, lerpf(now[0][2], now[1][2], u))
-	return one.toward(FirstPersonArms.hold("open"), lerpf(now[0][3], now[1][3], u))
-
-
-## Where his hand is on this rifle's magazine.
-func _magazine_hand() -> Transform3D:
-	return _on_magazine.at.translated(Vector3(0.0, _mag_up, 0.0))
+## And his trigger hand on its grip.
+func grip_at() -> Transform3D:
+	return _grips.at

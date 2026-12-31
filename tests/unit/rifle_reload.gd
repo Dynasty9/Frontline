@@ -1,0 +1,77 @@
+extends UnitTest
+## Changing a rifle's magazine in the player's own hands (RifleReload): two
+## ways to do it on each rifle, every blow heard once and in order, both hands
+## back where they were, and no longer over it than the host allows.
+
+
+func _hands(weapon: String, empty: bool) -> CommanderHands:
+	var h := CommanderHands.make(0, weapon)
+	add_child(h)
+	h.empty = empty
+	h.pose(0.016, 0.0, 0.0, -1.0, 0.0, 0.0, Vector2.ZERO)
+	return h
+
+
+## One change from end to end at 60 frames a second: what was heard, in order.
+func _through(h: CommanderHands, w: Dictionary) -> Array[String]:
+	var heard: Array[String] = []
+	h.change.sounded.connect(func(what: String) -> void: heard.append(what))
+	h.reload_time = RifleReload.time(w, h.empty)
+	var frames := ceili(h.reload_time * 60.0)
+	var before := h.support.transform.origin
+	var fastest := 0.0
+	for i in frames:
+		h.pose(1.0 / 60.0, 0.0, 0.0, float(i) / frames, 0.0, 0.0, Vector2.ZERO)
+		fastest = maxf(fastest, before.distance_to(h.support.transform.origin))
+		before = h.support.transform.origin
+	check(fastest < 0.14, "his hand never jumps (%.3f m in a frame)" % fastest)
+	return heard
+
+
+func test_each_blow_is_heard_once_and_in_order() -> void:
+	if not FirstPersonArms.has():
+		return  # (not in this build: the simple hands)
+	for row: Array in [
+		["rifle", false, ["own_mag_out", "own_mag_in"]],
+		["rifle", true, ["own_mag_out", "own_mag_in", "own_bolt_drop"]],
+		["ak", false, ["own_mag_out", "own_mag_in"]],
+		["ak", true, ["own_mag_out", "own_mag_in", "own_charge_back", "own_charge_home"]],
+	]:
+		var h := _hands(row[0], row[1])
+		var says := "%s, %s" % [row[0], "empty" if row[1] else "rounds left"]
+		var heard := _through(h, Defs.WEAPONS[row[0]])
+		check(heard.count("own_mag_drop") == (1 if row[1] else 0), "%s: only an empty one is let fall (%s)" % [says, heard])
+		heard.erase("own_mag_drop")
+		check(heard == Array(row[2], TYPE_STRING, "", null), "%s: %s" % [says, heard])
+		h.empty = false
+		h.pose(0.016, 0.0, 0.0, -1.0, 0.0, 0.0, Vector2.ZERO)
+		check(h.support.transform.is_equal_approx(h.holds.at), "%s: his hand is back on the handguard" % says)
+		check(h.trigger_arm.transform.is_equal_approx(h.grip_at()), "%s: and the other on the grip" % says)
+		check(h.magazine.transform == Transform3D.IDENTITY and h.magazine.visible and not h.change.old.visible, "%s: one magazine, in the rifle" % says)
+		h.free()
+
+
+## The M4's bolt stays back on an empty magazine till he slaps the catch; the
+## AKM's is shut till he hauls it back.
+func test_the_bolt_goes_home_on_the_new_magazine() -> void:
+	if not FirstPersonArms.has():
+		return
+	var m4 := _hands("rifle", true)
+	m4.pose(1.0, 0.0, 0.0, 0.6, 0.0, 0.0, Vector2.ZERO)
+	check(m4.bolt.position.z > 0.05, "held back till the slap")
+	m4.pose(1.0, 0.0, 0.0, 0.7, 0.0, 0.0, Vector2.ZERO)
+	near(m4.bolt.position.z, 0.0, 0.001, "and home after it")
+	m4.free()
+	var akm := _hands("ak", true)
+	akm.pose(1.0, 0.0, 0.0, 0.5, 0.0, 0.0, Vector2.ZERO)
+	near(akm.bolt.position.z, 0.0, 0.001, "an AKM's bolt doesn't wait")
+	akm.pose(1.0, 0.0, 0.0, 0.76, 0.0, 0.0, Vector2.ZERO)
+	near(akm.bolt.position.z, RifleReload.BOLT_DRAWN, 0.002, "he hauls it all the way back")
+	akm.free()
+
+
+func test_quicker_with_rounds_left() -> void:
+	for weapon: String in ["rifle", "ak"]:
+		var w: Dictionary = Defs.WEAPONS[weapon]
+		check(RifleReload.time(w, false) < RifleReload.time(w, true) - 0.3, "%s: quicker with one up the spout" % weapon)
+		check(RifleReload.time(w, true) <= float(w.reload), "%s: and empty, no longer than any rifleman's" % weapon)

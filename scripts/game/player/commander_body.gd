@@ -212,6 +212,8 @@ static func _use_weapon(s: Soldier, inp: PilotInput, moved: bool) -> void:
 		s.load_stop = true  # (that shell and no more)
 	if inp.has(PilotInput.MISSILE) and s.reload_t <= 0.0 and s.mag < int(w.mag):
 		s._start_reload()
+		if s.reload_t > 0.0 and s.load_step == ShellLoad.Step.NONE:
+			s.reload_t = RifleReload.time(w, s.mag <= 0)  # (quicker with one still up the spout: no bolt to work)
 	if inp.has(PilotInput.MELEE) and world.time >= s.melee_cd and s.reload_t <= 0.0:
 		# the butt of his rifle at the man in front of him (a swing at the air
 		# if there's no one): Combat.melee_hit lands it as the stroke ends
