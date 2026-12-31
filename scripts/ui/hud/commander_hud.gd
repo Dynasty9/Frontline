@@ -141,7 +141,8 @@ func draw_hud(ci: CanvasItem, size: Vector2) -> void:
 	part_heading(ci, size)
 	if aloft:
 		_draw_landing(ci, size)
-		_draw_descent(ci, part_console(ci, size))
+		# (light: his own hands and the ground he lands on are behind it)
+		_draw_descent(ci, part_console(ci, size, false, 0.42))
 		_draw_vitals(ci, size)
 	else:
 		_draw_corners(ci, size)

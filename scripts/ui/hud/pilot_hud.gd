@@ -227,10 +227,11 @@ func part_scrim(ci: CanvasItem, size: Vector2, h: float, most := 0.86) -> void:
 
 ## The console along the bottom: its scrim, and the room between the identity
 ## block and the scope for a family's dials and readouts (returned). A rule
-## runs along the top of that room, ticked at its ends.
-func part_console(ci: CanvasItem, size: Vector2, with_scope := false) -> Rect2:
+## runs along the top of that room, ticked at its ends. `ink`: how dark the
+## scrim gets, less where there is something to see behind it.
+func part_console(ci: CanvasItem, size: Vector2, with_scope := false, ink := 0.86) -> Rect2:
 	var h := CONSOLE_H * k
-	part_scrim(ci, size, h * (1.75 if with_scope else 1.35))
+	part_scrim(ci, size, h * (1.75 if with_scope else 1.35), ink)
 	var x0 := SIDE_W * k
 	var x1 := size.x - (SIDE_W if with_scope else MARGIN) * k
 	var top := size.y - h + 18.0 * k
