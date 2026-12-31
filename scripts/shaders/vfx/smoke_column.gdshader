@@ -19,7 +19,8 @@ uniform vec3 wind = vec3(0.92, 0.0, 0.38);
 // much it broadens for each metre up, w how far the wind has it over at its top
 instance uniform vec4 form = vec4(26.0, 1.0, 0.2, 18.0);
 // what is up of it (m from the fire): x its foot, once the fire is out, y its
-// head, while it is still climbing, z how far it has climbed since it was lit
+// head, while it is still climbing, z how far it has climbed since it was lit,
+// w the way it pours out of a window before it climbs (radians + 10; 0: it isn't in one)
 instance uniform vec4 reach = vec4(0.0, 100.0, 0.0, 0.0);
 instance uniform vec4 young = vec4(0.03, 0.03, 0.03, 1.0); // (linear) as it leaves the fire; a: how thick
 instance uniform vec4 old = vec4(0.1, 0.1, 0.1, 1.0); // as it thins; a: how much is left up there
@@ -28,6 +29,7 @@ instance uniform float seed = 0.0;
 varying vec3 v_world;
 varying flat vec3 v_eye; // the eye, in the column's own frame
 varying flat vec3 v_sun;
+varying flat vec2 v_out; // how far out of its window it comes, in the column's frame
 varying flat vec4 v_lamp; // the strongest flash or lamp by it, and how far it reaches
 varying flat vec3 v_lamp_col;
 varying flat vec2 v_steps; // how fine and how many
@@ -56,14 +58,14 @@ vec3 outward(vec3 p) {
 }
 
 float girth(float h) {
-	return form.y * mix(0.75, 1.0, smoothstep(0.0, form.y * 1.5, h)) + form.z * h;
+	return form.y * mix(reach.w > 0.0 ? 0.5 : 0.75, 1.0, smoothstep(0.0, form.y * 1.5, h)) + form.z * h;
 }
 
 // where its middle is at a height: bent over by the wind, and snaking a little
 vec2 middle(float h) {
 	float u = h / form.x;
 	float turn = (h - reach.z) * 0.16 + seed * 40.0;
-	return vec2(form.w * u * sqrt(u) + (sin(turn) + 0.5 * sin(turn * 2.3 + 1.7)) * h * 0.035,
+	return v_out * smoothstep(-0.1, 0.9, h) + vec2(form.w * u * sqrt(u) + (sin(turn) + 0.5 * sin(turn * 2.3 + 1.7)) * h * 0.035,
 		(sin(turn * 0.83 + 2.0) + 0.5 * sin(turn * 1.9)) * h * 0.045);
 }
 
@@ -97,13 +99,14 @@ float girdle(float far2) {
 
 void vertex() {
 	vec3 origin = MODEL_MATRIX[3].xyz;
+	v_out = reach.w > 0.0 ? inward(vec3(cos(reach.w - 10.0), 0.0, sin(reach.w - 10.0)) * 0.76).xz : vec2(0.0);
 	float top = min(form.x, reach.y);
 	// A box pulled over the way the smoke leans, narrow at its foot: upright, more
 	// than half of what it covered was clear sky, searched for nothing. (The
 	// smoke hangs a little under the straight line from foot to head.)
 	float spare = top * 0.09;
-	float foot = girth(0.0) * 1.4 + spare * 0.5 + 0.3;
-	float head = girth(top) * 1.4 + spare;
+	float foot = girth(0.0) * 1.4 + spare * 0.5 + 0.3 + length(v_out);
+	float head = girth(top) * 1.4 + spare + length(v_out);
 	float over = form.w * (top / form.x) * sqrt(top / form.x);
 	float up = VERTEX.y + 0.5;
 	float side = VERTEX.x * 2.0;
@@ -138,8 +141,8 @@ void fragment() {
 	// from where the eye's line comes into the box, to the first solid thing in it
 	float top = min(form.x, reach.y);
 	float wide = girth(top) * 1.4;
-	vec3 low = vec3(-form.y * 1.6 - top * 0.09, -0.3, -wide - top * 0.09);
-	vec3 high = vec3(middle(top).x + wide + top * 0.09, top, wide + top * 0.09);
+	vec3 low = vec3(-form.y * 1.6 - top * 0.09, -0.3, -wide - top * 0.09) - vec3(abs(v_out.x), 0.0, abs(v_out.y));
+	vec3 high = vec3(middle(top).x + wide + top * 0.09, top, wide + top * 0.09 + abs(v_out.y));
 	vec3 over = 1.0 / (ray + vec3(equal(ray, vec3(0.0))) * 1e-5);
 	vec3 near3 = min((low - eye) * over, (high - eye) * over);
 	float t = max(max(near3.x, max(near3.y, near3.z)), 0.0);

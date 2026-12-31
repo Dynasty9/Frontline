@@ -2447,8 +2447,14 @@ func _window_fires_view() -> void:
 			wf.set_meta(&"unlit", true)
 			world.fx.vfx.add_child(wf)
 			wf.global_transform = Transform3D(Basis(Vector3.UP, st.yaw), st.to_global(Vector3(0, sill, 0.26)))
-			# (its smoke rolls up past the eaves, not through them and out of the tiles)
-			(wf.get_node(^"Smoke") as Node3D).position += Vector3(0, gap.end.y - sill - 0.35, 0.7)
+			# (its smoke rolls out from under the head of the window and up past the
+			# eaves, not through them and out of the tiles)
+			var smoke: Node3D = wf.get_node(^"Smoke")
+			if smoke is SmokeColumn:
+				smoke.position = Vector3(0, gap.end.y - sill - 0.45, -0.06)
+				(smoke as SmokeColumn).out_of = Basis(Vector3.UP, st.yaw).z
+			else:
+				smoke.position += Vector3(0, gap.end.y - sill - 0.35, 0.7)
 			_window_fires.append(wf)
 			if st._blaze == null:
 				st._blaze = WindowBlaze.new(gap, world.fx.vfx.noise_tex)

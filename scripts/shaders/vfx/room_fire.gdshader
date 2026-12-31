@@ -35,7 +35,7 @@ void fragment() {
 		float broad = texture(noise_tex, at * 0.5).r;
 		float fine = texture(noise_tex, at * 1.7 + broad * 0.15).g;
 		float body = broad * 0.62 + fine * 0.38;
-		float sill = mix(0.69, 0.56, burn) + 0.1 * up;
+		float sill = mix(0.66, 0.46, burn) + 0.2 * up;
 		float tongue = smoothstep(sill, sill + 0.14, body) * burn;
 		float heart = smoothstep(sill + 0.08, sill + 0.26, body);
 		vec3 flame = mix(vec3(0.85, 0.16, 0.012), vec3(2.4, 1.0, 0.17), heart);
@@ -43,7 +43,7 @@ void fragment() {
 		fire = max(fire, tongue);
 		seen *= 1.0 - tongue * 0.8;
 		float smoke = 0.3 + 0.3 * up;
-		color += (vec3(0.010, 0.009, 0.008) + vec3(0.30, 0.055, 0.006) * burn * swell * (1.0 - up) * (0.4 + broad)) * smoke * seen;
+		color += (vec3(0.010, 0.009, 0.008) + vec3(0.16, 0.034, 0.005) * burn * swell * (1.0 - up) * (0.4 + broad)) * smoke * seen;
 		seen *= 1.0 - smoke;
 	}
 	color += vec3(0.008, 0.007, 0.006) * seen;

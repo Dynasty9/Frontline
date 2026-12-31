@@ -34,6 +34,12 @@ var emitting := false:
 		emitting = on
 		set_process(true)
 
+## The way it pours out of a window before it goes up (world, along the ground);
+## zero for a fire in the open.
+var out_of := Vector3.ZERO:
+	set(way):
+		out_of = way
+		_climbed()
 var _way: Dictionary
 var _look: Dictionary
 var _tall := 26.0
@@ -134,4 +140,4 @@ func _go(dt: float) -> void:
 
 
 func _climbed() -> void:
-	set_instance_shader_parameter(&"reach", Vector4(_foot, _head, _gone, 0.0))
+	set_instance_shader_parameter(&"reach", Vector4(_foot, _head, _gone, 0.0 if out_of == Vector3.ZERO else atan2(out_of.z, out_of.x) + 10.0))
