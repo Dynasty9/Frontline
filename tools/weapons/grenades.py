@@ -26,7 +26,7 @@ FINISHES = {
     "zinc": {"colour": (0.20, 0.20, 0.19), "metal": 0.8, "bare": 1.0, "rough": 0.46, "worn": (0.50, 0.49, 0.47), "wear": 0.9, "grain": 0.10},
     "lever": {"colour": (0.080, 0.088, 0.044), "metal": 0.0, "bare": 1.0, "rough": 0.46, "worn": (0.42, 0.41, 0.39), "wear": 1.0, "grain": 0.05},
     "steel": {"colour": (0.36, 0.35, 0.33), "metal": 1.0, "bare": 1.0, "rough": 0.32, "worn": (0.60, 0.58, 0.55), "wear": 0.8, "grain": 0.04},
-    "yellow": {"colour": (0.62, 0.40, 0.030), "metal": 0.0, "bare": 0.0, "rough": 0.55, "worn": (0.30, 0.22, 0.05), "wear": 0.6, "grain": 0.0, "dirt": 0.3},
+    "yellow": {"colour": (0.62, 0.40, 0.030), "metal": 0.0, "bare": 0.0, "rough": 0.55, "worn": (0.30, 0.22, 0.05), "wear": 0.25, "grain": 0.0, "dirt": 0.3},
     "white": {"colour": (0.50, 0.49, 0.44), "metal": 0.0, "bare": 0.0, "rough": 0.6, "worn": (0.2, 0.2, 0.18), "wear": 0.6, "grain": 0.0, "dirt": 0.3},
 }
 
@@ -95,7 +95,7 @@ def lettered(words, size, about, up, radius, material):
         lift = -v.co.x - radius
         ring = math.sqrt(max(radius**2 - v.co.z**2, 1e-6))
         a = v.co.y / ring + math.radians(about)
-        out = (radius + max(lift, 0.0) + 0.00004) / radius
+        out = (radius + max(lift, 0.0) + 0.00020) / radius
         v.co = Vector((-ring * math.cos(a) * out, -ring * math.sin(a) * -1 * out, v.co.z * out))
     return ob
 
