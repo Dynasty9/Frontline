@@ -335,6 +335,7 @@ func _cast_lighter(node: MultiMeshInstance3D, transforms: Array, colors: Array) 
 		caster.multimesh = mm
 		caster.material_override = node.material_override
 		caster.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+		caster.gi_mode = GeometryInstance3D.GI_MODE_DISABLED  # (what it stands in for is there already)
 		caster.visibility_range_end = node.visibility_range_end
 		caster.visibility_range_end_margin = node.visibility_range_end_margin
 		caster.visibility_range_fade_mode = node.visibility_range_fade_mode

@@ -175,6 +175,7 @@ func _take() -> void:
 	c.node.custom_aabb = chunk.custom_aabb
 	c.node.position = chunk.position
 	c.node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+	c.node.gi_mode = GeometryInstance3D.GI_MODE_DISABLED  # (what it stands in for is there already)
 	c.node.set_meta(&"shadow_proxy", true)
 	add_child(c.node)
 	chunk.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
