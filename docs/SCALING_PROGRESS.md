@@ -5826,3 +5826,76 @@ frames, the timers' own cost included): placing the capsules 215, laying out
 the cells 84, filling them 55, gathering the men near the camera (every
 quarter second) 122, sending the arrays 27. The layout and fill, and the
 gathering's walk over every man, are what is left.
+
+## The men under the ground's shade found from their rows (31 December 2026)
+
+Four times a second the shade under men and vehicles (`UnitShade._gather`)
+walked every man in script to find those who could stand in its grid: whether
+he was still there, where he stood, whether he was gone, dead, indoors or
+riding. Most of an army is off the grid, so most of that walk turned men away.
+The men inside the grid (and its margin), still there, neither gone, dead nor
+hidden, and not riding, are now found from their rows in one native call
+(`SoldierBody.shade_near`), in the army's order; the script looks only at
+them, for the ground under them and their distance from the camera, as
+before. Test: `unit_shade.gd`
+(`test_the_men_gathered_from_their_rows_are_the_scripts`: 400 men of every
+life, some gone, riding, up on a roof or exactly on the grid's margin, over
+three grids: the very men the script's walk found, in the same order, with
+the same rows).
+
+Main and this in turn, three rounds (2-core cloud VM, 8 GB, Godot 4.8, native
+extension built with the installed stable cargo and the same library for
+both, dummy renderer under a virtual display, 1920x1080, Low,
+`--scenario=stress --units=500 --stress-mode=combat --seed=3 --preset=low
+--perf-at=5 --perf-ticks=900`), the shade's own time (`unit_shade`), ms over
+about 1,100 frames:
+
+| | main | this |
+| --- | --- | --- |
+| unit_shade | 400.2, 402.4, 383.4 | 323.1, 331.3, 330.4 |
+
+Lower in all three: about 0.065 ms a frame less with 500 men (18% of the
+shade's time). Main-thread script time only, on the stand-in renderer: no GPU
+time or frame rate measured.
+
+Looked at the same day and left, ms over about 1,100 frames on main: the
+overlay's labels 1,677, speech 903, men on screen 742 and groups 583
+(`hud_overlay.gd`, changed by an open pull request), the men's frame 6,366 and
+the distant men 608 (`soldier_view_batch.gd`, likewise), the HUD 575
+(`hud.gd`, likewise), the order of battle 511 (of which drawing the sheet 154,
+its rows' states 84, gathering the men into squads 76, laying it out 75, most
+of that each squad's symbol), the camera 385, the atmosphere 302.
+## The order of battle keeps its squads while nobody changes squad (31 December 2026)
+
+Ten times a second the order of battle (`HudOrbat._squads_by_sid`) walked
+every man in the battle to put him in his squad, though in a fight men join,
+leave or change squad or side only now and then. A count bumped whenever one
+does (`Soldier.lineup_rev`: a man's squad or side set to something new, a man
+added to or taken off the battle's list) now says whether the last gathering
+still holds, and while it does the list keeps it: the same squads of the same
+men in the same order. Whether each squad is still in the fight, and what its
+row says, are worked out every time as before. Test: `orbat_rows.gd`
+(`test_the_kept_squads_are_a_fresh_gathering`: men moved between squads, out
+of any, over to the other side, killed, joining and leaving, for either side
+and both: every gathering a fresh walk's, in order).
+
+Main and this in turn, three rounds each (2-core cloud VM, 8 GB, Godot 4.8,
+native extension built with the installed stable cargo, the same library for
+both, dummy renderer under a virtual display, 1920x1080, Low,
+`--scenario=stress --units=500 --stress-mode=combat --seed=3 --preset=low
+--perf-at=5 --perf-ticks=900`), the list's own time (`roster drawing`), ms
+over 900 frames:
+
+| | main | this |
+| --- | --- | --- |
+| roster drawing | 501.1, 562.7, 587.0 | 437.6, 404.8, 497.7 |
+
+Lower in every pair: about 0.11 ms a frame less with 500 men (a fifth of the
+list's time). Main-thread script time only, on the stand-in renderer: no GPU
+time or frame rate measured.
+
+Where the list's time went on main (temporary timers, one run, ms over 900
+frames): the comparison 355 (gathering the men 102, laying out the lines 87,
+the rows on screen 100, which squads are alive 27), drawing the sheet when it
+changed about 190. The layout's squad symbols and the rows' states are what
+is left.

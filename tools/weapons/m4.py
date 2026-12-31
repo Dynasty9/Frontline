@@ -233,72 +233,72 @@ def fore_end():
                 rib.data.transform(turn)
     # a torch on the right rail, near the front, its lead run back along the top
     x, y = 0.0445, B + 0.0065
-    turned("torch", [(0.418, 0), (0.418, 0.0088), (0.4195, 0.0102), (0.431, 0.0102), (0.432, 0.0095), (0.470, 0.0095), (0.4755, 0.0128), (0.4765, 0.0134), (0.4955, 0.0134), (0.497, 0.0126), (0.497, 0.0112), (0.4935, 0.0108)], "alloy", x=x, y=y, sides=36)
-    turned("lens", [(0.4930, 0.0110), (0.4932, 0)], "glass", x=x, y=y, sides=36)
+    turned("torch", [(0.418, 0), (0.418, 0.0088), (0.4195, 0.0102), (0.431, 0.0102), (0.432, 0.0095), (0.470, 0.0095), (0.4755, 0.0128), (0.4765, 0.0134), (0.4955, 0.0134), (0.497, 0.0126), (0.497, 0.0112), (0.4935, 0.0108)], "alloy", part="torch", x=x, y=y, sides=36)
+    turned("lens", [(0.4930, 0.0110), (0.4932, 0)], "glass", part="torch", x=x, y=y, sides=36)
     for i in range(9):
-        turned("knurl", [(0.4355 + i * 0.0036, 0.0094), (0.4360 + i * 0.0036, 0.0100), (0.4375 + i * 0.0036, 0.0100), (0.4380 + i * 0.0036, 0.0094)], "alloy", x=x, y=y, sides=24)
-    box("torch_mount", (0.0325, 0.4500, B + 0.002), (0.0100, 0.0250, 0.0235), "alloy", bevel=0.0016)
-    turned("torch_screw", [(0, 0), (0, 0.0056), (0.0050, 0.0056), (0.0056, 0.0050), (0.0056, 0)], "steel", x=0.0325, y=0.4500, sides=18, along="y", at=B - 0.0145)
+        turned("knurl", [(0.4355 + i * 0.0036, 0.0094), (0.4360 + i * 0.0036, 0.0100), (0.4375 + i * 0.0036, 0.0100), (0.4380 + i * 0.0036, 0.0094)], "alloy", part="torch", x=x, y=y, sides=24)
+    box("torch_mount", (0.0325, 0.4500, B + 0.002), (0.0100, 0.0250, 0.0235), "alloy", part="torch", bevel=0.0016)
+    turned("torch_screw", [(0, 0), (0, 0.0056), (0.0050, 0.0056), (0.0056, 0.0050), (0.0056, 0)], "steel", part="torch", x=0.0325, y=0.4500, sides=18, along="y", at=B - 0.0145)
 
 
 def sights():
     """The holographic sight, and the folded iron sights before and behind it."""
     f0, f1 = 0.0760, 0.1720
-    base = side("holo_base", [(f0, TOP - 0.0035), (f0, TOP + 0.0200), (f0 + 0.0030, TOP + 0.0235), (0.1180, TOP + 0.0235), (0.1220, TOP + 0.0205), (f1 - 0.006, TOP + 0.0205), (f1, TOP + 0.0150), (f1, TOP - 0.0035)], 0.0360, "sight", bevel=0.0018, steps=3)
-    seat = front("seat", [(-0.0108, TOP - 0.01), (0.0108, TOP - 0.01), (0.0108, TOP + 0.0002), (-0.0108, TOP + 0.0002)], f0 - 0.01, f1 + 0.01, "sight")
+    base = side("holo_base", [(f0, TOP - 0.0035), (f0, TOP + 0.0200), (f0 + 0.0030, TOP + 0.0235), (0.1180, TOP + 0.0235), (0.1220, TOP + 0.0205), (f1 - 0.006, TOP + 0.0205), (f1, TOP + 0.0150), (f1, TOP - 0.0035)], 0.0360, "sight", part="holo", bevel=0.0018, steps=3)
+    seat = front("seat", [(-0.0108, TOP - 0.01), (0.0108, TOP - 0.01), (0.0108, TOP + 0.0002), (-0.0108, TOP + 0.0002)], f0 - 0.01, f1 + 0.01, "sight", part="holo")
     cut(base, seat)
     # the hood: a square-shouldered arch round the window, thick at its feet
     hood0, hood1 = 0.1010, 0.1430
     outer = [(-0.0235, TOP + 0.0120), (0.0235, TOP + 0.0120), (0.0235, TOP + 0.0480), (0.0205, TOP + 0.0545), (0.0150, TOP + 0.0575), (-0.0150, TOP + 0.0575), (-0.0205, TOP + 0.0545), (-0.0235, TOP + 0.0480)]
-    hood = front("hood", outer, hood0, hood1, "sight")
-    window = front("window", rounded(-0.0168, WINDOW0, 0.0168, WINDOW1, 0.0045), 0.05, 0.20, "sight")
-    slope = side("slope", [(hood1 - 0.0125, TOP + 0.07), (hood1 + 0.005, TOP + 0.030), (hood1 + 0.02, TOP + 0.07)], 0.08, "sight")
-    under = front("under", [(-0.0178, TOP + 0.0), (0.0178, TOP + 0.0), (0.0178, TOP + 0.0200), (-0.0178, TOP + 0.0200)], 0.05, 0.20, "sight")
+    hood = front("hood", outer, hood0, hood1, "sight", part="holo")
+    window = front("window", rounded(-0.0168, WINDOW0, 0.0168, WINDOW1, 0.0045), 0.05, 0.20, "sight", part="holo")
+    slope = side("slope", [(hood1 - 0.0125, TOP + 0.07), (hood1 + 0.005, TOP + 0.030), (hood1 + 0.02, TOP + 0.07)], 0.08, "sight", part="holo")
+    under = front("under", [(-0.0178, TOP + 0.0), (0.0178, TOP + 0.0), (0.0178, TOP + 0.0200), (-0.0178, TOP + 0.0200)], 0.05, 0.20, "sight", part="holo")
     cut(hood, window, slope, under)
     soften(hood, 0.0010, 3, 30)
     # inside it, the frame that holds the glass
-    frame = front("frame", rounded(-0.0170, WINDOW0 - 0.0002, 0.0170, WINDOW1 + 0.0002, 0.0046), 0.1165, 0.1200, "rubber")
-    cut(frame, front("frame_hole", rounded(-0.0156, WINDOW0 + 0.0012, 0.0156, WINDOW1 - 0.0012, 0.0036), 0.1, 0.14, "rubber"))
+    frame = front("frame", rounded(-0.0170, WINDOW0 - 0.0002, 0.0170, WINDOW1 + 0.0002, 0.0046), 0.1165, 0.1200, "rubber", part="holo")
+    cut(frame, front("frame_hole", rounded(-0.0156, WINDOW0 + 0.0012, 0.0156, WINDOW1 - 0.0012, 0.0036), 0.1, 0.14, "rubber", part="holo"))
     # screws in the hood's sides, the battery's cap, the two buttons, the lever that clamps it
     for s in (-1, 1):
         for f in (0.1085, 0.1300):
-            ob = turned("hood_screw", [(0.0232, 0), (0.0232, 0.0030), (0.0243, 0.0030), (0.0247, 0.0026), (0.0247, 0.0015), (0.0238, 0.0013), (0.0238, 0)], "steel", x=f, y=TOP + 0.0170, sides=20, along="x")
+            ob = turned("hood_screw", [(0.0232, 0), (0.0232, 0.0030), (0.0243, 0.0030), (0.0247, 0.0026), (0.0247, 0.0015), (0.0238, 0.0013), (0.0238, 0)], "steel", part="holo", x=f, y=TOP + 0.0170, sides=20, along="x")
             if s < 0:
                 mirrored(ob)
                 hs.made.remove(ob)
                 bpy.data.objects.remove(ob)
-    turned("battery", [(0.0165, 0), (0.0165, 0.0095), (0.0245, 0.0095), (0.0255, 0.0085), (0.0255, 0)], "sight", x=0.1575, y=TOP + 0.0090, sides=32, along="x")
+    turned("battery", [(0.0165, 0), (0.0165, 0.0095), (0.0245, 0.0095), (0.0255, 0.0085), (0.0255, 0)], "sight", part="holo", x=0.1575, y=TOP + 0.0090, sides=32, along="x")
     for i in range(14):
         a = math.tau * i / 14
-        rod("cap_grip", (0.0172, 0.1575 + 0.0095 * math.cos(a), TOP + 0.0090 + 0.0095 * math.sin(a)), (0.0240, 0.1575 + 0.0095 * math.cos(a), TOP + 0.0090 + 0.0095 * math.sin(a)), 0.0008, "sight", sides=6)
+        rod("cap_grip", (0.0172, 0.1575 + 0.0095 * math.cos(a), TOP + 0.0090 + 0.0095 * math.sin(a)), (0.0240, 0.1575 + 0.0095 * math.cos(a), TOP + 0.0090 + 0.0095 * math.sin(a)), 0.0008, "sight", part="holo", sides=6)
     for y in (TOP + 0.0145, TOP + 0.0055):
-        side("button", rounded(0.0800, y - 0.0033, 0.0920, y + 0.0033, 0.0024), 0.0030, "rubber", x=-0.0186, bevel=0.0009)
-    box("clamp", (0.0190, 0.1180, TOP - 0.0030), (0.0070, 0.0420, 0.0085), "sight", bevel=0.0012)
-    side("clamp_lever", [(0.0930, TOP - 0.0060), (0.0930, TOP + 0.0005), (0.1000, TOP + 0.0020), (0.1360, TOP + 0.0020), (0.1360, TOP - 0.0060)], 0.0036, "steel", x=0.0243, bevel=0.0009)
+        side("button", rounded(0.0800, y - 0.0033, 0.0920, y + 0.0033, 0.0024), 0.0030, "rubber", part="holo", x=-0.0186, bevel=0.0009)
+    box("clamp", (0.0190, 0.1180, TOP - 0.0030), (0.0070, 0.0420, 0.0085), "sight", part="holo", bevel=0.0012)
+    side("clamp_lever", [(0.0930, TOP - 0.0060), (0.0930, TOP + 0.0005), (0.1000, TOP + 0.0020), (0.1360, TOP + 0.0020), (0.1360, TOP - 0.0060)], 0.0036, "steel", part="holo", x=0.0243, bevel=0.0009)
     # its back, which he looks over: a plate let into it, a screw at each corner, its name
-    box("back_plate", (0, f0 - 0.0002, TOP + 0.0098), (0.0290, 0.0014, 0.0155), "sight", bevel=0.0006)
+    box("back_plate", (0, f0 - 0.0002, TOP + 0.0098), (0.0290, 0.0014, 0.0155), "sight", part="holo", bevel=0.0006)
     for sx in (-1, 1):
         for sy in (-1, 1):
-            turned("back_screw", [(f0 - 0.0017, 0), (f0 - 0.0017, 0.0008), (f0 - 0.0010, 0.0010), (f0 - 0.0010, 0.0015), (f0 - 0.0014, 0.0019), (f0 - 0.0005, 0.0019)], "steel", x=sx * 0.0121, y=TOP + 0.0098 + sy * 0.0054, sides=18)
-    text("HWS", (-0.01815, 0.1480, TOP + 0.0100), 0.0052, -1)
+            turned("back_screw", [(f0 - 0.0017, 0), (f0 - 0.0017, 0.0008), (f0 - 0.0010, 0.0010), (f0 - 0.0010, 0.0015), (f0 - 0.0014, 0.0019), (f0 - 0.0005, 0.0019)], "steel", part="holo", x=sx * 0.0121, y=TOP + 0.0098 + sy * 0.0054, sides=18)
+    text("HWS", (-0.01815, 0.1480, TOP + 0.0100), 0.0052, -1, part="holo")
     # the folded iron sights: a hinge block and the leaf lying flat on the rail
     for f, ahead in ((0.0250, -1), (0.4900, -1)):
-        box("bus_block", (0, f, TOP + 0.0014), (0.0250, 0.0190, 0.0095), "sight", bevel=0.0013)
-        leaf = box("bus_leaf", (0, f + ahead * 0.0190, TOP + 0.0042), (0.0215, 0.0270, 0.0052), "sight", bevel=0.0012)
-        cut(leaf, box("leaf_hole", (0, f + ahead * 0.0215, TOP + 0.0042), (0.0110, 0.0125, 0.02), "sight", bevel=0.0015))
-        rod("bus_pin", (-0.0138, f + ahead * 0.0045, TOP + 0.0036), (0.0138, f + ahead * 0.0045, TOP + 0.0036), 0.0021, "steel", sides=14, chamfer=0.0005)
-        turned("bus_screw", [(-0.0140, 0), (-0.0140, 0.0036), (-0.0118, 0.0036)], "steel", x=f + 0.0035, y=TOP - 0.0012, sides=16, along="x")
+        box("bus_block", (0, f, TOP + 0.0014), (0.0250, 0.0190, 0.0095), "sight", part="irons_down", bevel=0.0013)
+        leaf = box("bus_leaf", (0, f + ahead * 0.0190, TOP + 0.0042), (0.0215, 0.0270, 0.0052), "sight", part="irons_down", bevel=0.0012)
+        cut(leaf, box("leaf_hole", (0, f + ahead * 0.0215, TOP + 0.0042), (0.0110, 0.0125, 0.02), "sight", part="irons_down", bevel=0.0015))
+        rod("bus_pin", (-0.0138, f + ahead * 0.0045, TOP + 0.0036), (0.0138, f + ahead * 0.0045, TOP + 0.0036), 0.0021, "steel", part="irons_down", sides=14, chamfer=0.0005)
+        turned("bus_screw", [(-0.0140, 0), (-0.0140, 0.0036), (-0.0118, 0.0036)], "steel", part="irons_down", x=f + 0.0035, y=TOP - 0.0012, sides=16, along="x")
 
 
 WINDOW0 = TOP + 0.0245  # the glass, from its bottom edge to its top
 WINDOW1 = TOP + 0.0520
 
 
-def magazine():
-    """A thirty-round polymer magazine: straight in the well, curving forward below it."""
+def magazine(part="magazine", long=0.1850):
+    """A polymer magazine, thirty rounds at this length: straight in the well, curving forward below it."""
     y0 = B - 0.0138
-    rows = 14
-    top, bottom = y0 - 0.0060, y0 - 0.1850
+    rows = round(14 * long / 0.1850)
+    top, bottom = y0 - 0.0060, y0 - long
     centre = []
     for i in range(rows + 1):
         t = i / rows
@@ -310,27 +310,27 @@ def magazine():
         pts = centre[a : b + 1]
         return [(f + half_front, y) for f, y in pts] + [(f - half_back, y) for f, y in reversed(pts)]
 
-    side("mag_body", outline(0.0315, 0.0315, 0, rows), 0.0222, "polymer", part="magazine", bevel=0.0022, steps=3)
+    side("mag_body", outline(0.0315, 0.0315, 0, rows), 0.0222, "polymer", part=part, bevel=0.0022, steps=3)
     # the thicker shell below the well, with its waffle of ribs
-    side("mag_shell", outline(0.0332, 0.0332, 5, rows - 1), 0.0250, "polymer", part="magazine", bevel=0.0024, steps=3)
+    side("mag_shell", outline(0.0332, 0.0332, 5, rows - 1), 0.0250, "polymer", part=part, bevel=0.0024, steps=3)
     for i in range(5, rows - 1):
         f, y = centre[i]
         f2, y2 = centre[i + 1]
         lean = math.degrees(math.atan2(f2 - f, y - y2))
         for s in (-1, 1):
             for k in (-1, 1):
-                box("mag_rib", (s * 0.0126, (f + f2) / 2 + k * 0.0150, (y + y2) / 2), (0.0016, 0.0215, 0.0068), "polymer", part="magazine", bevel=0.0007, turn=(lean, 0, 0))
+                box("mag_rib", (s * 0.0126, (f + f2) / 2 + k * 0.0150, (y + y2) / 2), (0.0016, 0.0215, 0.0068), "polymer", part=part, bevel=0.0007, turn=(lean, 0, 0))
         for k in (-1, 1):
-            box("mag_ridge", (0, (f + f2) / 2 + k * 0.0333, (y + y2) / 2), (0.0165, 0.0016, 0.0050), "polymer", part="magazine", bevel=0.0006, turn=(lean, 0, 0))
+            box("mag_ridge", (0, (f + f2) / 2 + k * 0.0333, (y + y2) / 2), (0.0165, 0.0016, 0.0050), "polymer", part=part, bevel=0.0006, turn=(lean, 0, 0))
     f, y = centre[rows]
     lean = math.degrees(math.atan2(centre[rows][0] - centre[rows - 1][0], centre[rows - 1][1] - centre[rows][1]))
-    box("mag_floor", (0, f, y + 0.001), (0.0285, 0.0740, 0.0105), "polymer", part="magazine", bevel=0.0024, steps=3, turn=(lean, 0, 0))
+    box("mag_floor", (0, f, y + 0.001), (0.0285, 0.0740, 0.0105), "polymer", part=part, bevel=0.0024, steps=3, turn=(lean, 0, 0))
     # the feed lips, the follower's spring hidden, and the top two rounds between them
     for s in (-1, 1):
-        front("lip", [(s * 0.0111, top - 0.004), (s * 0.0111, top + 0.0055), (s * 0.0072, top + 0.0085), (s * 0.0058, top + 0.0072), (s * 0.0092, top + 0.0040), (s * 0.0092, top - 0.004)], 0.1005, 0.1420, "polymer", part="magazine", bevel=0.0004)
+        front("lip", [(s * 0.0111, top - 0.004), (s * 0.0111, top + 0.0055), (s * 0.0072, top + 0.0085), (s * 0.0058, top + 0.0072), (s * 0.0092, top + 0.0040), (s * 0.0092, top - 0.004)], 0.1005, 0.1420, "polymer", part=part, bevel=0.0004)
     for x, yy in ((-0.0022, top + 0.0042), (0.0036, top - 0.0030)):
-        turned("round_case", [(0.1015, 0), (0.1015, 0.0046), (0.1025, 0.0048), (0.1033, 0.0048), (0.1036, 0.0042), (0.1046, 0.0042), (0.1050, 0.0048), (0.1385, 0.0045), (0.1418, 0.0032), (0.1465, 0.0032)], "brass", part="magazine", x=x, y=yy, sides=20)
-        turned("round_ball", [(0.1460, 0.00284), (0.1490, 0.00284), (0.1530, 0.0023), (0.1570, 0.0012), (0.1588, 0)], "copper", part="magazine", x=x, y=yy, sides=20)
+        turned("round_case", [(0.1015, 0), (0.1015, 0.0046), (0.1025, 0.0048), (0.1033, 0.0048), (0.1036, 0.0042), (0.1046, 0.0042), (0.1050, 0.0048), (0.1385, 0.0045), (0.1418, 0.0032), (0.1465, 0.0032)], "brass", part=part, x=x, y=yy, sides=20)
+        turned("round_ball", [(0.1460, 0.00284), (0.1490, 0.00284), (0.1530, 0.0023), (0.1570, 0.0012), (0.1588, 0)], "copper", part=part, x=x, y=yy, sides=20)
 
 
 if __name__ == "__main__":

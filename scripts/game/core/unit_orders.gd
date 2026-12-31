@@ -208,9 +208,15 @@ func _climb() -> void:
 
 ## His commander, by parachute over that spot (or, with one on the
 ## Field already, back into him): see Pilot.drop
+## With it comes what he took from the barracks ("kit", Loadout), kept for him
+## (Pilot.kits); "from", the Barracks he walks out of instead of jumping.
 func _drop() -> void:
+	if d.has("kit"):
+		w.pilot.kits[peer] = Loadout.clean(Loadout.rifle_of(team), d.kit)
 	if w.mission and w.mission.content.trench:
 		w.mission.content.trench.deploy(w.mission, peer)  # (there he goes in by trench, not by parachute)
+	elif d.get("from") is int or d.get("from") is float:
+		w.pilot.walk_out(peer, w.entity(int(d.from)) as Structure)
 	elif d.get("pos") is Vector3:
 		w.pilot.drop(peer, d.pos)
 

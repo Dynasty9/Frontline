@@ -19,6 +19,8 @@ extends PilotHud
 
 const HIT_MARK := 0.24  # how long the mark of a hit stays (s)
 const KILL_MARK := 0.55  # and of a man put down
+const KEYS_FOR := 14.0  # how long the keys along the foot stay once he's down (s), and how long they take to go
+const KEYS_GO := 1.5
 const RING := 0.019  # the reflex sight's ring, the angle from its dot (rad)
 const SIGHT_RED := Color(1.0, 0.2, 0.12)
 
@@ -35,6 +37,7 @@ var _heads_seen := -1.0
 var _down_words := ""  # what's said under it for a man put down
 var _down_t := 0.0
 var _kill_t := 0.0
+var _afoot := 0.0  # how long he's been on his feet (s)
 var _hurt_t := 0.0  # the arc the last round that hit him came from, fading
 var _hurt_from := Vector3.ZERO  # (on the map: toward whoever fired it)
 
@@ -49,6 +52,7 @@ func _process(dt: float) -> void:
 			_drift = _drift.lerp(Defs.flat(at - _last) / dt, e)
 		_last = at
 		_news(dt)
+	_afoot += dt
 	super(dt)
 
 
@@ -140,18 +144,43 @@ func draw_hud(ci: CanvasItem, size: Vector2) -> void:
 		_draw_descent(ci, part_console(ci, size))
 		_draw_vitals(ci, size)
 	else:
-		part_scrim(ci, size, CONSOLE_H * k * 0.9)
+		_draw_corners(ci, size)
 		_draw_cross(ci, size)
 		_draw_hit(ci, size)
 		_draw_board(ci, size)
 		_draw_vitals(ci, size)
 		_draw_ammo(ci, size)
-	_draw_keys(ci, Vector2(size.x * 0.5, size.y - 9.0 * k))
+	if aloft:
+		_afoot = 0.0
+	_draw_keys(ci, Vector2(size.x * 0.5, size.y - 9.0 * k), 1.0 if aloft else keys_shown(_afoot))
 	var front := HudTrench.state(cv.world)
 	if not front.is_empty():
 		HudTrench.front(ci, Vector2(roundf(size.x * 0.5), 62.0 * k), front, cv.world.local_team)
 		if cv.buying:
 			HudTrench.strip(ci, Vector2(size.x * 0.5, size.y - 128.0 * k), cv.world, front)
+
+
+## How much of the keys along the foot is seen `afoot` seconds after he came
+## down: all of it while he finds his feet, then none. The controls card has
+## them whenever he asks, and the bottom of the view is his rifle's.
+static func keys_shown(afoot: float) -> float:
+	return clampf((KEYS_FOR + KEYS_GO - afoot) / KEYS_GO, 0.0, 1.0)
+
+
+## A soft shade in the two bottom corners, under what's written there, and
+## nothing between them: a band right across would lie over his rifle.
+func _draw_corners(ci: CanvasItem, size: Vector2) -> void:
+	var ink := UiKit.panel_shade(0.62)
+	var none := UiKit.fa(ink, 0.0)
+	var reach := Vector2(430.0, 215.0) * k
+	for side: float in [0.0, 1.0]:
+		var corner := Vector2(size.x * side, size.y)
+		var was := corner + Vector2(0.0, -reach.y)
+		for i in range(1, 13):
+			var turn := PI * 0.5 * i / 12.0
+			var now := corner + Vector2(sin(turn) * reach.x * (1.0 - side * 2.0), -cos(turn) * reach.y)
+			ci.draw_primitive(PackedVector2Array([corner, was, now]), PackedColorArray([ink, none, none]), PackedVector2Array())
+			was = now
 
 
 ## Every key he answers to, for the controls card.
@@ -163,7 +192,7 @@ func controls() -> Array:
 		["fighting", [["foot_fire", "fire"], ["foot_aim", "aim down the sights"], ["foot_reload", "reload"],
 			["foot_grenade", "grenade"], ["foot_melee", "rifle butt"]]],
 		["the rest", [["foot_mark", "mark for your side (an enemy: spotted)"], ["foot_use", "get in a vehicle"], ["foot_view", "first / third person"], ["foot_map", "back to the map"],
-			["help", "this card"], ["@W A S D", "under the canopy: steer it"]]],
+			["foot_light", "torch on or off (with one on the rifle)"], ["help", "this card"], ["@W A S D", "under the canopy: steer it"]]],
 	]
 
 
@@ -182,6 +211,12 @@ func _stance_word() -> String:
 	return "aiming" if cv.ads > 0.5 else "standing"
 
 
+## The small print in the corners: there's no ink behind it on foot, so it's
+## lighter than a panel's or bright grass swallows it.
+static func _small() -> Color:
+	return UiKit.TEXT.lerp(UiKit.DIM, 0.3)
+
+
 ## Bottom left: his name, how he's standing, and how whole he is as a bar of
 ## steps and a figure.
 func _draw_vitals(ci: CanvasItem, size: Vector2) -> void:
@@ -189,11 +224,11 @@ func _draw_vitals(ci: CanvasItem, size: Vector2) -> void:
 	var x := MARGIN * k
 	var y := size.y - FOOT * k - 86.0 * k
 	UiKit.caps_at(ci, Vector2(x, y), cv.s.sname, fs(15), UiKit.TEXT)
-	UiKit.caps_at(ci, Vector2(x, y + 17.0 * k), "commander · " + _stance_word(), fs(11), UiKit.FAINT)
+	UiKit.caps_at(ci, Vector2(x, y + 17.0 * k), "commander · " + _stance_word(), fs(11), _small())
 	var hp := clampf(float(t.hp), 0.0, 1.0)
 	var col := hull_col(hp)
 	var w := UiKit.mono_at(ci, Vector2(x, y + 58.0 * k), "%3d" % int(round(hp * 100.0)), fs(30), col)
-	UiKit.caps_at(ci, Vector2(x + w + 8.0 * k, y + 58.0 * k), "health", fs(10), UiKit.FAINT)
+	UiKit.caps_at(ci, Vector2(x + w + 8.0 * k, y + 58.0 * k), "health", fs(10), _small())
 	UiKit.steps(ci, Vector2(x, y + 66.0 * k), hp * 16.0, 16, col, 9.0 * k, 6.0 * k)
 
 
@@ -212,12 +247,12 @@ func _draw_ammo(ci: CanvasItem, size: Vector2) -> void:
 	var col := UiKit.BAD if mag == 0 else (UiKit.WARN if float(mag) <= full * 0.3 else UiKit.TEXT)
 	var reserve := "/ %d" % int(t.reserve)
 	var rw := UiKit.mono_w(reserve, fs(16))
-	UiKit.mono_at(ci, Vector2(right - rw, y), reserve, fs(16), UiKit.DIM)
+	UiKit.mono_at(ci, Vector2(right - rw, y), reserve, fs(16), _small())
 	var count := "%d" % mag
 	var cw := UiKit.mono_w(count, fs(40))
 	UiKit.mono_at(ci, Vector2(right - rw - 10.0 * k - cw, y), count, fs(40), col)
 	var nm := String(w.get("name", "rifle"))
-	UiKit.caps_at(ci, Vector2(right - UiKit.caps_w(nm, fs(11)), y - 44.0 * k), nm, fs(11), UiKit.FAINT)
+	UiKit.caps_at(ci, Vector2(right - UiKit.caps_w(nm, fs(11)), y - 44.0 * k), nm, fs(11), _small())
 	if loading:
 		var bar := Rect2(right - 160.0 * k, y + 10.0 * k, 160.0 * k, 3.0 * k)
 		ci.draw_rect(bar, UiKit.RULE2)
@@ -227,11 +262,11 @@ func _draw_ammo(ci: CanvasItem, size: Vector2) -> void:
 	var frags := int(t.frags)
 	var gx := right - 160.0 * k
 	var gy := y - 66.0 * k
-	UiKit.caps_at(ci, Vector2(gx, gy), "grenades", fs(10), UiKit.FAINT)
+	UiKit.caps_at(ci, Vector2(gx, gy), "grenades", fs(10), _small())
 	for i in maxi(frags, 0):
 		ci.draw_circle(Vector2(right - 6.0 * k - i * 14.0 * k, gy - 4.0 * k), 4.0 * k, UiKit.TEXT)
 	if frags <= 0:
-		mono_c(ci, Vector2(right - 6.0 * k, gy), "0", fs(11), UiKit.DIM)
+		mono_c(ci, Vector2(right - 6.0 * k, gy), "0", fs(11), _small())
 	if mag == 0 and not loading and int(t.reserve) > 0:
 		# the empty click: say what to press (under the word of a man he's just put down)
 		var key := Keys.label("foot_reload")
@@ -314,7 +349,7 @@ func _draw_cross(ci: CanvasItem, size: Vector2) -> void:
 		_draw_scope(ci, size)
 
 
-## A reflex sight's ring and dot are a light a long way off: however the window
+## A lit sight's mark (a ring and dot, a dot, a chevron) is a light a long way off: however the window
 ## jumps about as the rifle kicks, they stay on what he's aiming at, and are
 ## seen only through the glass. Drawn here and not on the rifle, where the
 ## smoothing between frames drags them across the view.
@@ -327,6 +362,23 @@ func _draw_reflex(ci: CanvasItem, size: Vector2) -> void:
 		glass.append(p)
 	var c := size * 0.5
 	var px := size.y * 0.5 / tan(deg_to_rad(cv.world.cam.cam.fov) * 0.5)  # pixels a radian, near the middle
+	var on := Geometry2D.is_point_in_polygon(c, glass)
+	match cv.hands.mark:
+		"dot":
+			if on:
+				ci.draw_circle(c, 5.0 * k, UiKit.fa(SIGHT_RED, 0.28))
+				ci.draw_circle(c, 2.6 * k, SIGHT_RED, true, -1.0, true)
+			return
+		"chevron":
+			# (its point is where the round goes; the ticks either side are for a man running)
+			if on:
+				var h := 0.0052 * px
+				for wide: Array in [[5.0, 0.26], [2.0, 1.0]]:
+					var red := UiKit.fa(SIGHT_RED, float(wide[1]))
+					ci.draw_polyline(PackedVector2Array([c + Vector2(-h, h * 1.1), c, c + Vector2(h, h * 1.1)]), red, float(wide[0]) * k, true)
+					for side: float in [-1.0, 1.0]:
+						ci.draw_line(c + Vector2(side * h * 2.0, h * 1.1), c + Vector2(side * h * 3.6, h * 1.1), red, float(wide[0]) * k, true)
+			return
 	var r := RING * px
 	var was := c + Vector2(r, 0.0)
 	var lit := Geometry2D.is_point_in_polygon(was, glass)
@@ -338,7 +390,7 @@ func _draw_reflex(ci: CanvasItem, size: Vector2) -> void:
 			ci.draw_line(was, now, SIGHT_RED, 1.6 * k, true)
 		was = now
 		lit = now_lit
-	if Geometry2D.is_point_in_polygon(c, glass):
+	if on:
 		ci.draw_circle(c, 3.6 * k, UiKit.fa(SIGHT_RED, 0.3))
 		ci.draw_circle(c, 1.7 * k, SIGHT_RED)
 
@@ -375,7 +427,9 @@ func _draw_scope(ci: CanvasItem, size: Vector2) -> void:
 func _draw_hit(ci: CanvasItem, size: Vector2) -> void:
 	var c := size * 0.5
 	if _down_t > 0.0 and _down_words != "":
-		UiKit.caps_at(ci, c + Vector2(-UiKit.caps_w(_down_words, fs(12)) * 0.5, 62.0 * k), _down_words, fs(12), UiKit.fa(UiKit.TEXT, clampf(_down_t / 0.4, 0.0, 1.0)))
+		# (through a scope, below its marks for the drop)
+		var under := size.y * 0.3 if cv.hands != null and cv.hands.optic and cv.ads > 0.5 else 62.0 * k
+		UiKit.caps_at(ci, c + Vector2(-UiKit.caps_w(_down_words, fs(12)) * 0.5, under), _down_words, fs(12), UiKit.fa(UiKit.TEXT, clampf(_down_t / 0.4, 0.0, 1.0)))
 	var down := _kill_t > 0.0
 	var left := _kill_t / KILL_MARK if down else _hit_t / HIT_MARK
 	if left <= 0.0:
@@ -446,19 +500,26 @@ func _draw_board(ci: CanvasItem, size: Vector2) -> void:
 	UiKit.caps_at(ci, Vector2(x, at.y), text, fs(12), UiKit.TEXT)
 
 
-## The keys he's most likely to want, across the foot of the glass.
-func _draw_keys(ci: CanvasItem, at: Vector2) -> void:
-	var keys := [["foot_view", "view"], ["foot_map", "map"], ["help", "controls"]]
+## The keys he's most likely to want, across the foot of the glass, `shown`
+## of the way in. (In a trench battle, what he can call up stays.)
+func _draw_keys(ci: CanvasItem, at: Vector2, shown: float) -> void:
+	var keys := []
 	if CommanderBody.in_air(cv.s):
-		keys.push_front(["foot_fwd", "steer (with the movement keys)"])
-	else:
-		keys = [["foot_aim", "aim"], ["foot_crouch", "crouch"], ["foot_prone", "prone"], ["foot_grenade", "grenade"], ["foot_mark", "mark"]] + keys
-		if not HudTrench.state(cv.world).is_empty():
-			keys.push_front(["foot_supply", "supply %d" % HudTrench.supply(cv.world)])
+		keys = [["foot_fwd", "steer (with the movement keys)"], ["foot_view", "view"], ["foot_map", "map"], ["help", "controls"]]
+	elif shown > 0.0:
+		keys = [["foot_aim", "aim"], ["foot_crouch", "crouch"], ["foot_prone", "prone"], ["foot_grenade", "grenade"], ["foot_mark", "mark"],
+			["foot_view", "view"], ["foot_map", "map"], ["help", "controls"]]
+		if cv.hands != null and cv.hands.lamp != null:
+			keys.insert(5, ["foot_light", "torch"])
+	if not CommanderBody.in_air(cv.s) and not HudTrench.state(cv.world).is_empty():
+		keys.push_front(["foot_supply", "supply %d" % HudTrench.supply(cv.world)])
+		shown = 1.0
 	var total := 0.0
 	for key: Array in keys:
 		total += UiKit.mono_w(Keys.label(String(key[0])), 10) + 8.0 + 6.0 + UiKit.caps_w(String(key[1]), 10) + 18.0
 	var x := at.x - total * 0.5
+	ci.draw_set_transform(Vector2(0.0, (1.0 - shown) * 26.0 * k))  # (they go down off the edge)
 	for key: Array in keys:
 		x += UiKit.key(ci, Vector2(x, at.y - 11.0), Keys.label(String(key[0]))) + 6.0
 		x += UiKit.caps_at(ci, Vector2(x, at.y), String(key[1]), 10, UiKit.DIM) + 18.0
+	ci.draw_set_transform(Vector2.ZERO)

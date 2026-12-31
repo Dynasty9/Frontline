@@ -69,6 +69,7 @@ const LOADING_BAKING_MAX := 32
 var _stand_in := {}
 var _detail_frame := -1
 var _detail_spent := 0
+var hurry := false  # every man in sight is made his own model at once, however long the frame (BarracksScreen, under its black)
 var _detail_turn := 0  # the man (instance id) whose step comes before the others' this frame
 var _detail_next := 0  # the nearest to ask this frame: next frame's turn
 var _detail_far := INF
@@ -151,6 +152,8 @@ func warming() -> bool:
 ## first. Taken as they came in the army, the man in front of the lens waited
 ## for everyone on the field behind him.
 func may_make_model(man: Soldier, far: float, begun: bool) -> bool:
+	if hurry:
+		return true
 	var frame := Engine.get_process_frames()
 	if frame != _detail_frame:
 		_detail_frame = frame
@@ -269,7 +272,7 @@ func _mark_waiting(i: int) -> void:
 func _place_men() -> void:
 	var planes: Array[Plane] = []
 	var eye := Vector3.INF
-	var shapes := UnitSilhouette.enabled and not (world.photo != null and world.photo.active)
+	var shapes := UnitSilhouette.shown(world)
 	if world.cam:
 		planes = world.cam.cam.get_frustum()
 	if shapes:

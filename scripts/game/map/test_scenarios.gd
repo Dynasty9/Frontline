@@ -668,6 +668,8 @@ func _attack() -> void:
 		gen._try("tree", Vector3(30 + i * 2.0, 0, -6 - i * 5.0), 0.0, -1)
 	gen._spawn("crates", Vector3(-24, 0, 6), 0.4, -1, {"variant": 1})
 	gen._spawn("low_wall", Vector3(18, 0, 8), 0.0, -1, {"size": Vector3(4, 1, 0.5), "variant": 1})
+	if world.settings.get("scenario_barracks", false):
+		gen._spawn("barracks", Vector3(16, 0, 46), 0.0, 0, {"built": true})  # (its door to the fight: --scenario-barracks)
 	var dq1 := r.spawn_squad("fighter_cell", 1, b, Vector3(-4, 0, -44))
 	dq1.order_defend(Vector3(-2, 0, -42), Vector3(0, 0, 1))
 	var sqa := []
