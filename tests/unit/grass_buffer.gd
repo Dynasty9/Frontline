@@ -32,3 +32,12 @@ func test_instance_buffer_matches_setting_each_instance() -> void:
 	if want.size() == got.size():
 		for k in want.size():
 			check(is_equal_approx(want[k], got[k]), "float %d: %f, not %f" % [k, got[k], want[k]])
+
+
+## The distance-field light draws whatever it holds again as the camera moves
+## on, a whole strip in one frame: millions of blades, when they were in it.
+func test_ground_cover_stays_out_of_the_bounced_light() -> void:
+	var grass := Grass.new()
+	var patch := grass._mm(BoxMesh.new(), null, [Transform3D.IDENTITY], [Color.WHITE], 60.0)
+	eq(patch.gi_mode, GeometryInstance3D.GI_MODE_DISABLED, "a patch isn't drawn into it")
+	grass.free()
