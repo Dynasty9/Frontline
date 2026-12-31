@@ -256,6 +256,6 @@ void fragment() {
 	// of it, it only dimmed the sky behind to a deep blue. Told by all the eye
 	// looks through, or the thin billows in front of it stood out as pale spots.)
 	float thin = 1.0 - alpha;
-	ALBEDO = color / alpha + vec3(0.13, 0.115, 0.1) * thin * (sun_col * sun_energy * glare * 1.6 + amb_col * amb_energy);
+	ALBEDO = color / alpha + vec3(0.09, 0.08, 0.07) * thin * (sun_col * sun_energy * 1.6 + amb_col * amb_energy);
 	ALPHA = alpha;
 }
