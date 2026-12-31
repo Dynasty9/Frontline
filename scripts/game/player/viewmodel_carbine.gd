@@ -6,8 +6,8 @@ const SEGMENTS := 14
 
 ## A case's outline from the rim to the mouth and back down inside: how far
 ## along it (mm), its radius (mm), its colour and how rough it is there.
-const HEAD := Color(0.58, 0.36, 0.1)
-const BODY := Color(0.62, 0.38, 0.1)
+const HEAD := Color(0.56, 0.4, 0.16)
+const BODY := Color(0.62, 0.45, 0.18)
 const NECK := Color(0.32, 0.16, 0.07)  # (annealed at the works: the shoulder and neck go brown and blue)
 const SOOT := Color(0.06, 0.05, 0.045)
 const CASE_556 := [[0.0, 1.2, SOOT], [0.0, 2.2, HEAD], [0.0, 4.5, HEAD], [0.3, 4.8, HEAD], [1.1, 4.8, HEAD], [1.3, 4.2, SOOT], [2.2, 4.2, SOOT],

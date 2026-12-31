@@ -110,6 +110,7 @@ static var _materials := {}
 var cab := ""
 var hud: PilotHud
 var hold: Node3D  # the control he has hold of, on its pivot
+var lever: Node3D  # the one at a helicopter pilot's left side (null in the other cabs)
 var hands: Array[Node3D] = []  # right, left (empty in the browser, whose build has no gloves)
 var screens: Array[SubViewport] = []
 var _faces: Array[Control] = []
@@ -194,14 +195,45 @@ func _build(team: int, look: SkinnedRifleman) -> void:
 	var control := _piece(hold, String(spec["hold"]))
 	control.scale = Vector3.ONE * float(spec["size"])
 	if spec["hold"] == "stick":
-		# the lever at his left side that lifts her
-		var lever := Res.mi(shell, Res.cyl(0.016, 0.02, 0.34, 12), sheet[1], COLLECTIVE + Vector3(0.0, -0.06, 0.13), Vector3(-1.15, 0.0, 0.0))
-		lever.name = "Collective"
+		lever = _collective(sheet[1])
+		shell.add_child(lever)
 	_arms(team, look)
 	pose(0.0, 0.0, 0.0, 0.0)
 
 
-const COLLECTIVE := Vector3(-0.36, -0.6, -0.16)  # the head of that lever
+const COLLECTIVE := Vector3(-0.36, -0.6, -0.16)  # where his fist is on the lever
+const COLLECTIVE_LEAN := -0.95  # how far it's laid forward of upright (rad)
+const COLLECTIVE_ELBOW := Vector3(-0.45, -0.38, 0.25)  # his arm comes down to it from the shoulder, clear of the door
+
+
+## The lever at his left side that lifts her, y the way it runs, about where
+## his fist is on it: the arm it turns on behind, a ribbed grip that's the
+## throttle, and ahead of his hand the box of switches his thumb works.
+static func _collective(paint: Material) -> Node3D:
+	var it := Node3D.new()
+	it.name = "Collective"
+	Res.mi(it, Res.cyl(0.016, 0.02, 0.36, 12), paint, Vector3(0.0, -0.2, 0.0))
+	var rubber := StandardMaterial3D.new()
+	rubber.albedo_color = Color(0.03, 0.03, 0.032)
+	rubber.roughness = 0.75
+	Res.mi(it, Res.cyl(0.0175, 0.0175, 0.13, 16), rubber, Vector3(0.0, 0.005, 0.0))
+	for i in 3:
+		Res.mi(it, Res.cyl(0.021, 0.021, 0.004, 16), rubber, Vector3(0.0, 0.058 + i * 0.007, 0.0))
+	Res.mi(it, Res.box(Vector3(0.056, 0.062, 0.046)), paint, Vector3(0.0, 0.108, 0.002))
+	Res.mi(it, Res.box(Vector3(0.048, 0.006, 0.04)), rubber, Vector3(0.0, 0.142, 0.002))
+	var metal := StandardMaterial3D.new()
+	metal.albedo_color = Color(0.55, 0.55, 0.56)
+	metal.metallic = 0.9
+	metal.roughness = 0.35
+	var red := StandardMaterial3D.new()
+	red.albedo_color = Color(0.45, 0.03, 0.02)
+	red.roughness = 0.5
+	# (on the side that faces him: a hat under his thumb, two toggles and a guarded button)
+	Res.mi(it, Res.cyl(0.007, 0.008, 0.01, 12), rubber, Vector3(0.012, 0.094, 0.029), Vector3(PI * 0.5, 0.0, 0.0))
+	for x: float in [-0.015, 0.0]:
+		Res.mi(it, Res.cyl(0.0018, 0.0026, 0.016, 8), metal, Vector3(x, 0.122, 0.031), Vector3(PI * 0.4, 0.0, 0.0))
+	Res.mi(it, Res.cyl(0.006, 0.006, 0.007, 12), red, Vector3(0.016, 0.122, 0.027), Vector3(PI * 0.5, 0.0, 0.0))
+	return it
 
 
 ## The doors (or side walls) either side of him, the right one the left one's
@@ -349,13 +381,15 @@ func pose(steer: float, push: float, slide: float, lift: float) -> void:
 			hold.basis = Basis.from_euler(Vector3(-push * 0.16, 0.0, -(slide + steer) * 0.16))
 			grips.append(Transform3D(hold.basis, hold.position + up + hold.basis * Vector3(0.0, -0.02, 0.0)))
 			var head := COLLECTIVE + Vector3(0.0, lift * 0.05, 0.0)
-			grips.append(Transform3D(Basis(Vector3.RIGHT, -1.15), head + up))
+			lever.transform = Transform3D(Basis(Vector3.RIGHT, COLLECTIVE_LEAN), head)
+			grips.append(Transform3D(lever.basis, head + up))
 	for i in hands.size():
 		var side := 1.0 if i == 0 else -1.0
 		if i == 0 and String(spec["hold"]) == "stick":
 			hands[i].transform = grips[i] * _fists[i]
 			continue
-		hands[i].transform = _arm_at(grips[i], Vector3(side * 0.42, -0.62, 0.12), _elbows[i]) * _fists[i]
+		var elbow := Vector3(side * 0.42, -0.62, 0.12) if lever == null else COLLECTIVE_ELBOW
+		hands[i].transform = _arm_at(grips[i], elbow, _elbows[i]) * _fists[i]
 
 
 ## Where the bar a fist is closed on goes to lie along a grip, turned round it so
