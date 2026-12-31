@@ -8,7 +8,7 @@ lies along what it holds without going into it. The result is a table of bone
 turns the game reads (assets/arms/first_person/gloves/holds.json).
 
 `rifles.json` is every part's triangles in the rifle's own frame: forward -z,
-up y, metres (tools/weapons/list_parts.gd writes it). A left hand is worked out
+up y, metres (tools/weapons/list_parts.gd writes it, with the helicopter's stick). A left hand is worked out
 as a right hand on the rifle's mirror image, and turned back at the end.
 """
 import argparse
@@ -252,9 +252,13 @@ HOLDS = {
     # the grip again, his first finger straight along the receiver, off the trigger
     "m4 ready": dict(like="m4 grip", tips={"Index": (0.026, 0.112, -0.118), "Thumb": (-0.031, 0.086, -0.012)}, bend={"Index": (0.0, -0.1, 0.12, 0.08)}),
     "akm ready": dict(like="akm grip", tips={"Index": (0.028, 0.056, -0.080), "Thumb": (-0.032, 0.016, 0.006)}, bend={"Index": (0.0, -0.1, 0.12, 0.08)}),
-    # hooked over the AKM's bolt handle to draw it
-    "akm bolt": dict(side=RIGHT, on=["akm/bolt"], along=(-0.92, 0.12, 0.36), back=(-0.30, 0.45, -0.84), at=(0.118, 0.070, -0.166), settle=False, keep=("Middle", "Ring", "Pinky", "Thumb", "Index"),
-        bend={"Index": (0.0, 0.35, 0.95, 0.5), "Middle": (0.0, 0.45, 1.05, 0.6), "Ring": (0.0, 0.7, 1.3, 0.75), "Pinky": (0.0, 0.85, 1.35, 0.8), "Thumb": (0.0, 0.2, 0.2, 0.2)}, elbow=(0.24, -0.120, 0.130)),
+    # his first finger hooked round the front of the AKM's bolt handle, to draw it
+    "akm bolt": dict(side=RIGHT, on=["akm/bolt", "akm/body"], along=(-0.95, 0.05, -0.05), back=(-0.05, 0.35, -0.93), at=(0.165, 0.062, -0.150), settle=False, keep=("Thumb", "Middle", "Ring", "Pinky"),
+        tips={"Index": (0.024, 0.094, -0.142)},
+        bend={"Index": (0.0, 0.35, 0.65, 0.35), "Middle": (0.0, 0.75, 1.15, 0.6), "Ring": (0.0, 0.9, 1.3, 0.7), "Pinky": (0.0, 1.0, 1.35, 0.75), "Thumb": (0.0, 0.2, 0.2, 0.2)}, elbow=(0.27, -0.120, 0.130)),
+    # a helicopter's stick, its middle a little under its head
+    "stick": dict(side=RIGHT, on=["stick"], along=(-0.35, -0.10, -0.93), back=(0.93, 0.05, -0.35), at=(0.078, -0.055, 0.085), free=(1, 0, 2), swing=0.06,
+        palm=((0.02, 0.09), (-0.03, 0.045)), tips={"Thumb": (-0.010, 0.030, 0.040)}, least=0.4, elbow=(0.36, -0.20, 0.42)),
     # a fist round a wheel's rim or a stick, which runs up y through the middle
     "bar": dict(side=RIGHT, on=["bar"], along=(-0.45, 0.0, -0.89), back=(0.89, 0.0, -0.45), at=(0.070, 0.0, 0.050), free=(1, 0, 1), swing=0.05,
         palm=((0.02, 0.09), (-0.03, 0.045)), least=0.6, tips={"Thumb": (-0.012, 0.030, -0.022)}, elbow=(0.20, -0.16, 0.24)),

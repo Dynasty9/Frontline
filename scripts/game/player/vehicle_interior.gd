@@ -313,8 +313,10 @@ func _arms(team: int, look: SkinnedRifleman) -> void:
 	if not FirstPersonArms.has():
 		return
 	var fist := FirstPersonArms.hold("bar")
-	for one: FirstPersonArms.Hold in [fist, fist.mirrored()]:
-		var arm := FirstPersonArms.make("tactical" if team == 0 else "work", one != fist, look)
+	# (a helicopter's stick isn't round: his right hand has the one way of holding it)
+	var right := FirstPersonArms.hold("stick") if String(CABS[cab]["hold"]) == "stick" else fist
+	for one: FirstPersonArms.Hold in [right, fist.mirrored()]:
+		var arm := FirstPersonArms.make("tactical" if team == 0 else "work", one != right, look)
 		arm.take(one)
 		add_child(arm)
 		hands.append(arm)
@@ -350,6 +352,9 @@ func pose(steer: float, push: float, slide: float, lift: float) -> void:
 			grips.append(Transform3D(Basis(Vector3.RIGHT, -1.15), head + up))
 	for i in hands.size():
 		var side := 1.0 if i == 0 else -1.0
+		if i == 0 and String(spec["hold"]) == "stick":
+			hands[i].transform = grips[i] * _fists[i]
+			continue
 		hands[i].transform = _arm_at(grips[i], Vector3(side * 0.42, -0.62, 0.12), _elbows[i]) * _fists[i]
 
 
