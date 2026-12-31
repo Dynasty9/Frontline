@@ -3772,8 +3772,9 @@ paratroopers', `paradrop.gd`).
   browser build) the simple rifle and hands stand in, the M4's ACOG aiming as the scope's eyepiece at 0.27 of
   the field. The camera rides his eye height (1.62 m standing, 1.05 crouched, 0.36 prone),
   bobs and rolls a little with his stride, and his own shots are shown and heard at once on his computer ahead of the
-  host's word on what they hit: a flash of burning gas (`assets/vfx/gun`), a different one each round and smaller when aimed, the empty case
-  thrown out of the port (`ViewmodelCarbine`: turned brass in the cartridge's own shape), a thread of smoke after a burst, and the shot in layers (`Sfx.own_shot`: one of three
+  host's word on what they hit: a flash of burning gas for two or three frames (`MuzzleBlast`, drawn in a shader), a different one each round, smaller when aimed
+  and never so bright that a burst strobes; the puff of smoke it turns into, which stays behind in the air as he turns; the empty case
+  thrown out of the port (`ViewmodelCarbine`: turned brass in the cartridge's own shape, smeared along its way as a camera would see it), a thread of smoke after a burst, and the shot in layers (`Sfx.own_shot`: one of three
   takes, the action working, the echo rolling off once he stops, the rest of the battle ducked under it). The red dot
   stays on the line of his eye while the rifle jumps round it (`CommanderHud._draw_reflex`). Over his right shoulder is the other view (V);
   aiming brings it in close. Under the canopy the camera sits behind and above him, far enough back to have the whole canopy on the

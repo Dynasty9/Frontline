@@ -212,11 +212,15 @@ const COLLECTIVE_ELBOW := Vector3(-0.45, -0.38, 0.25)  # his arm comes down to i
 static func _collective(paint: Material) -> Node3D:
 	var it := Node3D.new()
 	it.name = "Collective"
-	Res.mi(it, Res.cyl(0.016, 0.02, 0.36, 12), paint, Vector3(0.0, -0.2, 0.0))
+	Res.mi(it, Res.cyl(0.016, 0.02, 0.7, 12), paint, Vector3(0.0, -0.37, 0.0))
 	var rubber := StandardMaterial3D.new()
 	rubber.albedo_color = Color(0.03, 0.03, 0.032)
 	rubber.roughness = 0.75
 	Res.mi(it, Res.cyl(0.0175, 0.0175, 0.13, 16), rubber, Vector3(0.0, 0.005, 0.0))
+	# (the pleated boot it comes up through, down by his seat)
+	for i in 5:
+		var wide := 0.026 + i * 0.008
+		Res.mi(it, Res.cyl(wide, wide + 0.01, 0.022, 20), rubber, Vector3(0.0, -0.34 - i * 0.02, 0.0))
 	for i in 3:
 		Res.mi(it, Res.cyl(0.021, 0.021, 0.004, 16), rubber, Vector3(0.0, 0.058 + i * 0.007, 0.0))
 	Res.mi(it, Res.box(Vector3(0.056, 0.062, 0.046)), paint, Vector3(0.0, 0.108, 0.002))

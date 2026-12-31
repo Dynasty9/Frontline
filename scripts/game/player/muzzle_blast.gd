@@ -29,6 +29,7 @@ uniform float seed;
 uniform float petals;   // how many slots throw it out
 uniform float tongue;   // 1: the gas ahead of the bore, seen from the side
 uniform float heat = 1.0;
+const float BRIGHTEST = 5.0;
 float hash(vec2 p) {
 	vec3 q = fract(vec3(p.xyx) * 0.1031);
 	q += dot(q, q.yzx + 33.33);
@@ -76,7 +77,10 @@ void fragment() {
 	gas = max(gas - age * 0.45, 0.0) * (1.0 - age * 0.6);
 	vec3 hot = mix(vec3(1.0, 0.2, 0.03), vec3(1.0, 0.58, 0.2), smoothstep(0.02, 0.4, gas));
 	hot = mix(hot, vec3(1.0, 0.88, 0.66), smoothstep(0.35, 1.0, gas));
-	ALBEDO = hot * (gas * 2.0 + gas * gas * 9.0) * heat;
+	// (hot, but never so hot that the lens blooms over his rifle and the whole
+	// view: thirteen of those a second is a strobe)
+	float shine = gas * 2.0 + gas * gas * 9.0;
+	ALBEDO = hot * shine / (1.0 + shine / BRIGHTEST) * heat;
 }
 "
 
@@ -130,7 +134,8 @@ void fragment() {
 	ROUGHNESS = 0.36;
 	float drawn_out = length(smear) / size.x;
 	float ends = 1.0 - along * along;
-	ALPHA = mix(1.0, ends * ends, smoothstep(0.1, 1.5, drawn_out)) / (1.0 + drawn_out * 0.25) * focus;
+	float middle = smoothstep(0.0, 0.7, abs(dot(NORMAL, VIEW)));  // (and to its sides)
+	ALPHA = mix(1.0, ends * ends * middle, smoothstep(0.1, 1.5, drawn_out)) / (1.0 + drawn_out * 0.25) * focus;
 }
 "
 
@@ -151,6 +156,7 @@ var cases: Array[MeshInstance3D] = []
 
 var _age := 9.0  # since the last round (s)
 var _size := 1.0
+var _aim := 0.0  # how far up to his eye the rifle was for the last round
 var _rounds := 0
 var _heat := 0.0  # how hot the barrel is from firing (0 to 1)
 var _wisp_in := 0.0
@@ -228,6 +234,7 @@ static func _loose(under: Node3D, mesh: Mesh, m: Material) -> MeshInstance3D:
 ## the rifle its cases come out.
 func fired(aim: float, eye: Transform3D, rifle: Transform3D, port: Vector3) -> void:
 	_rounds += 1
+	_aim = aim
 	_age = 0.0
 	_heat = minf(1.0, _heat + (0.16 if quiet else 0.09))
 	# (now and then the powder is nearly all burnt before the muzzle, and now and then it isn't)
@@ -243,7 +250,7 @@ func fired(aim: float, eye: Transform3D, rifle: Transform3D, port: Vector3) -> v
 	var up := world.basis.y.normalized()
 	var off := sin(float(_rounds) * 2.4)
 	# the gas goes on as smoke: some of it shot ahead and stopped by the air, some out of the sides
-	var thick := lerpf(0.34, 0.12, aim) * (1.5 if quiet else 1.0)
+	var thick := lerpf(0.34, 0.055, aim) * (1.5 if quiet else 1.0)
 	var at := world * position
 	_smoke(at + ahead * 0.06, going + ahead * (7.0 + 2.0 * off) + up * 0.5, PUFF_LIFE, 0.07, 0.5, thick)
 	_smoke(at, going + (side * (1.6 if _rounds & 1 == 0 else -1.6) + up * (0.7 + 0.5 * off) + ahead * 0.8), PUFF_LIFE * 0.8, 0.05, 0.34, thick * 0.8)
@@ -282,7 +289,7 @@ func step(dt: float, eye: Transform3D, rifle: Transform3D) -> void:
 	_wisp_in -= dt
 	if _heat > 0.3 and _age > 0.12 and _wisp_in <= 0.0:
 		_wisp_in = 0.11
-		_smoke(eye * rifle * position, going + Vector3(sin(_heat * 40.0) * 0.05, 0.22, 0.0), WISP_LIFE, 0.04, 0.17, 0.16)
+		_smoke(eye * rifle * position, going + Vector3(sin(_heat * 40.0) * 0.05, 0.22, 0.0), WISP_LIFE, 0.04, 0.17, lerpf(0.16, 0.07, _aim))
 	for i in PUFFS:
 		var p := _puff[i]
 		p[0] += dt

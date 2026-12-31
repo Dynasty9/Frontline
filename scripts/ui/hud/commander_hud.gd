@@ -438,7 +438,12 @@ func _draw_hit(ci: CanvasItem, size: Vector2) -> void:
 	var c := size * 0.5
 	if _down_t > 0.0 and _down_words != "":
 		var under := down_at(size.y, cv.ads, cv.hands != null and cv.hands.optic, k)
-		UiKit.caps_at(ci, c + Vector2(-UiKit.caps_w(_down_words, fs(12)) * 0.5, under), _down_words, fs(12), UiKit.fa(UiKit.TEXT, clampf(_down_t / 0.4, 0.0, 1.0)))
+		var at := c + Vector2(-UiKit.caps_w(_down_words, fs(12)) * 0.5, under)
+		var fade := clampf(_down_t / 0.4, 0.0, 1.0)
+		# (a shade under the letters: it may lie on a bright cloud)
+		for off: Vector2 in [Vector2(1.0, 1.0), Vector2(-1.0, 1.0), Vector2(0.0, 2.0)]:
+			UiKit.caps_at(ci, at + off * k, _down_words, fs(12), UiKit.fa(SHADE, 0.6 * fade))
+		UiKit.caps_at(ci, at, _down_words, fs(12), UiKit.fa(UiKit.TEXT, fade))
 	var down := _kill_t > 0.0
 	var left := _kill_t / KILL_MARK if down else _hit_t / HIT_MARK
 	if left <= 0.0:

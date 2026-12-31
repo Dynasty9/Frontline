@@ -457,7 +457,7 @@ func pose(dt: float, aim: float, sprint: float, reload: float, step: float, stri
 	_work(dt, reload, aim)
 	flash.going = _eye().basis * _going if _going != Vector3.INF else Vector3.ZERO
 	flash.step(dt, _eye(), gun.transform)
-	light.light_energy = 0.0 if quiet else flash.brightness * lerpf(3.0, 0.7, aim)
+	light.light_energy = 0.0 if quiet else flash.brightness * lerpf(2.0, 0.4, aim)
 
 
 const ON_TRIGGER := 0.7  # how long after a round his finger stays there (s)
