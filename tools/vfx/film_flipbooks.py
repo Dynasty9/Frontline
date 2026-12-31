@@ -166,21 +166,36 @@ def torn(colour, alpha, share):
     return np.float32(colour * (1.0 - cool)), np.float32(alpha * (1.0 - share * smooth(reach - 0.2, reach + 0.12, across)))
 
 
+def carried(frame, flow, share):
+    """The picture with each part of it moved `share` of the way along `flow`."""
+    yy, xx = np.mgrid[0 : frame.shape[0], 0 : frame.shape[1]].astype(np.float32)
+    return cv2.remap(frame, xx - flow[..., 0] * share, yy - flow[..., 1] * share, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE).astype(np.float32)
+
+
 def looped(clip, first):
     """A steady fire's FRAMES frames, the last of them melting into the ones
-    just before the first, so the film runs round without a jump."""
+    just before the first, so the film runs round without a jump. Each flame of
+    the one is carried over to where the other has it as they melt: laid over
+    each other where they stood, they showed as two fires, each a ghost."""
     out = []
+    finder = cv2.DISOpticalFlow_create(cv2.DISOPTICAL_FLOW_PRESET_MEDIUM)
     for i in range(FRAMES):
         frame = clip[first + i]
-        back = smooth(FRAMES - MELT, FRAMES, i)
+        back = float(smooth(FRAMES - MELT, FRAMES, i))
         if back > 0.0:
-            frame = np.uint8(frame * (1.0 - back) + clip[first + i - FRAMES] * back + 0.5)
+            other = clip[first + i - FRAMES]
+            grey = [cv2.GaussianBlur(v[..., 0], (0, 0), 5) for v in (frame, other)]
+            there, here = (cv2.GaussianBlur(finder.calc(a, b, None), (0, 0), 9) for a, b in (grey, grey[::-1]))
+            frame = np.uint8(carried(frame, there, back) * (1.0 - back) + carried(other, here, 1.0 - back) * back + 0.5)
         out.append(frame)
     return out
 
 
 def pack(name, clip_path, preview):
     film = json.loads((Path(__file__).parent / "films.json").read_text())[name]
+    global TILE
+    # (a fire burns on in front of the eye, where a blast is gone in a moment: it is kept finer)
+    TILE = film.get("tile", TILE)
     clip = read_clip(clip_path)
     plate = clip[0].astype(np.float32) / 255.0
     first = film["first"]
@@ -231,6 +246,10 @@ def pack(name, clip_path, preview):
             colour = colour + (light * np.array([1.09, 1.0, 0.9], np.float32) - colour) * np.maximum(1.0 - smooth(0.35, 0.95, alpha), film.get("even", 0.0))[..., None] * (1.0 - fire_of(colour, young))[..., None]
             if film.get("level", True):
                 colour = level(np.clip(colour, 0.0, 1.0), alpha, near, young)
+        if film.get("loop"):
+            # (flame is never bluer than half its green: what's left of the
+            # screen in its thin foot made that plum)
+            colour[..., 2] = np.minimum(colour[..., 2], colour[..., 1] * 0.55)
         if "torn" in film:
             colour, alpha = torn(colour, alpha, 1.0 - smooth(0.5, 1.0, (pick - first) / film["torn"]))
         if young and film.get("earth"):

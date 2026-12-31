@@ -330,7 +330,7 @@ const MOUNT_KICK := {"mg": 0.012, "minigun": 0.004, "hmg": 0.026, "gmg": 0.032, 
 
 
 ## How heavy a round each gun fires, for what it does where it lands.
-const CAL := {"pistol": 0.6, "smg": 0.75, "rifle": 1.0, "minigun": 0.9, "mg": 1.1, "sniper": 1.4, "hmg": 1.8, "gmg": 1.3, "ac": 2.4}
+const CAL := {"pistol": 0.6, "quiet": 1.0, "smg": 0.75, "rifle": 1.0, "minigun": 0.9, "mg": 1.1, "sniper": 1.4, "hmg": 1.8, "gmg": 1.3, "ac": 2.4}
 
 
 ## What a round that stopped in `st` at hp looks like going in.
@@ -376,7 +376,7 @@ func _shot(from: Vector3, to: Vector3, impact: int, sound: String, src: Variant)
 	# (the player's own rifle is heard as he pulls the trigger, not when the
 	# host's word of the round gets back: CommanderView._fired)
 	if world.pilot == null or world.pilot.cview == null or world.pilot.cview.s == null or world.pilot.cview.s != src:
-		Sfx.play(snd, from, {"mg": -2.0, "sniper": 1.0}.get(snd, -4.0))
+		Sfx.play(snd, from, {"mg": -2.0, "sniper": 1.0, "quiet": -14.0}.get(snd, -4.0))
 	var span := to - from
 	if span.length() < 0.05:
 		return
@@ -642,9 +642,13 @@ func _on_boat(p: Vector3) -> bool:
 ## (view) Is there a vehicle where a gun's round ends: then it was fired with
 ## armour-piercing shot, a dart in a sabot (against anything else, high
 ## explosive, which has none).
-func armour_at(p: Vector3) -> bool:
+func armour_at(p: Vector3, reach := 6.0) -> bool:
 	for x in world.vehicles:
-		if is_instance_valid(x) and x.position.distance_squared_to(p) < 36.0:
+		if is_instance_valid(x) and x.position.distance_squared_to(p) < reach * reach:
+			return true
+	# (what it hit is often a wreck by the time its burst is drawn)
+	for st: Structure in world.structures_near(p, 2.0):
+		if st.skind == StructureKind.WRECK and st.position.distance_squared_to(p) < reach * reach:
 			return true
 	return false
 
@@ -666,7 +670,8 @@ func _sabot(from: Vector3, dir: Vector3) -> void:
 		gunfx.chunk(from + dir * 3.0 + out * 0.05, v, Vector3(0.06, 0.025, 0.4), randf_range(5.0, 8.0), Color(0.58, 0.59, 0.6), gy, randf_range(25.0, 40.0), 2.4, 0.0, true)
 
 
-func _cannon(from: Vector3, to: Vector3, src: Variant, report_bus := &"Effects") -> void:
+## (`filmed`: a film is following this round and draws it itself, RoundRide.)
+func _cannon(from: Vector3, to: Vector3, src: Variant, report_bus := &"Effects", filmed := false) -> void:
 	var dir := (to - from).normalized()
 	var v: Vehicle = src if src is Vehicle else null
 	if v == null:
@@ -687,7 +692,7 @@ func _cannon(from: Vector3, to: Vector3, src: Variant, report_bus := &"Effects")
 		Sfx.play(sound, from, 3.0, 1.0, report_bus)
 	if cd < 260.0:
 		gunfx.cannon_blast(from, dir, cd)
-	if cd < 160.0 and armour_at(to):
+	if not filmed and cd < 160.0 and armour_at(to):
 		_sabot(from, dir)
 	if world.atmo:
 		# the muzzle blast's hot gas, for a moment out in front of the barrel
@@ -695,7 +700,8 @@ func _cannon(from: Vector3, to: Vector3, src: Variant, report_bus := &"Effects")
 	# (its tracer: a long streak at night; by day, against the bright ground,
 	# a short orange dash, as the small arms' are - see GunFx.round_flight)
 	var dk := gunfx.darkness()
-	gunfx.tracer(from, to, Color(1.0, 0.5, 0.18, lerpf(3.2, 7.0, dk)), lerpf(8.0, 14.0, dk), lerpf(0.09, 0.12, dk), CANNON_TRACER_SPEED)
+	if not filmed:
+		gunfx.tracer(from, to, Color(1.0, 0.5, 0.18, lerpf(3.2, 7.0, dk)), lerpf(8.0, 14.0, dk), lerpf(0.09, 0.12, dk), CANNON_TRACER_SPEED)
 	if world.cam and Settings.get_v("shake"):
 		var d := world.cam.focus_pos.distance_to(from)
 		if d < 40.0:
@@ -761,7 +767,7 @@ func _play_tank_sound(sound: String, at: Vector3, distance: float, bus: StringNa
 
 ## Rounds fast enough to crack as they go past (pistols and sub-machine guns
 ## fire slower than sound, and only hiss).
-const SNAPS := {"rifle": true, "mg": true, "hmg": true, "minigun": true, "ac": true, "sniper": true}
+const SNAPS := {"rifle": true, "quiet": true, "mg": true, "hmg": true, "minigun": true, "ac": true, "sniper": true}
 
 
 ## (view) A round passing close to where the player stands cracks overhead

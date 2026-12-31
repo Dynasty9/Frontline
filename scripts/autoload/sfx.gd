@@ -161,6 +161,7 @@ func stream(sname: String) -> AudioStream:
 func _recipes() -> Array:
 	return [
 		["rifle", SynthBattle.gun.bind(0.16, 0.9, 1400.0, 0.55)],
+		["quiet", SynthBattle.gun.bind(0.09, 0.4, 900.0, 0.3)],
 		["smg", SynthBattle.gun.bind(0.12, 0.7, 1800.0, 0.4)],
 		["mg", SynthBattle.gun.bind(0.14, 0.95, 1100.0, 0.6)],
 		["pistol", SynthBattle.gun.bind(0.11, 0.6, 2200.0, 0.35)],
@@ -275,6 +276,9 @@ func _recipes() -> Array:
 		["own_ak_0", SynthBattle.gun.bind(0.34, 1.0, 1000.0, 1.1)],
 		["own_ak_1", SynthBattle.gun.bind(0.34, 1.0, 950.0, 1.1)],
 		["own_ak_2", SynthBattle.gun.bind(0.34, 1.0, 1050.0, 1.1)],
+		["own_quiet_0", SynthBattle.gun.bind(0.1, 0.5, 800.0, 0.35)],
+		["own_quiet_1", SynthBattle.gun.bind(0.1, 0.5, 860.0, 0.35)],
+		["own_quiet_2", SynthBattle.gun.bind(0.1, 0.5, 760.0, 0.35)],
 		["own_action", SynthBattle.mag.bind(true)],
 		["own_tail", SynthBattle.far_gun],
 		["brass", SynthBattle.grenade_bounce],
@@ -575,8 +579,9 @@ var _own_take := 0
 ## ear, the action slamming under it, and the report rolling away once he lets
 ## up. No two rounds running are the same take. `cart`: the cartridge it fires;
 ## `low` 0 to 1: how near the magazine is to empty, which he hears coming: the
-## action rings out more as the last rounds go.
-func own_shot(cart: String, low: float) -> void:
+## action rings out more as the last rounds go. `quiet`: through a suppressor,
+## when the action is most of what he hears.
+func own_shot(cart: String, low: float, quiet := false) -> void:
 	if not enabled:
 		return
 	if _own_pool.is_empty():
@@ -584,6 +589,10 @@ func own_shot(cart: String, low: float) -> void:
 			_own_pool.append(_own_player())
 		_own_tail = _own_player()
 	_own_take = (_own_take + 1 + randi() % 2) % 3
+	if quiet:
+		_own_play("own_quiet_%d" % _own_take, -9.0, randf_range(0.97, 1.03))
+		_own_play("own_action", lerpf(-13.0, -6.0, low), lerpf(1.0, 1.1, low) * randf_range(0.97, 1.03))
+		return
 	var gun := ("own_ak_%d" if cart == "7.62x39" else "own_m4_%d") % _own_take
 	_own_play(gun, -5.0, randf_range(0.97, 1.03))
 	_own_play("own_action", lerpf(-22.0, -9.0, low), lerpf(1.0, 1.12, low) * randf_range(0.97, 1.03))

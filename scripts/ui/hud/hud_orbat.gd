@@ -344,7 +344,7 @@ func _layout(teams: Array, sqs: Array, vehs: Array, by_sid: Dictionary) -> Array
 			var mem: Array = by_sid[sid]
 			if mem[0].team != t:
 				continue
-			var sym: Array = MapSymbols.squad_symbol(mem)
+			var sym := _symbol_of(sid, mem)
 			syms[sid] = sym
 			if String(sym[1]) != "" or mem.size() <= 2:
 				support.append(sid)
@@ -382,10 +382,16 @@ func _layout(teams: Array, sqs: Array, vehs: Array, by_sid: Dictionary) -> Array
 ## The sides' soldiers in squads, by squad id.
 ## (Typed, one look-up a man, and the sides as a range: [lt] or [0, 1]. Done
 ## for every man ten times a second, it was a fifth of the list's time.)
+## (Kept while nobody has joined or left the list, a squad or a side since
+## (Soldier.lineup_rev): the walk over every man was a fifth of the list's
+## time again, and in a fight the men stay in their squads for minutes.)
 func _squads_by_sid(w: World, teams: Array) -> Dictionary:
-	var by_sid := {}
 	var lo: int = teams[0]
 	var hi: int = teams[teams.size() - 1]
+	if _by_sid_key.size() == 4 and int(_by_sid_key[0]) == w.get_instance_id() and int(_by_sid_key[1]) == Soldier.lineup_rev \
+			and int(_by_sid_key[2]) == lo and int(_by_sid_key[3]) == hi:
+		return _by_sid
+	var by_sid := {}
 	for s: Soldier in w.soldiers:
 		var sid: int = s.sid
 		var t: int = s.team
@@ -396,7 +402,32 @@ func _squads_by_sid(w: World, teams: Array) -> Dictionary:
 			by_sid[sid] = [s]
 		else:
 			(mem as Array).append(s)
+	_by_sid = by_sid
+	_by_sid_key = [w.get_instance_id(), Soldier.lineup_rev, lo, hi]
+	_symbols.clear()
 	return by_sid
+
+
+## A squad's map symbol (MapSymbols.squad_symbol), worked out once for the
+## squads as gathered (_squads_by_sid): it goes by the kinds of men in it, and
+## a man's kind is set before he joins the battle's list, so while nobody
+## joins, leaves or changes squad (Soldier.lineup_rev) every squad's symbol
+## stands. Looked up for every squad ten times a second to lay the list out,
+## it was most of the layout's time in a big battle.
+func _symbol_of(sid: int, mem: Array) -> Array:
+	var sym: Variant = _symbols.get(sid)
+	if sym == null:
+		sym = MapSymbols.squad_symbol(mem)
+		_symbols[sid] = sym
+	return sym
+
+
+## The squads last gathered (_squads_by_sid), and what they were gathered for:
+## [the world's id, Soldier.lineup_rev, first side, last side].
+var _by_sid: Dictionary = {}
+var _by_sid_key: Array = []
+## Each squad's symbol, for the squads last gathered (_symbol_of).
+var _symbols: Dictionary = {}
 
 
 ## The squads with someone still in the fight.
@@ -546,7 +577,7 @@ func _squad_row(y: float, sid: int, mem: Array, top: float, bottom: float) -> fl
 	_row_bg(r, sel)
 	var st: Dictionary = _states[sid] if _states.has(sid) else hud.squad_state(sid, mem)
 	var look: bool = sel or _is_hovered(r) or sid == hud.focus_sid
-	var sym: Array = MapSymbols.squad_symbol(mem)
+	var sym := _symbol_of(sid, mem)
 	MapSymbols.nato(_paper, Vector2(11, y + ROW_H * 0.5), 17.0, team == w.local_team or w.local_team < 0, team, sym[0], "", 1.0)
 	var by := int(w.coop.sel_sq.get(sid, 0)) if w.coop else 0
 	if by != 0:

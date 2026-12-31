@@ -65,14 +65,25 @@ var wdef: Dictionary = {}:
 	set(v):
 		wdef = v
 		_sync_weapon()
+## (a player's own soldier) what he took from the barracks (Loadout), and what
+## it makes of his pace on foot.
+var loadout := PackedInt32Array()
+var kit_pace := 1.0
 var gun_override: Dictionary = {}:
 	set(v):
 		gun_override = v
 		_sync_gunner()
 		_sync_weapon()
+## Bumped whenever a man joins or leaves the battle's list, or a squad or a
+## side: while it holds, the army's men stand in the same squads in the same
+## order, so the order of battle can keep the squads it gathered from them
+## (HudOrbat._squads_by_sid) rather than walk every man ten times a second.
+static var lineup_rev := 0
 var sname := ""
 var sid := 0:
 	set(v):
+		if v != sid:
+			lineup_rev += 1
 		sid = v
 		body.sid = v
 var squad: Squad = null:
@@ -337,6 +348,10 @@ var view_lod: bool:
 const VIEW_GROW := 1.35
 const VIEW_GROW_NEAR := 25.0
 const VIEW_GROW_FAR := 75.0
+## How far a man reaches from his chest, drawn at his largest (m): out of the
+## picture by less, his legs or his rifle may still be in it. Counted out of
+## frame there, he lay at the picture's edge as the plain grey distant figure.
+const VIEW_REACH := 2.0
 var view_scale: float:
 	get:
 		return body.get_view_scale()
@@ -948,6 +963,8 @@ func apply_props(d: Dictionary) -> void:
 	if d.has("pers"):
 		pers = int(d.pers)
 		_unpack_pers()
+	if d.has("kit"):
+		loadout = d.kit
 	if d.has("ctl"):
 		ctl_peer = int(d.ctl)
 		if world and world.pilot:
@@ -958,6 +975,8 @@ func apply_props(d: Dictionary) -> void:
 func get_props() -> Dictionary:
 	var d := {"utype": utype, "team": team, "owner": owner_peer, "pos": position, "yaw": rotation.y, "name": sname,
 		"squad": sid, "max_hp": max_hp, "life": life, "posture": posture, "stance": stance, "roe": roe, "pers": pers}
+	if not loadout.is_empty():
+		d["kit"] = loadout
 	if ctl_peer != 0:
 		d["ctl"] = ctl_peer
 	return d
@@ -1052,21 +1071,34 @@ func _ready() -> void:
 		set_process(false)
 
 
+## The weapon of his trade, with what he hung on it if he's a player's own
+## (Loadout).
+func own_weapon() -> Dictionary:
+	var w: Dictionary = Defs.WEAPONS.get(udef.weapon, {})
+	return w if loadout.is_empty() else Loadout.weapon(udef.weapon, w, loadout)
+
+
 func on_spawned() -> void:
 	udef = Defs.UNITS[utype]
-	wdef = Defs.WEAPONS.get(udef.weapon, {})
+	wdef = own_weapon()
+	if not loadout.is_empty():
+		kit_pace = Loadout.share(udef.weapon, loadout, "pace")
 	if srv:
 		if chute < 0.0 and world.water and world.water.too_deep(position):
 			position = world.nav.nearest_walkable(position)
 			position.y = world.ground_y(position)
 		var armor := world.rules.has_upgrade(team, "armor")
 		base_hp = float(udef.hp) * (1.2 if armor else 1.0)
+		if not loadout.is_empty():
+			base_hp = maxf(base_hp + Loadout.number(udef.weapon, loadout, "hp", 0.0), 1.0)
 		max_hp = base_hp
 		hp = max_hp
 		if not wdef.is_empty():
 			mag = int(wdef.mag)
 			reserve = int(wdef.ammo) - mag
 		frags = int(udef.frags) + (1 if world.rules.has_upgrade(team, "grenades") and not is_bearer() else 0)
+		if not loadout.is_empty():
+			frags = int(Loadout.number(udef.weapon, loadout, "frags", frags))
 		smokes = int(udef.smokes)
 		rockets = int(udef.get("rockets", 0))
 		manpads = int(udef.get("manpads", 0))
@@ -4239,8 +4271,8 @@ func _choose_view_lod(view_camera: Camera3D) -> void:
 		if distance > (80.0 if view_lod else 90.0):
 			view_lod = true
 		else:
-			var head := position + Vector3(0, 1.0, 0)
-			view_lod = not (army.in_frame(head) if shared else view_camera.is_position_in_frustum(head))
+			var chest := position + Vector3(0, 1.0, 0)
+			view_lod = not (army.in_frame(chest, VIEW_REACH) if shared else SoldierViewBatch.within(view_camera.get_frustum(), chest, VIEW_REACH))
 			# near and in frame: _pose_due needn't ask again
 			_view_framed = not view_lod
 			_view_dist = distance
@@ -4292,6 +4324,8 @@ func _begin_model() -> void:
 	if _making != null:
 		return
 	_making = SoldierModel.new()
+	if not loadout.is_empty():
+		_making.armour = Loadout.pick_id(udef.weapon, loadout, "armour")
 	_making.visible = false
 	add_child(_making)
 	_making.begin(utype, team, eid * 31 + 7)
@@ -4313,7 +4347,7 @@ func _pose_due(view_camera: Camera3D, station: Structure) -> bool:
 	var every := 1
 	# (in frame and how far, as _choose_view_lod found them this frame)
 	var cd := _view_dist if _view_framed else view_camera.global_position.distance_to(position)
-	if not _view_framed and not view_camera.is_position_in_frustum(position + Vector3(0, 1.0, 0)):
+	if not _view_framed and not SoldierViewBatch.within(view_camera.get_frustum(), position + Vector3(0, 1.0, 0), VIEW_REACH):
 		every = 6
 	else:
 		every = 3 if cd > 90.0 else (2 if cd > 50.0 else 1)

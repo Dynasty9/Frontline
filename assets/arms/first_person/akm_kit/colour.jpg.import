@@ -2,9 +2,9 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://b6i40s0oqm6fj"
-path.bptc="res://.godot/imported/flash_1.png-d93925091ded80fa2c2426786042fcde.bptc.ctex"
-path.astc="res://.godot/imported/flash_1.png-d93925091ded80fa2c2426786042fcde.astc.ctex"
+uid="uid://bd126orcbup1a"
+path.bptc="res://.godot/imported/colour.jpg-c11ca2f9c2981748412a255c0912b8f5.bptc.ctex"
+path.astc="res://.godot/imported/colour.jpg-c11ca2f9c2981748412a255c0912b8f5.astc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
@@ -12,8 +12,8 @@ metadata={
 
 [deps]
 
-source_file="res://assets/vfx/gun/flash_1.png"
-dest_files=["res://.godot/imported/flash_1.png-d93925091ded80fa2c2426786042fcde.bptc.ctex", "res://.godot/imported/flash_1.png-d93925091ded80fa2c2426786042fcde.astc.ctex"]
+source_file="res://assets/arms/first_person/akm_kit/colour.jpg"
+dest_files=["res://.godot/imported/colour.jpg-c11ca2f9c2981748412a255c0912b8f5.bptc.ctex", "res://.godot/imported/colour.jpg-c11ca2f9c2981748412a255c0912b8f5.astc.ctex"]
 
 [params]
 

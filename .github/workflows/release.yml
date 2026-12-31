@@ -407,7 +407,8 @@ jobs:
     needs: [plan, build]
     if: ${{ !cancelled() && needs.build.result == 'success' }}
     runs-on: macos-26-intel  # (as for the native library above)
-    timeout-minutes: 15
+    # (three tries at the disk image, 8 minutes each at most: installer/macos-dmg.sh)
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v7
         with:

@@ -114,6 +114,121 @@ func test_the_sheet_drawn_from_the_comparisons_list_is_the_fresh_one() -> void:
 	_free(f)
 
 
+## The squads are gathered from the men again only when someone joins or
+## leaves the list, a squad or a side (Soldier.lineup_rev): kept otherwise,
+## they must always be what a fresh walk over every man finds, in its order.
+func test_the_kept_squads_are_a_fresh_gathering() -> void:
+	var f := _field()
+	var world: World = f[0]
+	var orbat: HudOrbat = f[2]
+	var both := [0, 1]
+	var gathered := orbat._squads_by_sid(world, both)
+	assert(_same_squads(gathered, _fresh(world, 0, 1)), "The first gathering must be the men's")
+	assert(orbat._squads_by_sid(world, both) == gathered, "Nothing changed, the squads must be kept")
+	var rev := Soldier.lineup_rev
+	world.soldiers[3].sid = world.soldiers[3].sid
+	world.soldiers[3].team = world.soldiers[3].team
+	assert(Soldier.lineup_rev == rev, "Set to what it was, nothing must count as a change")
+	# a man moved to another squad, one left out of any, one gone over to the other side,
+	# some killed: each time the gathering must be a fresh one's
+	var steps: Array[Callable] = [
+		func() -> void: world.soldiers[3].sid = 207,
+		func() -> void: world.soldiers[10].sid = 0,
+		func() -> void: world.soldiers[40].team = 0,
+		func() -> void: world.soldiers[41].life = Soldier.Life.DEAD,
+	]
+	for step: Callable in steps:
+		step.call()
+		for teams: Array in [both, [0], [1]]:
+			var lo: int = teams[0]
+			var hi: int = teams[teams.size() - 1]
+			assert(_same_squads(orbat._squads_by_sid(world, teams), _fresh(world, lo, hi)),
+				"The squads must be a fresh gathering's for sides %s" % [teams])
+	# a man joining the battle and one leaving it
+	var s := Soldier.new()
+	s.eid = 9999
+	s.sid = 101
+	s.team = 0
+	world._register(s)
+	assert(_same_squads(orbat._squads_by_sid(world, both), _fresh(world, 0, 1)), "A man joining must be gathered")
+	world._forget_soldier(world.soldiers[0])
+	assert(_same_squads(orbat._squads_by_sid(world, both), _fresh(world, 0, 1)), "A man leaving must be gathered out")
+	world._forget_soldier(s)
+	s.free()
+	_free(f)
+
+
+func test_the_kept_symbols_are_the_squads_own() -> void:
+	var f := _field()
+	var world: World = f[0]
+	var orbat: HudOrbat = f[2]
+	# men of every kind the symbols go by, through both sides' squads
+	var kinds: Array[String] = ["mortar_gunner", "engineer", "at_soldier", "aa_soldier", "mg_gunner", "fpv_op",
+		"gpmg_gunner", "sniper", "rpg", "pk_gunner"]
+	for i: int in kinds.size():
+		world.soldiers[i * 13].utype = kinds[i]
+	var both := [0, 1]
+	# a mortarman moved into a rifle squad, the sniper out of any, a
+	# machine gunner over to the other side, a man killed, an anti-tank man
+	# joining a team and the first man leaving: every symbol laid out each time
+	# must be the one his squad's men make now
+	var steps: Array[Callable] = [
+		func() -> void: pass,
+		func() -> void: world.soldiers[0].sid = 105,
+		func() -> void: world.soldiers[91].sid = 0,
+		func() -> void: world.soldiers[52].team = 0,
+		func() -> void: world.soldiers[26].life = Soldier.Life.DEAD,
+	]
+	for step: Callable in steps:
+		step.call()
+		_check_symbols(world, orbat, both)
+	var s := Soldier.new()
+	s.eid = 9999
+	s.utype = "at_soldier"
+	s.sid = 104
+	s.team = 0
+	world._register(s)
+	_check_symbols(world, orbat, both)
+	world._forget_soldier(world.soldiers[0])
+	_check_symbols(world, orbat, both)
+	world._forget_soldier(s)
+	s.free()
+	_free(f)
+
+
+## Every squad's symbol in the list's layout is the one a fresh look at its men gives.
+func _check_symbols(world: World, orbat: HudOrbat, teams: Array) -> void:
+	var lo: int = teams[0]
+	var hi: int = teams[teams.size() - 1]
+	var by_sid := orbat._squads_by_sid(world, teams)
+	var fresh := _fresh(world, lo, hi)
+	var lines := orbat._layout(teams, orbat._living_squads(by_sid), [], by_sid)
+	var squads := 0
+	for line: Array in lines:
+		if int(line[0]) != HudOrbat.Line.SQUAD:
+			continue
+		squads += 1
+		var sid: int = line[2]
+		assert(line[3] == MapSymbols.squad_symbol(fresh[sid]), "Squad %d's symbol must be its men's" % sid)
+	assert(squads > 0, "The list must lay out squads")
+
+
+## Whether two gatherings hold the same squads of the same men, in the same order.
+func _same_squads(a: Dictionary, b: Dictionary) -> bool:
+	return a.keys() == b.keys() and a.values() == b.values()
+
+
+## The squads of sides lo to hi as a walk over every man finds them.
+func _fresh(world: World, lo: int, hi: int) -> Dictionary:
+	var by_sid := {}
+	for s: Soldier in world.soldiers:
+		if s.sid != 0 and s.team >= lo and s.team <= hi:
+			if not by_sid.has(s.sid):
+				by_sid[s.sid] = []
+			(by_sid[s.sid] as Array).append(s)
+	return by_sid
+
+
 func _rows_of(orbat: HudOrbat) -> Array:
 	var rows := []
 	for row: Array in orbat._rows:

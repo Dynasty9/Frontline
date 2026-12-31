@@ -110,7 +110,7 @@ var _last_box := PackedInt32Array()
 var _last_n := -1
 var _last_total := 0
 ## Per cell: how many capsules it holds (nought for every cell between frames,
-## as _fill_cells leaves it), where its run starts, and what _cells holds for
+## as the layout leaves it), where its run starts, and what _cells holds for
 ## it (first * 256 + how many; nought for a cell nobody reaches).
 var _count := PackedInt32Array()
 var _fill := PackedInt32Array()
@@ -267,29 +267,29 @@ func _gather(origin: Vector2, eye: Vector3) -> void:
 	var later_ids := PackedInt64Array()
 	var near2 := NEAR * NEAR
 	var terrain := world.terrain
-	for e: Variant in world.soldiers:
+	# Most of an army is off the grid: the men inside it, still there, alive or
+	# down and on their feet rather than riding, are found from their rows in
+	# one call (in the army's order), and only they are looked at here.
+	var men := world.soldiers
+	var rows := world.soldier_rows()
+	for k: int in SoldierBody.shade_near(rows, lo, hi):
+		var e: Variant = men[k]
 		if not is_instance_valid(e):
 			continue
 		var s: Soldier = e
-		# where he stands first: most of an army is off the grid, and the rest
-		# of the test is the same whichever part of it turns him away
 		var p := s.position
-		if p.x < lo.x or p.z < lo.y or p.x > hi.x or p.z > hi.y:
-			continue
-		if s.gone or s.life == Soldier.Life.DEAD or s.life == Soldier.Life.HIDDEN or s.riding != null:
-			continue
-		# (_ground, without the call: this is the walk over every man)
+		# (_ground, without the call)
 		if p.y - (terrain.deform_at(p) if terrain else 0.0) > ABOVE:
 			continue
 		if eye.distance_squared_to(p) < near2:
 			_near.append(s)
 			_hull.append(Vector3.ZERO)
-			_slots.append(s.body.slot())
+			_slots.append(rows[k])
 			_ids.append(s.get_instance_id())
 		else:
 			later.append(s)
 			later_hull.append(Vector3.ZERO)
-			later_slots.append(s.body.slot())
+			later_slots.append(rows[k])
 			later_ids.append(s.get_instance_id())
 	_runs[0] = _near.size()
 	var later_men := later.size()
@@ -337,7 +337,6 @@ func _capsules(origin: Vector2) -> int:
 	if n == _last_n and _u_at == _last_at and _u_size == _last_size and _u_box == _last_box:
 		return _last_total
 	var total := _lay_out_cells(n)
-	_fill_cells(n)
 	_dirty = true
 	_last_n = n
 	_last_total = total
@@ -422,69 +421,27 @@ func _place_vehicles(from: int, to: int, origin: Vector2, n: int) -> int:
 
 
 ## Each cell's room in the shaders' arrays (_count, _fill, _cells) for `n`
-## capsules. Returns how many the shaders hold.
+## capsules, and the capsules put in it (_at, _size). Returns how many the
+## shaders hold. Each cell's capsules take one run of the arrays, and a pixel
+## reads only its own cell's, so the runs can lie in any order; only when there
+## are more than the arrays hold does the order say which go without: then it
+## is the cells' own order, the first cells first. Only the cells some capsule
+## reaches, and last frame's (back to nought), are walked or sent. (Native,
+## ShadeCells.lay_out: in script its two walks over every cell of every
+## capsule's box were a third of the shade's time in a fight.)
 func _lay_out_cells(n: int) -> int:
-	# count each cell's capsules, noting each cell the first time one reaches it
-	var reached := 0
-	var entries := 0
-	for i in n:
-		for z in range(_u_box[i * 4 + 2], _u_box[i * 4 + 3] + 1):
-			for x in range(_u_box[i * 4], _u_box[i * 4 + 1] + 1):
-				var c := z * GRID + x
-				if _count[c] == 0:
-					_touched[reached] = c
-					reached += 1
-				_count[c] += 1
-				entries += 1
-	# Each cell's capsules take one run of the arrays, and a pixel reads only its
-	# own cell's, so the runs can lie in any order. Only when there are more than
-	# the arrays hold does the order say which go without: then it is the cells'
-	# own order, the first cells first, as it always was.
-	var order := _touched
-	if entries > MAX:
-		order = _touched.slice(0, reached)
-		order.sort()
-	for j in _n_was:
-		_vals[_was[j]] = 0
-	var total := 0
-	for j in reached:
-		var c := order[j]
-		var k := mini(mini(_count[c], PER_CELL), MAX - total)
-		_count[c] = k
-		_fill[c] = total
-		_vals[c] = total * 256 + k
-		total += k
-	# the cells' entries that changed: last frame's cells (now nought) and this frame's
-	for j in _n_was:
-		_put_cells(_was[j] >> 2)
-	for j in reached:
-		_put_cells(_touched[j] >> 2)
-	var was := _was
-	_was = _touched
-	_touched = was
-	_n_was = reached
-	return total
-
-
-## The four cells' entries starting at cell q * 4 into the shaders' array.
-func _put_cells(q: int) -> void:
-	var c := q * 4
-	_cells[q] = Vector4(_vals[c], _vals[c + 1], _vals[c + 2], _vals[c + 3])
-
-
-## The `n` capsules into their cells' room in the shaders' arrays.
-func _fill_cells(n: int) -> void:
-	# _fill now walks forward as each cell is filled; _count is what's left of its room
-	for i in n:
-		for z in range(_u_box[i * 4 + 2], _u_box[i * 4 + 3] + 1):
-			for x in range(_u_box[i * 4], _u_box[i * 4 + 1] + 1):
-				var c := z * GRID + x
-				if _count[c] <= 0:
-					continue
-				_at[_fill[c]] = _u_at[i]
-				_size[_fill[c]] = _u_size[i]
-				_fill[c] += 1
-				_count[c] -= 1
+	var got: Array = ShadeCells.lay_out(_u_at, _u_size, _u_box, n, Vector3i(GRID, PER_CELL, MAX),
+		_count, _fill, _vals, _touched, _was, _n_was, _cells, _at, _size)
+	_count = got[0]
+	_fill = got[1]
+	_vals = got[2]
+	_touched = got[3]
+	_was = got[4]
+	_cells = got[5]
+	_at = got[6]
+	_size = got[7]
+	_n_was = got[8]
+	return got[9]
 
 
 ## The shaders' side: the arrays, and how much of the sky's light the men and

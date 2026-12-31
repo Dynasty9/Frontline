@@ -22,6 +22,7 @@ const SPILL_FUEL := 0.78
 const EMBER_LIFE := 75.0
 ## How brightly fresh embers glow (the decal's emission energy).
 const EMBER_GLOW := 1.5
+const CATCH := 2.5  # how long spilt fuel takes to be alight all over (s)
 
 ## The effects these fires are part of: their nodes are its children, and
 ## its fires, materials and particle helpers make them.
@@ -79,9 +80,22 @@ func start(p: Vector3, r: float, life: float, fuel := 0.5) -> void:
 		vfx.fire_views.smoulder(old[0], 8.0, false)
 		if is_instance_valid(old[5]):
 			embers.append([old[5], 0.0, randf(), EMBER_LIFE])
+	var oily := fuel >= SPILL_FUEL
+	var h := _light(p, r, fuel, oily)
+	var ember: Decal = null
+	vfx.ground_scorch(Vector3(p.x, 0.0, p.z), r * 2.3)
+	# (not in the browser, where a patch of ground draws only 8 marks
+	# (WebDecals): there the fire's burnt ground is its one mark, and the
+	# glowing line of its bed shows it burning)
+	if Settings.get_v("decals") and not WebDecals.compat and (oily or not sodden):
+		ember = ember_decal(Vector3(p.x, 0.0, p.z), r)
+	_ground_fires.append([h, 0.0, life, r, 0, ember])
+
+
+## The fire itself: its flames, smoke, light and the ground it burns.
+func _light(p: Vector3, r: float, fuel: float, oily: bool) -> Node3D:
 	# (burning fuel run out over the grass from a wreck smokes as black as
 	# the wreck does: Fires.fuel_spill)
-	var oily := fuel >= SPILL_FUEL
 	var h := vfx.fire_views.make_fire(Vector3(r * 0.5, 0.25, r * 0.5), Vfx.SMOKE_FUEL if oily else Vfx.SMOKE_GRASS, false, true)
 	# Short open grass doesn't stand up in flames you'd see from above: it
 	# goes in a line of glowing, smoking embers creeping out through the
@@ -91,7 +105,8 @@ func start(p: Vector3, r: float, life: float, fuel := 0.5) -> void:
 	# off it, and only scrub and undergrowth, or grass soaked in fuel, burn
 	# with flames standing up out of them.
 	var flames := fuel >= GRASS_FLAME_FUEL
-	if not flames:
+	# (from footage they can be drawn as low as they are, and only here and there)
+	if not flames and not FilmedBlasts.wanted():
 		h.set_meta(&"no_flames", true)
 	vfx.add_child(h)
 	# (on the ground where it burns, which may be a hillside)
@@ -106,14 +121,7 @@ func start(p: Vector3, r: float, life: float, fuel := 0.5) -> void:
 	glow.position.y = 1.0 + r * 0.08
 	glow.omni_range = maxf(glow.omni_range, (7.0 + r * 1.4) * (0.6 + 0.4 * fuel))
 	vfx.fire_views.set_fire(h, 1.0)
-	var ember: Decal = null
-	vfx.ground_scorch(Vector3(p.x, 0.0, p.z), r * 2.3)
-	# (not in the browser, where a patch of ground draws only 8 marks
-	# (WebDecals): there the fire's burnt ground is its one mark, and the
-	# glowing line of its bed shows it burning)
-	if Settings.get_v("decals") and not WebDecals.compat and (oily or not sodden):
-		ember = ember_decal(Vector3(p.x, 0.0, p.z), r)
-	_ground_fires.append([h, 0.0, life, r, 0, ember])
+	return h
 
 
 ## A grass fire's ground itself: a glowing line where the flames meet the
@@ -123,7 +131,7 @@ func _ground_fire_bed(h: Node3D, p: Vector3, r: float, fuel: float, flames: bool
 	# (it runs out further downwind and uphill: BURN_SHADER's "drive", and
 	# the flames, flecks and the grass it clears lean that way with it)
 	var drive := _fire_drive(p)
-	var burn := _burn_disc(r * 1.4, h.global_position)
+	var burn := _burn_disc(burn_reach(r), h.global_position)
 	var bm := burn.material_override as ShaderMaterial
 	bm.set_shader_parameter(&"fuel", fuel)
 	bm.set_shader_parameter(&"bed", 0.0 if flames else 1.0)
@@ -143,8 +151,19 @@ func _ground_fire_bed(h: Node3D, p: Vector3, r: float, fuel: float, flames: bool
 func _ground_fire_flames(h: Node3D, r: float, fuel: float, oily: bool) -> void:
 	var fl := h.get_node("Fire") as GeometryInstance3D
 	if fl is FilmedFire:
-		h.set_meta(&"pool", true)  # (spilt fuel burns all over at once)
-		(fl as FilmedFire).pool(r * 0.8)
+		var film := fl as FilmedFire
+		if oily:
+			h.set_meta(&"pool", true)  # (spilt fuel burns all over at once)
+			film.pool(r * 0.8)
+			film.caught = 0.0
+			return
+		# (ankle to knee high in dry grass, above a man in brush)
+		var burn: MeshInstance3D = h.get_meta(&"burn")
+		var at := h.global_position
+		film.position.y = -0.25
+		film.creep(r, 0.25 + 0.4 * fuel if fuel >= GRASS_FLAME_FUEL else 0.0, 0.5 + 2.2 * fuel if fuel >= GRASS_FLAME_FUEL else 0.7, burn.material_override as ShaderMaterial, func(way: Vector2) -> float:
+			var out := Vector3(way.x, 0.0, way.y) * r
+			return (vfx.world.ground_y(at + out) - vfx.world.ground_y(at)) / r if vfx.world else 0.0)
 		return
 	Vfx.pm_set(fl, &"emission_shape", ParticleProcessMaterial.EMISSION_SHAPE_RING)
 	Vfx.pm_set(fl, &"emission_ring_axis", Vector3.UP)
@@ -210,6 +229,9 @@ func _ground_fire_smoke(h: Node3D, r: float, fuel: float, oily: bool) -> void:
 		# not a scatter of small black balls round it)
 		sm.set(&"amount", maxi(8, int(int(sm.get(&"amount")) * 0.45)))
 		sm.set_meta(&"amount", sm.get(&"amount"))
+		# (and gone while they still hang together: further up, so few of them
+		# drifted off one by one, a string of black balls across the sky)
+		sm.set(&"lifetime", 3.6)
 		Vfx.pm_set(sm, &"scale_curve", vfx._curve([Vector2(0, 0.6), Vector2(0.3, 1.0), Vector2(1, 2.4)]))
 	else:
 		# (small where it leaves the grass, opening out into a broad drifting
@@ -235,6 +257,32 @@ func _fire_drive(p: Vector3) -> Vector2:
 	return d.limit_length(0.4)
 
 
+## How far from its middle the ground burnt by a fire `r` across can reach: the
+## front's fastest stretch (1.3 of it), and the singed, frayed grass past that
+## (BURN_SHADER). A mesh any smaller cuts the burn off along its own edge.
+static func burn_reach(r: float) -> float:
+	return r * 1.45 + 1.0
+
+
+## One of each kind of ground fire at p, drawn once behind the loading screen:
+## embers in short grass, scrub in flames, spilt fuel. The shaders that move
+## their smoke and flecks and the one that chars the ground are nothing else's,
+## and left to the first grass fire of a battle they could stop the picture for
+## half a second. Whoever asks frees them.
+func prewarm(p: Vector3) -> Array[Node3D]:
+	var lit: Array[Node3D] = []
+	for fuel: float in [0.0, GRASS_FLAME_FUEL, SPILL_FUEL]:
+		var h := _light(p, 2.0, fuel, fuel >= SPILL_FUEL)
+		# (it is no heat source, to thaw the snow)
+		vfx.fire_views.burners.erase(h)
+		# (its ground up here with it, where the eye is looking)
+		var disc := _burn_disc(2.0, Vector3(p.x, vfx.world.ground_y(p) if vfx.world else p.y, p.z))
+		(disc.material_override as ShaderMaterial).set_shader_parameter(&"front", 1.0)
+		h.add_child(disc)
+		lit.append(h)
+	return lit
+
+
 ## The ground under a grass fire, out to `r` round `centre` (draped over the
 ## ground there): charred black inside the fire's front, a ragged glowing line
 ## along the front itself, embers dying out behind it. BURN_SHADER draws it
@@ -242,22 +290,30 @@ func _fire_drive(p: Vector3) -> Vector2:
 func _burn_disc(r: float, centre: Vector3) -> MeshInstance3D:
 	const RINGS := 7
 	const SEGS := 28
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	# (each corner's height looked up once: up to six triangles share it)
+	var at := PackedVector3Array()
+	for ri in RINGS + 1:
+		for si in SEGS:
+			var a := float(si) * TAU / float(SEGS)
+			var d := r * float(ri) / float(RINGS)
+			var q := Vector3(cos(a) * d, 0.06, sin(a) * d)
+			if vfx.world:
+				q.y += vfx.world.ground_y(centre + Vector3(q.x, 0.0, q.z)) - centre.y
+			at.append(q)
+	var corners := PackedInt32Array()
 	for ri in RINGS:
 		for si in SEGS:
-			var quad_v: Array[Vector2] = []
-			for c: Vector2i in [Vector2i(0, 0), Vector2i(1, 0), Vector2i(1, 1), Vector2i(0, 0), Vector2i(1, 1), Vector2i(0, 1)]:
-				var a := float(si + c.x) * TAU / float(SEGS)
-				var d := r * float(ri + c.y) / float(RINGS)
-				quad_v.append(Vector2(cos(a), sin(a)) * d)
-			for q: Vector2 in quad_v:
-				var y := 0.0
-				if vfx.world:
-					y = vfx.world.ground_y(centre + Vector3(q.x, 0.0, q.y)) - centre.y
-				st.add_vertex(Vector3(q.x, y + 0.06, q.y))
+			var here := ri * SEGS + si
+			var next := ri * SEGS + (si + 1) % SEGS
+			corners.append_array([here, next, next + SEGS, here, next + SEGS, here + SEGS])
+	var shape: Array = []
+	shape.resize(Mesh.ARRAY_MAX)
+	shape[Mesh.ARRAY_VERTEX] = at
+	shape[Mesh.ARRAY_INDEX] = corners
+	var ground := ArrayMesh.new()
+	ground.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, shape)
 	var mi := MeshInstance3D.new()
-	mi.mesh = st.commit()
+	mi.mesh = ground
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	if _burn_shader == null:
 		_burn_shader = Shader.new()
@@ -325,13 +381,19 @@ func tick(dt: float, clock: float) -> void:
 			bm.set_shader_parameter(&"heat", 1.0 - smoothstep(0.75, 1.0, u) * 0.7)
 		# the same flames to the metre of front as it lengthens
 		var heat := 1.0 if int(gf[4]) == 0 else 0.4
-		if not gfl is FilmedFire:
+		if gfl is FilmedFire:
+			(gfl as FilmedFire).front = ring
+			(gfl as FilmedFire).caught = minf(1.0, float(gf[1]) / CATCH)
+			# (no smoke before there is fire: the first puffs lay on the sand like rocks)
+			(hg.get_node("Smoke") as GeometryInstance3D).visible = float(gf[1]) > CATCH * 0.6
+		else:
 			Vfx.set_ratio(gfl, clampf((0.25 + 0.75 * heat) * maxf(0.7, Settings.fx_mult()) * ring / r, 0.05, 1.0))
 		# (the band the ragged front wanders through, BURN_SHADER)
 		Vfx.pm_set(gfl, &"emission_ring_radius", ring * 1.15)
 		# (a pool of spilt fuel burns all over until it's gone, not at a front)
 		Vfx.pm_set(gfl, &"emission_ring_inner_radius", 0.0 if hg.has_meta(&"pool") else ring * 0.7)
-		gfl.position = lean3
+		if not gfl is FilmedFire:  # (whose shader leans it with the front)
+			gfl.position = lean3
 		var gem := hg.get_node("Embers") as GeometryInstance3D
 		gem.position = lean3
 		var gsm := hg.get_node("Smoke") as GeometryInstance3D

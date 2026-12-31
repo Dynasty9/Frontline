@@ -47,6 +47,7 @@ const STEEL := Color(0.45, 0.48, 0.53)
 ## Its plate carriers and packs, grey already: no paler than the uniform.
 const SHADED := Color(0.52, 0.55, 0.53)
 const PLAIN := Color.WHITE
+const EARTH := Color(1.0, 0.86, 0.60)  # (a taken Coalition carrier, dulled with mud)
 const FACES := ["head_a", "head_c", "head_a", "head_c", "head_b"]
 const REBEL_FACES := ["head_b", "shemagh", "head_a", "balaclava", "head_b", "head_c"]
 const REBEL_HATS := ["watch_cap", "", "steel_helmet", "patrol_cap", "netted_helmet", ""]
@@ -84,12 +85,34 @@ static func ready() -> bool:
 
 
 ## What a man of this trade wears: item -> the tint it's dyed.
-static func outfit(utype: String, team: int, rng_seed: int) -> Dictionary:
+## `armour`: what a player chose for his own man (Loadout.GEAR).
+static func outfit(utype: String, team: int, rng_seed: int, armour := "standard") -> Dictionary:
 	var way := posmod(rng_seed, WAYS)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash("%s/%d/%d" % [utype, team, way])
 	var u: Dictionary = Defs.UNITS.get(utype, {})
-	return _coalition(u, way, rng) if team == 0 else _rebel(u, way, rng)
+	var on := _coalition(u, way, rng) if team == 0 else _rebel(u, way, rng)
+	return on if armour == "standard" else _armoured(on, team, armour == "heavy")
+
+
+## An outfit with its armour changed: a rig of pouches and nothing under it, or
+## plates and a helmet.
+static func _armoured(on: Dictionary, team: int, heavy: bool) -> Dictionary:
+	for off: String in ["carrier", "flak_vest", "chest_rig", "mag_pouch"]:
+		on.erase(off)
+	if not heavy:
+		on["chest_rig"] = GREY if team == 0 else PLAIN
+		return on
+	for off: String in ["patrol_cap", "beret", "watch_cap", "boonie"]:
+		on.erase(off)
+	on["carrier"] = SHADED if team == 0 else EARTH
+	on["mag_pouch"] = GREY if team == 0 else PLAIN
+	# (the netted one: the bare steel helmet's strap hangs across his face, which
+	# nobody sees on the field and he does in the barracks)
+	on["helmet" if team == 0 else "netted_helmet"] = STEEL if team == 0 else PLAIN
+	if team == 0:
+		on["goggles"] = PLAIN
+	return on
 
 
 ## Whether his back is free for a pack: launchers, mortars, spades and the

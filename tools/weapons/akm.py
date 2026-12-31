@@ -95,7 +95,8 @@ def receiver():
             f, y = -0.0170 - 0.0016 * i, low - 0.0260 - 0.0037 * i
             box("check", (s * 0.0143, f, y), (0.0010, 0.0215, 0.0019), "bakelite", bevel=0.0004, turn=(18, 0, 0))
     # the bolt carrier under the cover, its handle out through the slot, sent back by each round
-    turned("carrier", [(-0.0100, 0), (-0.0100, 0.0128), (-0.0080, 0.0138), (0.1430, 0.0138), (0.1450, 0.0126), (0.1450, 0)], "bolt", part="bolt", y=B + 0.0060, sides=32)
+    # (short enough to stay under it, drawn right back)
+    turned("carrier", [(0.0120, 0), (0.0120, 0.0128), (0.0140, 0.0138), (0.1430, 0.0138), (0.1450, 0.0126), (0.1450, 0)], "bolt", part="bolt", y=B + 0.0060, sides=32)
     side("handle_root", [(0.1180, B - 0.0010), (0.1360, B - 0.0010), (0.1360, B + 0.0110), (0.1180, B + 0.0110)], 0.0110, "bolt", part="bolt", x=0.0165, bevel=0.0018, steps=3)
     h = turned("handle", [(0.0200, 0.0040), (0.0240, 0.0044), (0.0330, 0.0058), (0.0385, 0.0060), (0.0405, 0.0048), (0.0410, 0)], "bolt", part="bolt", x=0.1270, y=B + 0.0050, sides=24, along="x")
     h.data.transform(Matrix.Translation((0.0165, 0.127, B + 0.005)) @ Matrix.Rotation(math.radians(-14), 4, "Z") @ Matrix.Rotation(math.radians(-10), 4, "Y") @ Matrix.Translation((-0.0165, -0.127, -B - 0.005)))
@@ -171,12 +172,12 @@ def furniture():
         turned("tang_screw", [(0, 0), (0, 0.0040), (0.0016, 0.0036), (0.0016, 0.0012), (0.0008, 0)], "steel", x=0.0, y=f, sides=20, along="y", at=y)
 
 
-def magazine():
-    """Thirty rounds of 7.62 in a pressed steel box, curved as its tapered cases stack."""
+def magazine(part="magazine", rounds=30):
+    """Thirty rounds of 7.62 (or as many as asked) in a pressed steel box, curved as its tapered cases stack."""
     low = B - 0.0560
     # its spine: an arc bending forward, from inside the well to the floor
-    bend, span = 0.300, 0.640
-    rows = 18
+    bend, span = 0.300, 0.640 * rounds / 30
+    rows = round(18 * rounds / 30)
     start = (0.1045, low + 0.0230)
     lean0 = -0.02
     spine = []
@@ -195,21 +196,21 @@ def magazine():
     def shell(back, ahead, a, b):
         return [at(i, ahead) for i in range(a, b + 1)] + [at(i, -back) for i in range(b, a - 1, -1)]
 
-    side("mag_body", shell(0.0300, 0.0320, 0, rows), 0.0240, "magazine", part="magazine", bevel=0.0026, steps=3)
+    side("mag_body", shell(0.0300, 0.0320, 0, rows), 0.0240, "magazine", part=part, bevel=0.0026, steps=3)
     # the ribs pressed out of its sides, following the curve, and the spine down its back
     for ahead in (0.0205, 0.0060, -0.0090, -0.0215):
         for s in (-1, 1):
             strip = [at(i, ahead + 0.0032) for i in range(5, rows)] + [at(i, ahead - 0.0032) for i in range(rows - 1, 4, -1)]
-            side("mag_rib", strip, 0.0026, "magazine", part="magazine", x=s * 0.0124, bevel=0.0010, steps=2)
-    side("mag_spine", shell(0.0328, -0.0280, 5, rows), 0.0085, "magazine", part="magazine", bevel=0.0012)
+            side("mag_rib", strip, 0.0026, "magazine", part=part, x=s * 0.0124, bevel=0.0010, steps=2)
+    side("mag_spine", shell(0.0328, -0.0280, 5, rows), 0.0085, "magazine", part=part, bevel=0.0012)
     f, y, lean = spine[rows]
-    box("mag_floor", (0, f + 0.001 * math.cos(lean), y), (0.0285, 0.0690, 0.0060), "magazine", part="magazine", bevel=0.0014, turn=(math.degrees(lean), 0, 0))
+    box("mag_floor", (0, f + 0.001 * math.cos(lean), y), (0.0285, 0.0690, 0.0060), "magazine", part=part, bevel=0.0014, turn=(math.degrees(lean), 0, 0))
     top = start[1]
     for s in (-1, 1):
-        front("lip", [(s * 0.0120, top - 0.004), (s * 0.0120, top + 0.0050), (s * 0.0078, top + 0.0085), (s * 0.0064, top + 0.0072), (s * 0.0100, top + 0.0038), (s * 0.0100, top - 0.004)], 0.0760, 0.1200, "magazine", part="magazine", bevel=0.0004)
+        front("lip", [(s * 0.0120, top - 0.004), (s * 0.0120, top + 0.0050), (s * 0.0078, top + 0.0085), (s * 0.0064, top + 0.0072), (s * 0.0100, top + 0.0038), (s * 0.0100, top - 0.004)], 0.0760, 0.1200, "magazine", part=part, bevel=0.0004)
     for x, yy in ((-0.0026, top + 0.0036), (0.0042, top - 0.0046)):
-        turned("round_case", [(0.0770, 0), (0.0770, 0.0054), (0.0780, 0.00565), (0.0786, 0.00565), (0.0790, 0.0048), (0.0800, 0.0048), (0.0806, 0.0056), (0.1075, 0.0051), (0.1100, 0.0043), (0.1156, 0.0043)], "brass", part="magazine", x=x, y=yy, sides=20)
-        turned("round_ball", [(0.1150, 0.0039), (0.1190, 0.0039), (0.1250, 0.0030), (0.1300, 0.0013), (0.1328, 0)], "copper", part="magazine", x=x, y=yy, sides=20)
+        turned("round_case", [(0.0770, 0), (0.0770, 0.0054), (0.0780, 0.00565), (0.0786, 0.00565), (0.0790, 0.0048), (0.0800, 0.0048), (0.0806, 0.0056), (0.1075, 0.0051), (0.1100, 0.0043), (0.1156, 0.0043)], "brass", part=part, x=x, y=yy, sides=20)
+        turned("round_ball", [(0.1150, 0.0039), (0.1190, 0.0039), (0.1250, 0.0030), (0.1300, 0.0013), (0.1328, 0)], "copper", part=part, x=x, y=yy, sides=20)
 
 
 if __name__ == "__main__":

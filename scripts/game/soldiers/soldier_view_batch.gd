@@ -69,6 +69,7 @@ const LOADING_BAKING_MAX := 32
 var _stand_in := {}
 var _detail_frame := -1
 var _detail_spent := 0
+var hurry := false  # every man in sight is made his own model at once, however long the frame (BarracksScreen, under its black)
 var _detail_turn := 0  # the man (instance id) whose step comes before the others' this frame
 var _detail_next := 0  # the nearest to ask this frame: next frame's turn
 var _detail_far := INF
@@ -123,10 +124,17 @@ func prepare(unit: String, team: int) -> void:
 
 
 ## Whether a point is inside this frame's view (as the camera's own
-## is_position_in_frustum says, from the planes read once this frame).
-func in_frame(p: Vector3) -> bool:
-	for plane: Plane in frame_planes:
-		if plane.is_point_over(p):
+## is_position_in_frustum says, from the planes read once this frame), or no
+## further than `reach` out of it.
+func in_frame(p: Vector3, reach := 0.0) -> bool:
+	return within(frame_planes, p, reach)
+
+
+## Whether `p` is inside a camera's planes (Camera3D.get_frustum), or no
+## further than `reach` outside any of them.
+static func within(planes: Array[Plane], p: Vector3, reach: float) -> bool:
+	for plane: Plane in planes:
+		if plane.distance_to(p) > reach:
 			return false
 	return true
 
@@ -151,6 +159,8 @@ func warming() -> bool:
 ## first. Taken as they came in the army, the man in front of the lens waited
 ## for everyone on the field behind him.
 func may_make_model(man: Soldier, far: float, begun: bool) -> bool:
+	if hurry:
+		return true
 	var frame := Engine.get_process_frames()
 	if frame != _detail_frame:
 		_detail_frame = frame
@@ -269,7 +279,7 @@ func _mark_waiting(i: int) -> void:
 func _place_men() -> void:
 	var planes: Array[Plane] = []
 	var eye := Vector3.INF
-	var shapes := UnitSilhouette.enabled and not (world.photo != null and world.photo.active)
+	var shapes := UnitSilhouette.shown(world)
 	if world.cam:
 		planes = world.cam.cam.get_frustum()
 	if shapes:

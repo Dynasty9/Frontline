@@ -312,6 +312,7 @@ static func view_assets() -> PackedStringArray:
 				paths.append(path)
 		paths.append_array(ViewmodelRifle.files("m4"))
 		paths.append_array(ViewmodelRifle.files("akm"))
+		paths.append_array(FirstPersonArms.files())
 	return paths
 
 
@@ -793,6 +794,7 @@ func _build_view_base() -> void:
 	if not InfantryAssets.gameplay_model.is_empty():
 		ViewmodelRifle.hold("m4")
 		ViewmodelRifle.hold("akm")
+		FirstPersonArms.keep()
 	atmo = Atmosphere.new()
 	atmo.name = "Atmosphere"
 	add_child(atmo)
@@ -1013,6 +1015,7 @@ func _register(e: Entity) -> void:
 	if e is Soldier:
 		e.body.eid = e.eid
 		soldiers.append(e)
+		Soldier.lineup_rev += 1
 		_rows.append(e.body.slot())
 		if soldier_view:
 			soldier_view.prepare(e.utype, e.team)
@@ -1095,6 +1098,7 @@ func despawn(e: Entity) -> void:
 ## (despawn) A man out of the battle's lists, his row and his squad.
 func _forget_soldier(e: Soldier) -> void:
 	soldiers.erase(e)
+	Soldier.lineup_rev += 1
 	var row := _rows.find(e.body.slot())
 	if row >= 0:
 		_rows.remove_at(row)
@@ -2072,6 +2076,13 @@ func _view_warm_up() -> void:
 				break
 		if is_instance_valid(warm):
 			warm.queue_free()
+		if hud != null and not settings.get("replay", false) and ViewmodelRifle.has("m4"):
+			var room_started := Time.get_ticks_usec()
+			await hud.warm_barracks()
+			if not is_inside_tree():
+				return
+			if OS.has_environment("FL_DEBUG_LOAD"):
+				print("LOAD view: the barracks warmed in %d ms" % ((Time.get_ticks_usec() - room_started) / 1000))
 		if OS.has_environment("FL_DEBUG_LOAD"):
 			print("LOAD view: the first soldier warmed in %d ms" % ((Time.get_ticks_usec() - warm_started) / 1000))
 	view_warming = false

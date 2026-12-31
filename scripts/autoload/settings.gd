@@ -73,6 +73,7 @@ var v := {
 	"shadow_fit": true, "light_shadows": 0, "phys_sky": false, "lens": false, "shafts": false, "local_exp": false, "eye_adapt": false, "film": false, "heat_haze": false, "motion_blur": 0, "time_passes": false, "vol_clouds": false,
 	"light_probes": 2,
 	"tutorial": TUTORIAL_NEW,
+	"kit_0": [], "kit_1": [],  # what the player's soldier takes from the barracks, by side (Loadout)
 	"trench_side": 0,  # the side Trench Assault was last played as (0 attacks)
 	# GraphicsTuner's state: whether the first battles still check the preset fits
 	"auto_graphics": 2,
