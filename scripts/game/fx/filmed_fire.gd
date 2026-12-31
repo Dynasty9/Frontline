@@ -1,20 +1,21 @@
 class_name FilmedFire
 extends MultiMeshInstance3D
 ## A steady fire's flames from footage (FilmedBlasts.BURN, which runs round
-## without a jump). Each instance is a body of flame standing in what burns, marched
-## through from the eye (film_fire.gdshader), at its own moment of the film and
-## with its own window cut out of it: they merge into one ragged blaze and no
-## two fires look alike. It stands in for the flame particles of FireViews and
-## answers to the same settings (Vfx.set_emitting, pm_set's emission_box_extents).
+## without a jump). Each instance is a body of flame standing in what burns, up
+## to three slices of the film one behind another (film_fire.gdshader), at its
+## own moment and with its own window cut out of it: they merge into one ragged
+## blaze and no two fires look alike. It stands in for the flame particles of
+## FireViews and answers to the same settings (Vfx.set_emitting, pm_set's
+## emission_box_extents).
 ##
 ## Flames are ranked: from far off only the lowest ranks are drawn, wider
 ## (the shader works that out from how big the flame is on the screen).
 
-const MOST := 10
+const MOST := 12
 ## A fire's flames by how much of the film's width each shows (`narrow` to
 ## `wide`), how far a tongue draws in to a point (`torn`, 0 to 1) and how tall
 ## it stands for its width (`tall`).
-const BLAZE := {"narrow": 0.45, "wide": 0.95, "torn": 0.25, "tall": 1.05}
+const BLAZE := {"narrow": 0.45, "wide": 0.85, "torn": 0.5, "tall": 1.05}
 const TONGUE := {"narrow": 0.28, "wide": 0.55, "torn": 0.8, "tall": 1.25}
 
 ## The film's two maps, held from the first fire on: let go with the last of one
@@ -50,7 +51,7 @@ var emission_box_extents := Vector3.ONE:
 		_lay_out(ext)
 
 
-func _init() -> void:
+func _init(noise: Texture2D) -> void:
 	multimesh = MultiMesh.new()
 	multimesh.transform_format = MultiMesh.TRANSFORM_3D
 	multimesh.use_custom_data = true
@@ -60,7 +61,7 @@ func _init() -> void:
 	(material_override as ShaderMaterial).shader = load("res://scripts/shaders/film_fire.gdshader")
 	for map: String in ["color", "shape"]:
 		_say(StringName(map + "_map"), _film_map(map))
-	_say(&"air_tex", VolumetricClouds.noise()[0])
+	_say(&"noise_tex", noise)
 	_say(&"wind", Fires.WIND)
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	visibility_range_end = 1400.0
@@ -121,7 +122,7 @@ func creep(r: float, low: float, high: float, burn: ShaderMaterial, rises: Calla
 	_say(&"noise_tex", burn.get_shader_parameter(&"noise_tex"))
 	_say(&"ground_seed", burn.get_shader_parameter(&"seed"))
 	_say(&"drive", burn.get_shader_parameter(&"drive"))
-	var count := clampi(roundi(TAU * r / (0.3 * (low + high) * 0.5)), 14, 72)
+	var count := clampi(roundi(TAU * r / (0.18 * (low + high) * 0.5)), 20, 96)
 	multimesh.instance_count = count
 	# (it stands high where the grass is thick and is all but out between: in
 	# gusts along the front, not a crown of even points)
@@ -134,8 +135,8 @@ func creep(r: float, low: float, high: float, burn: ShaderMaterial, rises: Calla
 		var rich := clampf(0.5 + thick.get_noise_2dv(way) * 1.3 + randf_range(-0.22, 0.22), 0.0, 1.0)
 		var steep: float = rises.call(way)
 		# (one with no flame to speak of is left out, not drawn as a speck)
-		var tall := lerpf(low, high, rich * rich)
-		_flame(i, Vector3(way.x, steep, way.y), tall if tall > 0.16 else 0.0001, BLAZE if rich > 0.5 else TONGUE, _rank(i, count))
+		var tall := lerpf(low, high, pow(rich, 1.5))
+		_flame(i, Vector3(way.x, steep, way.y), tall if tall > 0.12 else 0.0001, BLAZE if rich > 0.5 else TONGUE, _rank(i, count))
 	var reach := r * 1.6 + high
 	_filled(AABB(Vector3(-reach, -r - 1.0, -reach), Vector3(reach * 2.0, r * 2.0 + high + 2.0, reach * 2.0)))
 
@@ -147,7 +148,7 @@ func _climb(ext: Vector3) -> void:
 	# (standing out as far as the leaves do, or they'd hide it)
 	_say(&"bulk", minf(across * 2.0, 2.8))
 	var span := clampf(1.6 + ext.y * 1.1 + across * 0.6, 1.4, 6.0)
-	var count := clampi(roundi(6.0 + ext.y * across * 2.2), 7, 13)
+	var count := clampi(roundi(5.0 + ext.y * across * 1.6), 6, 11)
 	multimesh.instance_count = count
 	for i: int in count:
 		var up := (float(i) + randf()) / float(count)

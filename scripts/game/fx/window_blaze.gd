@@ -83,9 +83,9 @@ static func _soot_texture() -> ImageTexture:
 		for x: int in side:
 			var across := absf((float(x) + 0.5) / float(side) * 2.0 - 1.0)
 			var n := streaks.get_noise_2d(float(x) * 1.6, float(y) * 0.45)
-			var within := 1.0 - smoothstep(0.42 + 0.2 * up, 0.72 + 0.26 * up, across + n * 0.3)
-			var thick := smoothstep(0.0, 0.08, up) * lerpf(1.0, 0.45, up) * (1.0 - smoothstep(0.6, 1.0, up))
-			img.set_pixel(x, y, Color(0.02, 0.018, 0.016, clampf(within * thick * (1.0 + n * 0.5), 0.0, 1.0)))
+			var within := 1.0 - smoothstep(0.42 + 0.2 * up, 0.72 + 0.26 * up, across + n * 0.2)
+			var thick := smoothstep(0.0, 0.08, up) * lerpf(1.0, 0.7, up) * (1.0 - smoothstep(0.75, 1.0, up))
+			img.set_pixel(x, y, Color(0.02, 0.018, 0.016, clampf(within * thick * (1.5 + n * 0.6), 0.0, 1.0)))
 	img.generate_mipmaps()
 	_soot_tex = ImageTexture.create_from_image(img)
 	return _soot_tex

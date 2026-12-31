@@ -2442,10 +2442,12 @@ func _window_fires_view() -> void:
 		for st: Structure in found.slice(0, WINDOW_FIRES):
 			# (out of the upper half of it, as wide as it is)
 			var gap: Rect2 = st._openings()[0]
-			var wf: Node3D = world.fx.vfx.fire_views.make_fire(Vector3(gap.size.x * 0.4, 0.3, 0.08), Vfx.SMOKE_WOOD)
+			var wf: Node3D = world.fx.vfx.fire_views.make_fire(Vector3(gap.size.x * 0.36, 0.35, 0.1), Vfx.SMOKE_WOOD)
 			wf.set_meta(&"unlit", true)
 			world.fx.vfx.add_child(wf)
-			wf.global_transform = Transform3D(Basis(Vector3.UP, st.yaw), st.to_global(Vector3(0, gap.end.y - 0.2, 0.36)))
+			wf.global_transform = Transform3D(Basis(Vector3.UP, st.yaw), st.to_global(Vector3(0, gap.end.y - 0.35, 0.26)))
+			# (its smoke rolls up past the eaves, not through them and out of the tiles)
+			(wf.get_node(^"Smoke") as Node3D).position.z += 0.7
 			_window_fires.append(wf)
 			if st._blaze == null:
 				st._blaze = WindowBlaze.new(gap, world.fx.vfx.noise_tex)
