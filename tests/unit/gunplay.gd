@@ -25,6 +25,21 @@ func test_aimed_his_rounds_go_where_the_sight_is() -> void:
 	eq(Gunplay.scatter(dir, 0.0, 0.7, 0.2), dir, "no cone, no scatter")
 
 
+## A magazine changed early is topped up to full, never past it.
+func test_a_full_magazine_holds_a_magazine() -> void:
+	var o := _man(Vector3.ZERO)
+	o.gun_override = {"mag": 30, "range": 100.0}
+	o.mag = 24
+	o.reserve = 150
+	o._finish_reload()
+	eq([o.mag, o.reserve], [30, 144], "only the missing rounds taken")
+	o.mag = 0
+	o.reserve = 12
+	o._finish_reload()
+	eq([o.mag, o.reserve], [12, 0], "and no more than he has")
+	o.free()
+
+
 func test_a_round_meets_a_mans_body() -> void:
 	var o := _man(Vector3(0.0, 0.0, -40.0))
 	var eye := Vector3(0.0, 1.62, 0.0)
@@ -130,6 +145,122 @@ func test_the_sight_stays_round_the_mark_as_the_rifle_kicks() -> void:
 	h.free()
 
 
+## The bolt behind the M4's open port runs back and home with each round, stays
+## back on an empty magazine, and goes home on a new one; the trigger moves
+## under his finger.
+func test_the_rifles_works_move() -> void:
+	near(ViewmodelRifle.bolt_at(0.0, 0.075), 0.0, 0.001, "home as the round goes")
+	near(ViewmodelRifle.bolt_at(0.0225, 0.075), 1.0, 0.001, "all the way back")
+	near(ViewmodelRifle.bolt_at(0.07, 0.075), 0.0, 0.001, "and home before the next")
+	var h := CommanderHands.make(0, "rifle", null, self)
+	if h.bolt == null:
+		h.free()
+		return  # (no infantry pack in this build)
+	add_child(h)
+	h.fired(1.0, 0.0)
+	h.pose(0.02, 0.0, 0.0, -1.0, 0.0, 0.0, Vector2.ZERO)
+	check(h.bolt.position.z > 0.04, "the bolt thrown back (%.3f)" % h.bolt.position.z)
+	h.pose(0.1, 0.0, 0.0, -1.0, 0.0, 0.0, Vector2.ZERO)
+	near(h.bolt.position.z, 0.0, 0.001, "and home")
+	h.pulled = true
+	h.empty = true
+	h.pose(0.1, 0.0, 0.0, -1.0, 0.0, 0.0, Vector2.ZERO)
+	near(h.bolt.position.z, ViewmodelRifle.BOLT_BACK, 0.001, "held back on an empty magazine")
+	check((h.trigger.transform * (ViewmodelRifle.M4_TRIGGER + Vector3.DOWN * 0.02)).z > ViewmodelRifle.M4_TRIGGER.z + 0.003, "the trigger pulled back")
+	h.pose(0.1, 0.0, 0.0, 0.5, 0.0, 0.0, Vector2.ZERO)
+	near(h.bolt.position.z, ViewmodelRifle.BOLT_BACK, 0.001, "still back as he changes it")
+	h.pose(0.1, 0.0, 0.0, 0.85, 0.0, 0.0, Vector2.ZERO)
+	near(h.bolt.position.z, 0.0, 0.001, "let go on the new one")
+	h.free()
+
+
+## The AKM's bolt goes home on an empty magazine; with the new one in, his
+## trigger hand draws it back and lets it fly. A magazine changed early needs
+## none of that, and his hand is on the grip again at the end either way.
+func test_the_akms_bolt_is_drawn_by_hand() -> void:
+	var h := CommanderHands.make(1, "ak", null, self)
+	if h.bolt == null:
+		h.free()
+		return  # (no infantry pack in this build)
+	add_child(h)
+	var arm: Node3D = h.gun.get_node(^"RightArm")
+	for emptied: bool in [true, false]:
+		h.empty = emptied
+		h.pose(0.2, 0.0, 0.0, -1.0, 0.0, 0.0, Vector2.ZERO)
+		var grip := arm.position
+		near(h.bolt.position.z, 0.0, 0.001, "home, empty or not")
+		h.pose(0.1, 0.0, 0.0, 0.5, 0.0, 0.0, Vector2.ZERO)
+		h.empty = false  # (the new one is in)
+		h.pose(0.1, 0.0, 0.0, 0.86, 0.0, 0.0, Vector2.ZERO)
+		near(h.bolt.position.z, CommanderHands.RACK_BACK if emptied else 0.0, 0.001, "drawn back by hand: %s" % emptied)
+		h.pose(0.1, 0.0, 0.0, 0.99, 0.0, 0.0, Vector2.ZERO)
+		near(h.bolt.position.z, 0.0, 0.001, "and let go")
+		near(arm.position.distance_to(grip), 0.0, 0.001, "his hand on the grip again")
+	h.free()
+
+
+## The rifle has weight: it's left behind as he sets off, sinks as he lands,
+## hardly stirs at his eye, and comes back to rest where he holds it.
+func test_the_rifle_has_weight() -> void:
+	var h := CommanderHands.make(0, "rifle", null, self)
+	add_child(h)
+	var off := func(v: Vector3, aim: float) -> Vector3:
+		h._going = Vector3.INF
+		h._heft = Vector3.ZERO
+		h._heft_v = Vector3.ZERO
+		h._breath = 0.0
+		h.pose(0.0, aim, 0.0, -1.0, 0.0, 0.0, Vector2.ZERO)
+		var rest := h.gun.position
+		h.weigh(0.016, Vector3.ZERO)
+		for i in 6:
+			h.weigh(0.016, v)
+		h.pose(0.0, aim, 0.0, -1.0, 0.0, 0.0, Vector2.ZERO)
+		return h.gun.position - rest
+	check(off.call(Vector3(0.0, 0.0, -4.0), 0.0).z > 0.005, "left behind as he sets off")
+	check(off.call(Vector3(3.0, 0.0, 0.0), 0.0).x < -0.005, "and as he steps to the right")
+	check(off.call(Vector3(0.0, 4.0, 0.0), 0.0).y < -0.005, "sinking as the ground stops him")
+	check(off.call(Vector3(0.0, 4.0, 0.0), 1.0).length() < 0.007, "hardly stirring at his eye")
+	for i in 90:
+		h.weigh(0.016, Vector3(0.0, 4.0, 0.0))
+	near(h._heft.length(), 0.0, 0.001, "and back where he holds it")
+	h.free()
+
+
+## On another computer than the host's, his eyes go at an even pace between the
+## host's words on where he is, however unevenly those come.
+func test_his_eyes_dont_shiver_with_the_hosts_words() -> void:
+	var path := SnapshotPath.new()
+	var told := Vector3.ZERO
+	var word := 0.0
+	var i := 0
+	var was := path.follow(told, 0.0)
+	var least := INF
+	var most := 0.0
+	for frame in range(1, 433):  # three seconds at 144 a second, walking 5 m/s
+		var now := frame / 144.0
+		if now >= word:
+			told = Vector3(word * 5.0, 0.0, 0.0)
+			i += 1
+			word += 0.05 + (0.004 if i & 1 == 0 else -0.004)
+		var at := path.follow(told, 1.0 / 144.0)
+		if now > 1.5:
+			var speed := (at.x - was.x) * 144.0
+			least = minf(least, speed)
+			most = maxf(most, speed)
+		was = at
+	check(least > 3.2 and most < 6.8, "an even pace (%.1f to %.1f m/s)" % [least, most])
+	check(told.x - was.x < 0.6, "and not far behind (%.2f m)" % (told.x - was.x))
+	eq(path.follow(told + Vector3(20.0, 0.0, 0.0), 0.01), told + Vector3(20.0, 0.0, 0.0), "put elsewhere, he's there at once")
+
+
+## The keys along the foot of the glass are there as he comes down, and gone
+## once he's found his feet.
+func test_the_keys_make_way_for_the_rifle() -> void:
+	eq(CommanderHud.keys_shown(0.0), 1.0, "there as he lands")
+	eq(CommanderHud.keys_shown(CommanderHud.KEYS_FOR), 1.0, "for a while")
+	eq(CommanderHud.keys_shown(CommanderHud.KEYS_FOR + CommanderHud.KEYS_GO), 0.0, "then gone")
+
+
 ## The empty cases are the size of the real ones, closed at the head and open
 ## at the mouth, and leave the M4 by its port: over the magazine, not the trigger.
 func test_the_cases_are_real_ones_out_of_the_port() -> void:
@@ -145,5 +276,5 @@ func test_the_cases_are_real_ones_out_of_the_port() -> void:
 		var from: Vector3 = h.gun.transform.affine_inverse() * h._brass[1].position
 		check(from.y > 0.12 and from.y < 0.155, "level with the bolt (%.3f)" % from.y)
 		check(from.z < -0.09, "ahead of the trigger (%.3f)" % from.z)
-		check(h.gun.has_node(^"ChargingHandle"), "with a charging handle across its back")
+		check(h.gun.has_node(^"Handle"), "with a charging handle across its back")
 	h.free()

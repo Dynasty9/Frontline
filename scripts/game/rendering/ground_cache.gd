@@ -26,11 +26,20 @@ extends Node3D
 ## (measuring the layout: FL_GC_RINGS, FL_GC_SIZE, FL_GC_TILE, FL_GC_SPACING,
 ## FL_GC_NEAR; FL_GC_ONLY=1 draws nothing but the cache)
 static var RINGS := _env_int("FL_GC_RINGS", 8)
-static var SIZE := _env_int("FL_GC_SIZE", 2048)  # texels across a ring
+## texels across a ring: at Cinematic 3072, a third more each way than the
+## rest. A finer ring's square was narrower than a 16:10 view at the
+## distances it serves, so the frame's sides were worked out live (8% of the
+## ground, 1.7 ms of an M4 Pro's frame), wider screens more; the cache's
+## video memory goes from 1 GB to 2.25 (set again in setup, for the preset)
+static var SIZE := _env_int("FL_GC_SIZE", 2048)
 static var TILE := _env_int("FL_GC_TILE", 256)  # texels across a tile baked at once
 static var READY_TILES := SIZE / TILE  # tiles across a ring, as the shader's ready map has them
-static var FIRST_SPACING := _env_float("FL_GC_SPACING", 0.02)  # m a texel, the nearest ring
-static var NEAR := _env_float("FL_GC_NEAR", 20.0)  # m: nearer than this the ground is worked out every frame
+## (1 cm a texel for the nearest ring, so ground down to 10 m from the eye
+## is sharp from the cache: at 2 cm and 20 m, a third of the ground in a close
+## view was worked out live, 1.4 ms of an M4 Pro's frame at Cinematic. The
+## coarsest ring still reaches past what a commander's height sees)
+static var FIRST_SPACING := _env_float("FL_GC_SPACING", 0.01)  # m a texel, the nearest ring
+static var NEAR := _env_float("FL_GC_NEAR", 10.0)  # m: nearer than this the ground is worked out every frame
 static var ONLY := OS.has_environment("FL_GC_ONLY")
 const PASSES := 4
 ## tiles baked a frame (FL_GC_TILES): each has viewports of its own, a pass
@@ -51,7 +60,7 @@ const STALE_PART := 0.2
 ## the ground's settings that only its lighting and haze read, which change
 ## as the day goes by: never a reason to bake again (nor the unit_shade_*
 ## arrays, which UnitShade fills in place as the men move)
-const LIVE := ["lod_eye", "lod_ranges", "sun_direction", "air_color", "terrain_air", "air_max", "air_inside", "air_glow", "sun_tint", "vertex_lit", "unit_shade_grid"]
+const LIVE := ["ground_skip", "lod_eye", "lod_ranges", "sun_direction", "air_color", "terrain_air", "air_max", "air_inside", "air_glow", "sun_tint", "vertex_lit", "unit_shade_grid"]
 const FORMAT := RenderingDevice.DATA_FORMAT_R16G16B16A16_SFLOAT
 
 static var enabled := not OS.has_environment("FL_NO_GROUND_CACHE")
@@ -89,6 +98,12 @@ var _ahead := Vector2.ZERO  # the way the camera looks, over the ground (step)
 var _frustum: Array[Plane] = []
 var _ground_y := 0.0
 var _full_look := Vector2.INF  # (_ahead when _full_at was set)
+## (and the view's sides then: a window widened, or the field of view changed,
+## with the camera where it was, sees tiles it didn't. The window opens at
+## its full width after the first look round: a battle watched from where it
+## loaded never baked the ground towards the frame's sides, 8% of a 16:10
+## frame worked out live every frame, 1.8 ms of an M4 Pro's at Cinematic)
+var _full_view: Array[Plane] = []
 static var SEEN_SPAN := _env_float("FL_GC_SEEN_SPAN", 40.0)
 ## (measuring, FL_GC_FINEST: the finest ring baked, in parts of the footprint
 ## level ground has at the camera's height. A slope faced is seen finer than
@@ -124,7 +139,7 @@ static func _env_float(nm: String, def: float) -> float:
 
 
 ## Low and Medium go without: their ground is cheaper, and the rings take
-## about 1 GB of video memory.
+## about 1 GB of video memory (2.25 GB at Cinematic: SIZE).
 static func usable() -> bool:
 	return enabled and GpuPasses.device() != null \
 		and String(Settings.preset) not in ["low", "medium"]
@@ -163,6 +178,8 @@ static func tile_size(ring: int) -> float:
 
 
 func setup(mat: ShaderMaterial, baker: String) -> void:
+	SIZE = _env_int("FL_GC_SIZE", 3072 if String(Settings.preset) == "cinematic" else 2048)
+	READY_TILES = SIZE / TILE
 	ground_mat = mat
 	_rd = RenderingServer.get_rendering_device()
 	# (the cache's textures made on the render thread, which owns the device;
@@ -180,6 +197,12 @@ func setup(mat: ShaderMaterial, baker: String) -> void:
 	ground_mat.set_shader_parameter("ground_cache_ready", _ready_tex)
 	ground_mat.set_shader_parameter("ground_cache_size", float(SIZE))
 	ground_mat.set_shader_parameter("ground_cache_near", NEAR)
+	if OS.get_environment("FL_GROUND_CACHE_WHY") == "ring":
+		ground_mat.set_shader_parameter("ground_cache_why_ring", true)
+		print("GROUND CACHE: WHY by ring on")
+	if OS.has_environment("FL_GC_WHY_READY"):
+		ground_mat.set_shader_parameter("ground_cache_why_ready", OS.get_environment("FL_GC_WHY_READY").to_int())
+		ground_mat.set_shader_parameter("ground_cache_why_reads", OS.has_environment("FL_GC_WHY_READS"))
 	# (measuring: FL_GROUND_CACHE_SHARP=texels, FL_GROUND_CACHE_TINT=1)
 	if OS.has_environment("FL_GROUND_CACHE_SHARP"):
 		ground_mat.set_shader_parameter("ground_cache_sharp", OS.get_environment("FL_GROUND_CACHE_SHARP").to_float())
@@ -287,6 +310,39 @@ func step(eye: Vector3, look := Vector3.ZERO, frustum: Array[Plane] = [], ground
 			for r in RINGS:
 				held += _baked[r].size()
 			print("GROUND CACHE: %d tiles baked, %d held, invalidated all %d, rects %d, step %.3f ms a frame" % [_stats.baked, held, _stats.all, _stats.rects, _stats.usec / 120000.0])
+			var finest := FLOOR * FINEST * maxf(NEAR, _eye_height) * _pixel_angle
+			print("  eye %s look %s planes %s" % [_last_eye, _last_look, _frustum])
+			print("  why_ring param %s, shader has it %s" % [ground_mat.get_shader_parameter("ground_cache_why_ring"), ground_mat.shader.code.contains("ground_cache_why_ring")])
+			for r in RINGS:
+				var seen := 0
+				var seen_baked := 0
+				for dx in range(-READY_TILES / 2, READY_TILES / 2):
+					for dz in range(-READY_TILES / 2, READY_TILES / 2):
+						var t := _middle[r] + Vector2i(dx, dz)
+						if _seen(t, tile_size(r)):
+							seen += 1
+							if _baked[r].has(t):
+								seen_baked += 1
+				if r == 3:
+					var rows: Array[String] = []
+					for y in READY_TILES:
+						var row := ""
+						for x in READY_TILES:
+							row += "#" if _ready_img[r].get_pixel(x, y).r > 0.5 else "."
+						rows.append(row)
+					print("    ring 3 ready image (slot x across, slot z down): " + " / ".join(rows))
+					for dx in range(-READY_TILES / 2, READY_TILES / 2):
+						for dz in range(-READY_TILES / 2, READY_TILES / 2):
+							var t := _middle[r] + Vector2i(dx, dz)
+							if not _baked[r].has(t):
+								var ts3 := tile_size(r)
+								var why := []
+								for pl in _frustum:
+									var n := pl.normal
+									var q := Vector3(t.x * ts3 if n.x > 0.0 else t.x * ts3 + ts3, _ground_y - SEEN_SPAN if n.y > 0.0 else _ground_y + SEEN_SPAN, t.y * ts3 if n.z > 0.0 else t.y * ts3 + ts3)
+									why.append("%.1f" % pl.distance_to(q))
+								print("    ring 3 unbaked %s = x %.1f..%.1f z %.1f..%.1f, ground_y %.1f, corner past each plane %s, pending %s" % [t, t.x * ts3, t.x * ts3 + ts3, t.y * ts3, t.y * ts3 + ts3, _ground_y, ", ".join(why), _pending.has(Vector3i(r, t.x, t.y))])
+				print("  ring %d: spacing %.3f m (finest %.3f, still %d) middle %s, held %d, seen %d of them baked %d" % [r, spacing(r), finest, _still, _middle[r], _baked[r].size(), seen, seen_baked])
 			_stats.baked = 0
 			_stats.usec = 0
 
@@ -339,12 +395,22 @@ func _step(eye: Vector3) -> void:
 		_set_rings()
 		_refresh_ready()
 	# (every tile baked and the camera where it was then: nothing to look for)
-	if _full_at.distance_to(Vector2(eye.x, eye.z)) >= 0.5 or _full_look.dot(_ahead) < 0.995 * _ahead.length_squared() or not _pending.is_empty():
+	if _full_at.distance_to(Vector2(eye.x, eye.z)) >= 0.5 or _full_look.dot(_ahead) < 0.995 * _ahead.length_squared() or not _pending.is_empty() or _view_widened():
 		_pick(eye)
 	if _ready_dirty:
 		_ready_dirty = false
 		for r in RINGS:
 			_ready_tex.update_layer(_ready_img[r], r)
+
+
+## Whether the view's sides have turned since every tile was found baked.
+func _view_widened() -> bool:
+	if _full_view.size() != _frustum.size():
+		return true
+	for i in _frustum.size():
+		if _frustum[i].normal.dot(_full_view[i].normal) < 0.9999:
+			return true
+	return false
 
 
 func _pick(eye: Vector3) -> void:
@@ -357,6 +423,7 @@ func _pick(eye: Vector3) -> void:
 			if stale_ok:
 				_full_at = Vector2(eye.x, eye.z)
 				_full_look = _ahead
+				_full_view = _frustum.duplicate()
 			break
 		# (one stale tile a frame at most, every few frames: moving, the camera
 		# keeps finding them)

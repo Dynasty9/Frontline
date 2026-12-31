@@ -161,6 +161,10 @@ var uav_dest := Vector3.INF
 var _cradle_age := 1.0
 var _cradle_rise := 0.0
 var _barrel_pitch_rate := 0.0  # visible motion of the gun cradle
+var _gun_level := 0.0  # (view) how far above level a stabilised gun is laid, whatever the hull does under it
+var _turret_a := 0.0  # (view) the turret's lie at the last two battle updates, drawn between like the hull (ip_capture)
+var _turret_b := 0.0
+var _shook := 0.0  # (view) how far through its tracks' tremble it is (rad)
 var _elev_v := 0.0  # (view) barrel / launcher elevation
 var model: Node3D
 var impact_response := ImpactResponse.new()
@@ -430,7 +434,7 @@ func _build_camera_mounts() -> void:
 
 
 func has_tank_model() -> bool:
-	return vdef.get("model", vkind) in ["tank", "old_tank"]
+	return vdef.get("model", vkind) in ["tank", "old_tank", "m1a1"]
 
 
 func _hull_size() -> Vector3:
@@ -1246,7 +1250,7 @@ func _cannon_round(from: Vector3, aim: Vector3) -> void:
 	last_fire_t = world.time
 	var g: Dictionary = vdef.get("gun", {})
 	var blast := {"dmg": float(g.get("dmg", 160.0)), "radius": float(g.get("radius", 5.5)), "fling": 10.0, "at": float(g.get("at", 320.0)), "team": team,
-		"size": float(g.get("size", 1.4)), "track": 0.3, "dir": dir, "struct_mult": 2.5}
+		"size": float(g.get("size", 1.4)), "track": 0.3, "dir": dir, "struct_mult": 2.5, "pierce": g.get("pierce", false)}
 	if has_tank_model():
 		var surface := world.combat.ent_of(r.get("collider"))
 		var normal: Vector3 = r.normal if surface is Vehicle and surface.is_tracked() and surface.weight() >= 2 else Vector3.ZERO
@@ -1453,14 +1457,17 @@ func _suspension(dt: float, on_ground: bool) -> void:
 		tgt.y += atan2(hh - hl, hs.x * 0.8)
 		tgt.z += (hf + hr) * 0.5
 	var spring := 55.0 if heavy else 80.0
-	var damp := 8.0 if heavy else 6.5
+	# (sixty tonnes on torsion bars rides a rise once and is still again)
+	var damp := 12.0 if heavy else 6.5
 	_sus_v += ((tgt - _sus) * spring - _sus_v * damp) * dt
 	_sus += _sus_v * dt
 	_sus = Vector3(clampf(_sus.x, -0.5, 0.5), clampf(_sus.y, -0.5, 0.5), clampf(_sus.z, -0.6, 0.5))
 	var rumble := 0.0
 	if on_ground and _vel_s.length() > 1.0:
-		var tt := Time.get_ticks_msec() / 1000.0
-		rumble = (sin(tt * 31.0 + eid) * 0.5 + sin(tt * 47.0) * 0.5) * (0.004 if heavy else 0.006) * minf(_vel_s.length() / 6.0, 1.0)
+		# (by the battle's own time. By the computer's clock, a film's frames each
+		# fell anywhere in it, and it came out as a shudder)
+		_shook = fposmod(_shook + dt, TAU)
+		rumble = (sin(_shook * 31.0 + eid) * 0.5 + sin(_shook * 47.0) * 0.5) * (0.0005 if heavy else 0.006) * minf(_vel_s.length() / 6.0, 1.0)
 	var hit := impact_response.step(dt, 9.0 if heavy else 12.0)
 	var sus := Transform3D(Basis.from_euler(Vector3(_sus.x + rumble + hit.x, 0.0, _sus.y + rumble * 0.6 + hit.y)), Vector3(0, _sus.z, 0))
 	var pose := draw_offset() * sus
@@ -1611,6 +1618,15 @@ func _view_process(dt: float) -> void:
 	# to move each time. (Where she is, her engine's sound, her dust and her
 	# fire carry on regardless.)
 	var shown := _vis and _on_screen()
+	# (the hull goes first: a gun laid before it moved was always a frame behind it)
+	var on_ground := not rotor and not flight and not is_boat()
+	if on_ground:
+		# The ground simulation puts the hull origin on the landform, even over a crater.
+		# A helicopter carries that origin clear of the landscape on both peers.
+		var ground_height := world.terrain.landform.height(position) if world.terrain else world.ground_y(position)
+		on_ground = position.y <= ground_height + 0.35
+	if not rotor and not flight and not is_boat() and shown:
+		_suspension(dt, on_ground)
 	if turret and shown:
 		_lay_gun_view(dt)
 	if _vm and not _vm.mg_mounts.is_empty() and shown:
@@ -1633,12 +1649,6 @@ func _view_process(dt: float) -> void:
 		var ss := mv2.dot(Defs.dir_of(rotation.y).cross(Vector3.UP)) / dt
 		model.rotation.x = lerpf(model.rotation.x, clampf(-fs * 0.012, -0.3, 0.3), 1.0 - exp(-dt * 3.0))
 		model.rotation.z = lerpf(model.rotation.z, clampf(ss * 0.012, -0.3, 0.3), 1.0 - exp(-dt * 3.0))
-	# The ground simulation puts the hull origin on the landform, even over a crater.
-	# A helicopter carries that origin clear of the landscape on both peers.
-	var on_ground := not rotor and not flight and not is_boat()
-	if on_ground:
-		var ground_height := world.terrain.landform.height(position) if world.terrain else world.ground_y(position)
-		on_ground = position.y <= ground_height + 0.35
 	if dust and dt > 0.0:
 		var spd2 := Defs.flat(position - _last_pos).length() / dt
 		var want_dust := on_ground and spd2 > 2.0 and position.y <= world.ground_y(position) + 0.35
@@ -1646,8 +1656,6 @@ func _view_process(dt: float) -> void:
 			VehicleFx.set_dust(dust, want_dust)
 	if is_boat() and model:
 		boat_view.tick(dt)
-	elif not rotor and not flight and model and shown:
-		_suspension(dt, on_ground)
 	if _vm and not _vm.belts.is_empty():
 		_tracks_view(dt, on_ground)
 	elif on_ground and not wheels.is_empty() and shown:
@@ -1667,9 +1675,13 @@ func _view_process(dt: float) -> void:
 func _lay_gun_view(dt: float) -> void:
 	var facing := turret.rotation
 	facing.y = turret_yaw
+	if srv and not pilot_local and absf(wrapf(turret_yaw - _turret_b, -PI, PI)) < 0.001:
+		facing.y = lerp_angle(_turret_a, _turret_b, world.simulation_fraction())
 	if turret.rotation != facing:
 		turret.rotation = facing
-	if _vm and _vm.gun_mount:
+	if _vm and _vm.gun_mount and gun_stabilised():
+		_hold_gun(dt)
+	elif _vm and _vm.gun_mount:
 		var mount := _vm.gun_mount
 		var cradle := turret.global_basis
 		var direction := Defs.dir_of(rotation.y + turret_yaw)
@@ -1693,6 +1705,44 @@ func _lay_gun_view(dt: float) -> void:
 			if _turret_rest == Vector3.INF:
 				_turret_rest = turret.position
 			turret.position = _turret_rest + Basis(Vector3.UP, turret_yaw) * Vector3(0, 0, _gun_kick)
+
+
+## Whether its gun is held on its line while the hull pitches and rolls under
+## it, as an Abrams' is. An old tank's, or one trained by hand, is not.
+func gun_stabilised() -> bool:
+	return is_tracked() and _base in ["tank", "afv"] and vkind != "old_tank"
+
+
+## (view) A stabilised gun: it swings to a new elevation at its drive's pace,
+## but what the hull does under it is taken out at once and in full, as far as
+## the mounting lets it move.
+func _hold_gun(dt: float) -> void:
+	var mount := _vm.gun_mount
+	var wanted := 0.0
+	var aim := aim_point()
+	if aim.is_finite():
+		var to := aim - mount.global_position
+		wanted = clampf(atan2(to.y, Defs.flat(to).length()), -0.16, 0.31)
+	var pose := VehicleMotion.slew(_gun_level, _barrel_pitch_rate, wanted, 0.9, 3.2, dt, false)
+	_gun_level = pose.x
+	_barrel_pitch_rate = pose.y
+	mount.rotation.x = held_pitch(turret.global_basis, _gun_level)
+
+
+## How far a gun in a turret lying this way must be raised in its mounting to
+## point `level` above the horizon.
+static func held_pitch(ring: Basis, level: float) -> float:
+	var line := Defs.flat(-ring.z).normalized() * cos(level) + Vector3.UP * sin(level)
+	var local := ring.inverse() * line
+	return clampf(atan2(local.y, Vector2(local.x, local.z).length()), -0.16, 0.31)
+
+
+## The turret's lie is drawn between battle updates as the hull's is, or it
+## steps round while the hull turns smoothly under it.
+func ip_capture() -> void:
+	super()
+	_turret_a = _turret_b
+	_turret_b = turret_yaw
 
 
 ## (view) Laid for indirect fire: the barrel (or the launcher) goes up.
@@ -1905,7 +1955,7 @@ func _dress_shape() -> void:
 		return
 	_shape_t = world.time + 0.4 + 0.1 * float(eid % 4)
 	var want: ShaderMaterial = null
-	if UnitSilhouette.enabled and visible and team >= 0 and not is_boat() and _hull_size().z <= UnitSilhouette.VEHICLE_MAX_LENGTH 			and not (world.photo != null and world.photo.active) and world.cam 			and UnitSilhouette.may_be_hidden(world.terrain, position, world.cam.cam.global_position):
+	if UnitSilhouette.shown(world) and visible and team >= 0 and not is_boat() and _hull_size().z <= UnitSilhouette.VEHICLE_MAX_LENGTH and world.cam 			and UnitSilhouette.may_be_hidden(world.terrain, position, world.cam.cam.global_position):
 		want = UnitSilhouette.material(team, world.view_team, true)
 	if want == _shape:
 		return
@@ -2002,7 +2052,7 @@ func _track_audio(dt: float, audible: bool, belt_speed: float, grade: float) -> 
 	if belt_speed > 0.09:
 		var reference_speed: float = _vm.belts[0].pitch * 12.0
 		var cadence := belt_speed / reference_speed
-		if vdef.get("model", vkind) == "tank":
+		if vdef.get("model", vkind) in ["tank", "m1a1"]:
 			# The recorded pass includes steel ringing. Keep that pitch
 			# recognisable as the shoes slow down.
 			_track_sound.pitch_scale = clampf(0.79 + 0.21 * cadence, 0.79, 1.32)
@@ -2080,7 +2130,7 @@ func _take_rotors(k: VehicleModels) -> void:
 
 ## (view) A tracked hull's engine and the clatter of its tracks.
 func _make_track_sounds() -> void:
-	var abrams: bool = vdef.get("model", vkind) in ["tank", "m1a2_sepv3"]
+	var abrams: bool = vdef.get("model", vkind) in ["tank", "m1a2_sepv3", "m1a1"]
 	_engine_sound = Sfx.make_loop_player("turbine_engine" if abrams else "tracked_engine", 13.0, -7.0)
 	_track_sound = Sfx.make_loop_player("abrams_tracks" if abrams else "track_links", 10.0 if abrams else 9.0, -12.0)
 	for player: AudioStreamPlayer3D in [_engine_sound, _track_sound]:

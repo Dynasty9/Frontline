@@ -4,7 +4,8 @@ extends RefCounted
 ## changed properties and one-off effects, gathered over a tick and sent at its
 ## end (flush); snapshots of what changed fifteen times a second (each part of
 ## a record on its own, see SnapshotWriter); and, for a player, only what his side has seen: the rest is held back until it is
-## spotted (reveal_pass). Spectators and players in god mode see everything.
+## spotted (reveal_pass). Spectators, players in god mode and players who turned
+## the fog of war off see everything.
 ## The RPCs themselves stay on the world, whose node path every peer shares.
 
 var world: World
@@ -127,7 +128,13 @@ func to_ready(method: StringName, arg: Variant) -> void:
 ## Spectators see everything; players only learn about enemy units and
 ## buildings their side has actually spotted.
 func view_of(p: int) -> int:
-	return -1 if world.god_peers.has(p) else world.team_of_peer(p)
+	return -1 if sees_through_fog(p) else world.team_of_peer(p)
+
+
+## Whether a player has a side but is sent both: in god mode, or with the fog
+## of war off.
+func sees_through_fog(p: int) -> bool:
+	return world.god_peers.has(p) or world.fogless_peers.has(p)
 
 
 static func can_know(e: Entity, view: int) -> bool:
@@ -143,9 +150,9 @@ static func can_know(e: Entity, view: int) -> bool:
 func reveal_pass() -> void:
 	for p: Variant in world.ready_peers:
 		var view := view_of(p)
-		# (an observer knew everything from the start; a player in god mode
-		# still has what his fog of war hid to be sent)
-		if view < 0 and not world.god_peers.has(p):
+		# (an observer knew everything from the start; a player in god mode, or
+		# with the fog of war off, still has what it hid to be sent)
+		if view < 0 and not sees_through_fog(p):
 			continue
 		var arr := []
 		for e: Entity in take_reveals(p, view):
@@ -250,7 +257,7 @@ func send_snapshots() -> void:
 			bytes_out += pk.size()
 
 
-## A player new to a view (joined, or in or out of god mode) hasn't had what
+## A player new to a view (joined, in or out of god mode, the fog of war on or off) hasn't had what
 ## the others there were sent: that view starts again with everything. One
 ## nobody looks through any more is dropped.
 func _watch_views() -> void:

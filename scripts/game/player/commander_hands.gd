@@ -47,12 +47,25 @@ var flash: MeshInstance3D
 var light: OmniLight3D
 var support: Node3D  # the arm on the handguard, that changes the magazine (null on the simple rifle)
 var magazine: Node3D  # and the magazine it changes
+var bolt: Node3D  # the bolt behind the port and the trigger, on a rifle that has them to move
+var trigger: Node3D
+var trigger_at := ViewmodelRifle.M4_TRIGGER  # where it turns
+var interval: float = Gunplay.M4[0]  # between this rifle's rounds (s)
+var stays_open := true  # an empty magazine holds the bolt back (not on an AKM)
+var pulled := false  # his finger on the trigger
+var empty := false  # the last round gone: the bolt stays back till a new magazine is in
+var _since := 9.0  # since the last round (s)
+var _pull := 0.0
+var _racks := false  # (this change of magazine) the old one was empty, on a rifle whose bolt he has to draw himself
+var _drawn := 0.0  # how far back his hand holds it (0 to 1)
 var holds := Transform3D.IDENTITY  # where that arm is on this rifle's handguard
 ## The hands moved onto the carbine's own grip and handguard, and the trigger
 ## hand onto the AKM's: the flat of it to the right side, not through it.
 const CARBINE_GRIP := Vector3(0.02, 0.035, -0.008)
 const CARBINE_GUARD := Vector3(0.0, 0.026, 0.0)
-const AKM_GRIP := Vector3(0.018, 0.0, 0.0)
+const CARBINE_AIM_Z := -0.13
+const AKM_AIM_Z := -0.135
+const AKM_GRIP := Vector3(0.022, -0.014, 0.004)
 ## The rifle's own springs: how far it is off where he holds it (back into his
 ## shoulder in metres, climb and twist in radians), and how fast it's going.
 var _kick := Vector3.ZERO
@@ -64,20 +77,18 @@ var _flash_t := 0.0
 var lean := 0.0  # -1 .. 1, how he's stepping sideways (right is positive), as the view eases it
 ## The clear glass of the reflex sight as the eye behind it sees it, round from
 ## its top left (off the middle of the ring), and where along the rifle it stands.
-const GLASS := [Vector2(-0.0065, 0.0152), Vector2(0.0065, 0.0152), Vector2(0.0098, 0.012), Vector2(0.0086, 0.002),
-	Vector2(0.0104, -0.003), Vector2(0.0104, -0.021), Vector2(-0.0104, -0.021), Vector2(-0.0104, -0.003),
-	Vector2(-0.0086, 0.002), Vector2(-0.0098, 0.012)]
-const GLASS_Z := -0.12
+const GLASS := [Vector2(-0.0120, 0.0126), Vector2(0.0120, 0.0126), Vector2(0.0145, 0.0116), Vector2(0.0156, 0.0090),
+	Vector2(0.0156, -0.0090), Vector2(0.0145, -0.0116), Vector2(0.0120, -0.0126), Vector2(-0.0120, -0.0126),
+	Vector2(-0.0145, -0.0116), Vector2(-0.0156, -0.0090), Vector2(-0.0156, 0.0090), Vector2(-0.0145, 0.0116)]
+const GLASS_Z := -0.118
 ## The burning gas at the muzzle as it looks from behind (on black, to be added
 ## to what's there), and the smoke after it (white, as thick as its alpha).
 var _flames: Array[Texture2D] = []
 var _smokes: Array[Texture2D] = []
-const CARBINE_PORT := Vector3(0.024, 0.14, -0.128)
-const AKM_PORT := Vector3(0.024, 0.055, -0.06)
 const BRASS := 8
 const WISPS := 6
 const WISP_LIFE := 0.9
-var _port := AKM_PORT  # where the empty cases leave this rifle
+var _port := ViewmodelRifle.AKM_PORT  # where the empty cases leave this rifle
 var _brass: Array[MeshInstance3D] = []
 var _brass_v: Array[Vector3] = []
 var _brass_t: Array[float] = []
@@ -114,12 +125,14 @@ func _build(team: int, weapon: String, look: SkinnedRifleman, host: Node) -> voi
 	var dark := Color(0.1, 0.1, 0.1)
 	var fore := -0.3
 	var real: Dictionary = FirstPersonArms.baked(host) if host != null else {}
+	if not ViewmodelRifle.has("akm" if weapon == "ak" else "m4"):
+		real = {}  # (the browser's build leaves the modelled rifle out)
 	if not real.is_empty():
 		_real_arms(real, look)
 		if weapon == "ak":
 			_real_akm()
 		else:
-			_real_carbine(real)
+			_real_carbine()
 	elif weapon == "ak":
 		SoldierModel.akm(gun, dark, Color(0.3, 0.2, 0.12))
 		sight_y = 0.064  # the notch of the rear sight and the tip of the front post
@@ -200,48 +213,43 @@ static func dress(arms: MeshInstance3D, mats: Array, look: SkinnedRifleman) -> v
 			arms.set_surface_override_material(i, m)
 
 
-## The textured carbine the character carries, with its holographic sight.
-func _real_carbine(real: Dictionary) -> void:
-	for part: Array in real["rifle"]:
-		var mi := MeshInstance3D.new()
-		mi.mesh = part[0]
-		mi.transform = part[1]
-		mi.material_override = part[2]
-		gun.add_child(mi)
-	# (the character carries it a little high in his hands, which shows close to)
+## The M4 as its owner sees it (ViewmodelRifle), its holographic sight at the
+## height his eye comes to.
+func _real_carbine() -> void:
+	var parts := ViewmodelRifle.add(gun, "m4")
+	bolt = parts["bolt"]
+	trigger = parts["trigger"]
+	magazine = parts["magazine"]
+	ViewmodelRifle.glass(gun, ViewmodelRifle.M4_SIGHT, Vector2(0.0318, 0.0258))
 	(gun.get_node(^"RightArm") as Node3D).position = CARBINE_GRIP
 	holds = Transform3D(Basis.IDENTITY, CARBINE_GUARD)
-	magazine = Node3D.new()
-	magazine.name = "Magazine"
-	gun.add_child(magazine)
-	for part: Array in real["magazine"]:
-		var mi := MeshInstance3D.new()
-		mi.mesh = part[0]
-		mi.transform = part[1]
-		mi.material_override = part[2]
-		magazine.add_child(mi)
-	ViewmodelCarbine.charging_handle(gun)
-	_port = CARBINE_PORT
-	sight_y = (real["sight"] as Vector3).y
-	muzzle = real["muzzle"]
+	_port = ViewmodelRifle.M4_PORT
+	sight_y = ViewmodelRifle.M4_SIGHT.y
+	muzzle = ViewmodelRifle.M4_MUZZLE
 	# a reflex sight: aimed through, the view stays the eye's own (no scope picture)
 	optic = false
 	reflex = true
 	_real_poses()
-	# aimed, his cheek on the stock with its short butt just behind the eye
-	aim_z = -0.2
+	# aimed, the sight close to his eye and the rifle's back below the picture
+	aim_z = CARBINE_AIM_Z
 
 
 ## The AKM in the character's hands: its grip under the trigger hand, its lower
 ## handguard in the other.
 func _real_akm() -> void:
+	var parts := ViewmodelRifle.add(gun, "akm")
+	bolt = parts["bolt"]
+	trigger = parts["trigger"]
+	magazine = parts["magazine"]
+	trigger_at = ViewmodelRifle.AKM_TRIGGER
+	interval = Gunplay.AKM[0]
+	stays_open = false
 	(gun.get_node(^"RightArm") as Node3D).position = AKM_GRIP
-	magazine = ViewmodelAkm.build(gun).get_node("Magazine")
-	sight_y = ViewmodelAkm.SIGHT
-	muzzle = ViewmodelAkm.MUZZLE
+	sight_y = ViewmodelRifle.AKM_SIGHT.y
+	muzzle = ViewmodelRifle.AKM_MUZZLE
 	optic = false
 	_real_poses()
-	aim_z = -0.2
+	aim_z = AKM_AIM_Z
 
 
 ## How the character's arms carry a rifle, kept so the cut ends of his sleeves
@@ -251,7 +259,7 @@ func _real_akm() -> void:
 ## the magazine toward his other hand, to change it; thrust out for a stroke with the butt.
 func _real_poses() -> void:
 	hip_pose = [Vector3(0.15, -0.31, -0.38), Vector3(0.05, 0.2, -0.06)]
-	sprint_pose = [Vector3(0.16, -0.34, -0.44), Vector3(-0.3, 0.45, 0.25)]
+	sprint_pose = [Vector3(0.21, -0.37, -0.40), Vector3(-0.3, 0.45, 0.25)]
 	reload_dip = [Vector3(-0.07, 0.1, -0.05), Vector3(0.3, 0.12, -0.5)]
 	jab_pose = [Vector3(0.03, -0.06, -0.12), Vector3(-0.05, 0.05, 0.15)]
 
@@ -370,6 +378,7 @@ const KICK_DAMP := Vector3(44.0, 34.0, 27.0)
 ## flash is smaller there: it mustn't hide what he's shooting at).
 func fired(jump := 1.0, aim := 0.0) -> void:
 	_rounds += 1
+	_since = 0.0
 	var off := sin(float(_rounds) * 2.4)
 	_kick_v += Vector3(1.5, 1.7 + 0.35 * sin(float(_rounds) * 4.1), off * 1.5) * jump
 	_flash_t = 0.035
@@ -382,6 +391,42 @@ func fired(jump := 1.0, aim := 0.0) -> void:
 	out.transform = gun.transform * Transform3D(Basis(Vector3.RIGHT, PI * 0.5), _port)
 	_brass_v[_brass_i] = gun.transform.basis * Vector3(2.3 + 0.3 * off, 1.3 + 0.25 * cos(float(_rounds) * 1.9), -3.0)
 	_brass_t[_brass_i] = 0.55
+
+
+## The rifle's weight in his arms: it lags as he sets off, carries on as he
+## stops or steps the other way, floats at the top of a jump and sinks as he
+## lands. A spring pulls it back to where he holds it.
+const HEFT_SPRING := 150.0
+const HEFT_DAMP := 15.0
+const HEFT_SHARE := 0.14  # how much of a change of his speed it's left behind by
+const HEFT_MOST := 0.045  # and the furthest it gets (m)
+var _heft := Vector3.ZERO
+var _heft_v := Vector3.ZERO
+var _going := Vector3.INF
+var _rough := Vector3.ZERO
+
+
+## Tells it how he's going this frame, `v` in the way he's looking (right, up,
+## back, m/s). Called before pose().
+func weigh(dt: float, v: Vector3) -> void:
+	if dt <= 0.0:
+		return
+	if _going == Vector3.INF:
+		_going = v
+		_rough = v
+	# (his place moves on some frames and not on others, so his speed read off
+	# it flickers: smoothed twice, or the rifle would shiver with it)
+	var k := 1.0 - exp(-dt * 32.0)
+	_rough = _rough.lerp(v, k)
+	var now := _going.lerp(_rough, k)
+	_heft_v -= (now - _going).limit_length(3.0) * Vector3(HEFT_SHARE, HEFT_SHARE * 1.7, HEFT_SHARE)  # (a jump throws it about most)
+	_going = now
+	var steps := ceili(dt / 0.008)
+	for i in steps:
+		var h := minf(dt, 0.1) / steps
+		_heft_v += (-_heft * HEFT_SPRING - _heft_v * HEFT_DAMP) * h
+		_heft += _heft_v * h
+	_heft = _heft.limit_length(HEFT_MOST)
 
 
 ## Where the rifle is this frame. `aim`: 0 at the hip to 1 at the eye; `sprint`
@@ -432,6 +477,11 @@ func pose(dt: float, aim: float, sprint: float, reload: float, step: float, stri
 	at.z += _kick.x * (1.0 - aim * 0.35)
 	rot.x += _kick.y * (1.0 - aim * 0.4)
 	rot.z += _kick.z * (1.0 - aim * 0.5)
+	# its weight, as he sets off, stops, jumps and lands: hardly any of it at
+	# his eye, where his cheek and shoulder hold it to him
+	var loose := 1.0 - aim * 0.88
+	at += _heft * loose
+	rot += Vector3(_heft.y * 1.8, -_heft.x * 0.8, -_heft.x * 1.6) * loose
 	# leaning into a side-step, his rifle with him
 	rot.z -= lean * 0.045 * (1.0 - aim * 0.75)
 	at.x -= lean * 0.008 * (1.0 - aim)
@@ -439,8 +489,25 @@ func pose(dt: float, aim: float, sprint: float, reload: float, step: float, stri
 	var lit := _flash_t > 0.0  # (one frame of it at least, however slow the frames)
 	_flash_t -= dt
 	flash.visible = lit
+	_work(dt, reload)
 	_loose(dt)
 	light.light_energy = lerpf(2.2, 0.25, aim) if lit else 0.0
+
+
+## The rifle's own works, this frame: the bolt thrown back by each round and
+## held there by an empty magazine till the slap at its catch lets it go
+## (`CHANGE`), and the trigger under his finger.
+func _work(dt: float, reload: float) -> void:
+	_since += dt
+	if bolt != null:
+		var back := ViewmodelRifle.bolt_at(_since, interval)
+		if empty and stays_open and reload < CATCH:
+			back = maxf(back, smoothstep(0.0, 0.02, _since))
+		bolt.position.z = maxf(back * ViewmodelRifle.BOLT_BACK, _drawn * RACK_BACK)
+	if trigger != null:
+		_pull = move_toward(_pull, 1.0 if pulled else 0.0, dt / 0.04)
+		var turn := Basis(Vector3.RIGHT, -_pull * ViewmodelRifle.TRIGGER_PULL)
+		trigger.transform = Transform3D(turn, trigger_at - turn * trigger_at)
 
 
 ## The corners of the reflex sight's glass where the rifle is this frame, in the
@@ -476,6 +543,7 @@ const CHANGE := [
 ]
 const TAKEN := 0.17  # when he has hold of the old magazine
 const HOME := 0.67  # and when the new one is in
+const CATCH := 0.79  # and when he lets the bolt go on it
 
 
 ## His other hand and the magazine, `reload` of the way through changing it
@@ -484,6 +552,8 @@ func _change_magazine(reload: float) -> void:
 	if support == null:
 		return
 	magazine.transform = Transform3D.IDENTITY
+	if not stays_open:
+		_rack(reload)
 	if reload < 0.0:
 		support.transform = holds
 		_seated = false
@@ -495,6 +565,44 @@ func _change_magazine(reload: float) -> void:
 		# (the heel of his hand sends it home: the rifle jumps)
 		_seated = true
 		_kick_v += Vector3(0.0, 0.5, 0.35)
+
+
+## The AKM's bolt doesn't wait for a new magazine as the M4's does: after an
+## empty one his trigger hand goes up to its handle, draws it back, lets it
+## fly and comes back to the grip. [How far through, how far off the grip, how
+## far over the hand is turned (rad), how far back the bolt is held].
+const RACK := [
+	[0.68, Vector3.ZERO, 0.0, 0.0],
+	[0.73, RACK_CLEAR, 0.6, 0.0],
+	[0.78, RACK_GRIP, 1.0, 0.0],
+	[0.8, RACK_GRIP, 1.0, 0.0],
+	[0.86, RACK_GRIP + Vector3(0.0, 0.0, RACK_BACK), 1.0, 1.0],
+	[0.875, RACK_GRIP + Vector3(0.012, 0.004, RACK_BACK + 0.012), 1.0, 0.0],
+	[0.92, RACK_CLEAR, 0.6, 0.0],
+	[0.97, Vector3.ZERO, 0.0, 0.0],
+]
+const RACK_GRIP := Vector3(0.045, 0.085, -0.115)
+const RACK_CLEAR := Vector3(0.075, 0.03, -0.045)  # out round the side of the receiver, not through it
+const RACK_BACK := 0.075
+
+
+func _rack(reload: float) -> void:
+	if reload < 0.0:
+		_racks = false
+	elif empty:
+		_racks = true
+	var arm := gun.get_node(^"RightArm") as Node3D
+	_drawn = 0.0
+	arm.transform = Transform3D(Basis.IDENTITY, AKM_GRIP)
+	if not _racks or reload <= float(RACK[0][0]) or reload >= float(RACK[-1][0]):
+		return
+	var i := 1
+	while reload > float(RACK[i][0]):
+		i += 1
+	var u := smoothstep(float(RACK[i - 1][0]), float(RACK[i][0]), reload)
+	var turned := lerpf(RACK[i - 1][2], RACK[i][2], u)
+	_drawn = lerpf(RACK[i - 1][3], RACK[i][3], u)
+	arm.transform = Transform3D(Basis(Vector3.BACK, -turned), AKM_GRIP + (RACK[i - 1][1] as Vector3).lerp(RACK[i][1], u))
 
 
 ## Where the arm is that far through: the hollow of its hand moved from the

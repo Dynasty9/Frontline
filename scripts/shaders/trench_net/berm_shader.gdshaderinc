@@ -4,6 +4,7 @@ shader_type spatial;
 uniform float bank_surface = 0.0;
 uniform bool cut_trench = false;
 uniform float fresh = 0.0;  // 1: dug this season, bare earth where old spoil has grassed over (TrenchMap)
+uniform float sand = 0.0;  // 1: dug in a desert (Biomes.SAND): loose sand, and nothing grows on it
 uniform sampler2D trench_mask : hint_default_black, filter_linear, repeat_disable;
 uniform float map_half = 1.0;
 global uniform float snow_cover;  // (Atmosphere._snow_tick)
@@ -29,7 +30,9 @@ void fragment() {
 	if (fresh > 0.0) {
 		float crumbs = earth_noise(wpos.xz * 11.0);
 		float run_out = edge + (patches - 0.5) * 0.4 + (torn - 0.5) * 0.3 + (crumbs - 0.5) * 0.2;
-		if (bank_surface < 0.5 && run_out > mix(2.0, 0.88, fresh)) discard;
+		// (it breaks up only where it lies a few centimetres thick, UV.y: cut any
+		// higher, the bank ended in a ragged flap with daylight under it)
+		if (bank_surface < 0.5 && edge > 0.7 && UV.y < fresh * 0.045 * clamp(torn * 0.6 + crumbs * 0.9 - 0.25, 0.0, 1.0)) discard;
 		vec3 scan = earth_color(wpos.xz / 1.3 + vec2(0.41, 0.17), 10.0);
 		float light = max(dot(scan, vec3(0.2126, 0.7152, 0.0722)), 0.001);
 		vec3 turned = mix(scan / light * 0.042, vec3(0.046, 0.034, 0.023), 0.55) * pow(clamp(light / 0.1, 0.3, 1.7), 0.9) * vec3(1.42, 1.17, 0.88);
@@ -50,6 +53,11 @@ void fragment() {
 	}
 	// in snow the old, grassed-over spoil and the tops of the banks lie white;
 	// the fresh-dug earth, turned over since it fell, stays dark mud
+	if (sand > 0.0) {
+		float grain = dot(soil, vec3(0.2126, 0.7152, 0.0722)) / 0.06;
+		vec3 dune = vec3(0.3, 0.222, 0.132) * mix(0.72, 1.08, patches) * (0.85 + 0.3 * torn) * pow(clamp(grain, 0.4, 1.6), 0.35);
+		col = mix(col, dune, sand * smoothstep(-0.1, 0.35, edge + (torn - 0.5) * 0.4));
+	}
 	float snowed = 0.0;
 	if (snow_cover > 0.0) {
 		snowed = smoothstep(0.0, 0.3, grass * 0.8 + upness * 0.45 + (patches - 0.5) * 0.5 - 0.6 - (1.0 - snow_cover) * 1.4);

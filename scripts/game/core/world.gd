@@ -156,6 +156,9 @@ var photo: PhotoMode  # photo mode (F9 to begin with): the battle held still, a 
 var god: GodMode  # god mode (the console's god command): put units down and take them off, alone in a battle
 ## (host) Players in god mode: they see through nobody's fog of war (GodMode).
 var god_peers := {}
+## (host) Players who turned the fog of war off for themselves (the console's
+## fog command): they are sent everything too, god mode or not.
+var fogless_peers := {}
 var structure_view: StructureView
 var soldier_view: SoldierViewBatch
 var unit_shade: UnitShade  # the soft shade on the ground round the men and vehicles shown (view only)
@@ -163,6 +166,7 @@ var fog: FogView  # the fog of war drawn over the ground and the minimap (client
 var atmo: Atmosphere
 var unit_marks: UnitMarks  # (view) the selection's and the hover's marks on the ground
 var view_team := -1  # whose fog of war we render (spectators can switch)
+var fog_off := false  # the player here has turned the fog of war off (set_fog_off)
 
 var soldiers: Array[Soldier] = []
 var _rows := PackedInt32Array()  # soldiers' rows in SoldierBody's table, in the same order
@@ -306,6 +310,8 @@ static func view_assets() -> PackedStringArray:
 		for path: String in SoldierModel.clip_files():
 			if path not in paths:
 				paths.append(path)
+		paths.append_array(ViewmodelRifle.files("m4"))
+		paths.append_array(ViewmodelRifle.files("akm"))
 	return paths
 
 
@@ -664,6 +670,14 @@ func _build_view() -> void:
 	photo.name = "Photo"
 	photo.world = self
 	add_child(photo)
+	var wells := Missions.wells(String(settings.get("mission", "")))
+	if not wells.is_empty():
+		add_child(OilFires.new(self, wells))
+	if String(settings.get("mission", "")) != "" and not settings.get("replay", false):
+		var film := MissionScene.new()
+		film.name = "MissionScene"
+		film.world = self
+		add_child(film)
 	god = GodMode.new()
 	god.name = "God"
 	god.world = self
@@ -776,6 +790,9 @@ func _breathe(text: String, frac: float) -> void:
 ## piece a frame: _view_staged.)
 func _build_view_base() -> void:
 	Pictures.hold()
+	if not InfantryAssets.gameplay_model.is_empty():
+		ViewmodelRifle.hold("m4")
+		ViewmodelRifle.hold("akm")
 	atmo = Atmosphere.new()
 	atmo.name = "Atmosphere"
 	add_child(atmo)
@@ -928,9 +945,7 @@ func _soldiers_tick(dt: float) -> void:
 	SoldierBody.upkeep_all(soldier_rows(), dt, time)
 	_men_in_turn(men, dt, get_world_3d().direct_space_state)
 	if has_view:
-		for e: Soldier in men:
-			if not e.gone:
-				e.ip_capture()
+		SoldierBody.ip_capture_all(soldier_rows())  # (where each is drawn between ticks from)
 	SoldierBody.finish_all(_rows, time)  # (what shows of each man: his flags)
 	if OS.is_debug_build():
 		_check_ground()
@@ -2858,6 +2873,18 @@ func send_cmd(d: Dictionary) -> void:
 		_rpc_cmd.rpc_id(1, d)
 
 
+## Turns the fog of war off for the player here, or back on (the console's fog
+## command): what his own copy hides and shades, and what the host sends him.
+func set_fog_off(off: bool) -> void:
+	fog_off = off
+	var view := -1 if off else local_team
+	if god and god.active:
+		god.view_after(view)
+	else:
+		view_team = view
+	send_cmd({"t": "god_fog", "off": off})
+
+
 @rpc("any_peer", "call_remote", "reliable")
 func _rpc_cmd(d: Dictionary) -> void:
 	if not srv:
@@ -2872,6 +2899,7 @@ func forget_peer(id: int) -> void:
 	pilot.peer_left(id)
 	replication.known.erase(id)
 	replication.unrevealed.erase(id)
+	fogless_peers.erase(id)
 
 
 ## (host) An input that reaches the battle from outside it, a player's or a

@@ -82,6 +82,7 @@ static func cast_through_lighter(man: MeshInstance3D) -> MeshInstance3D:
 	caster.skeleton = man.skeleton
 	caster.transform = man.transform
 	caster.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+	caster.gi_mode = GeometryInstance3D.GI_MODE_DISABLED  # (what it stands in for is there already)
 	caster.lod_bias = SHADOW_BIAS
 	caster.set_meta(&"shadow_proxy", true)
 	ShadowProxies.cast_through_proxy(man, man.cast_shadow)

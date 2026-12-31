@@ -1,0 +1,1 @@
+Animals: triangles and painted coats generated for Frontline with Higgsfield (Tripo image to 3D) from pictures made for the purpose. `tools/generated/bake_animals.py` turns the downloaded GLB files into three levels of detail with their joints and the `.jpg` skins, `tools/generated/pack_animals.gd` the triangles into `.res`.

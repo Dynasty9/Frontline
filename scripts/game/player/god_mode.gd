@@ -205,6 +205,12 @@ func exit() -> void:
 	set_process(false)
 
 
+## The player's own view changed while god mode, which sees everything, is open
+## (World.set_fog_off): what it goes back to as it closes.
+func view_after(view: int) -> void:
+	_view_was = view
+
+
 func toggle() -> String:
 	if active:
 		exit()

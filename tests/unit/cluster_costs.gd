@@ -92,6 +92,26 @@ func test_the_native_search_turns_down_what_does_not_fit_together() -> void:
 	eq((search.call("pair_costs", solid, weight, 64, 16, corners, counts, PackedInt32Array([3, 3, 4, 4, 20, 5])) as PackedFloat64Array).size(), 0, "a map of another size")
 
 
+## A cluster's whole table of costs, filled `limit` pairs a step (HNav._relink).
+func _filled(search: RefCounted, solid: PackedByteArray, weight: PackedFloat32Array, side: int, c: int, corner: Vector2i, cells: PackedInt32Array, limit: int, graph: int) -> PackedFloat64Array:
+	var n := cells.size() / 2
+	var fresh := PackedInt32Array()
+	fresh.resize(n)
+	fresh.fill(-1)
+	var cm := PackedFloat64Array()
+	cm.resize(n * n)
+	cm.fill(HNav.UNKNOWN)
+	var more := true
+	while more:
+		var got: PackedFloat64Array = search.call("fill_costs", solid, weight, side, c, corner, cells, fresh, PackedInt32Array(range(n)), cm, n, limit, graph)
+		if got.is_empty():
+			return got
+		more = got[0] > 0.0
+		for q in range(1, got.size(), 2):
+			cm[int(got[q])] = got[q + 1]
+	return cm
+
+
 ## A repair search remembers each pair it costed and the cells its search
 ## read, and answers that pair again without searching while none of those
 ## cells' ground has changed. Over a run of changes, small and large, near a
@@ -142,28 +162,37 @@ func test_repair_costs_reused_only_while_the_ground_searched_is_unchanged() -> v
 							weights[g][i] = 1.0
 		var o := corners[rng.randi_range(0, 3)]
 		var cells := PackedInt32Array()
-		for p in rng.randi_range(1, 12):
-			for e in 2:
-				var edge := rng.randi_range(0, 3)
-				var t := rng.randi_range(0, c - 1)
-				var q: Vector2i = [Vector2i(t, 0), Vector2i(c - 1, t), Vector2i(t, c - 1), Vector2i(0, t)][edge]
-				cells.append(o.x + q.x)
-				cells.append(o.y + q.y)
-		# (one graph's repair, then the other's, mostly of the same pairs)
+		for e in rng.randi_range(2, 7):
+			var edge := rng.randi_range(0, 3)
+			var t := rng.randi_range(0, c - 1)
+			var q: Vector2i = [Vector2i(t, 0), Vector2i(c - 1, t), Vector2i(t, c - 1), Vector2i(0, t)][edge]
+			cells.append(o.x + q.x)
+			cells.append(o.y + q.y)
+		# (one graph's repair, then the other's, mostly of the same pairs; a
+		# few pairs a step, the rest searched ahead: sometimes back in time,
+		# sometimes not, and sometimes of ground that has changed since)
 		var last := PackedFloat64Array()
 		for g: int in ([0, 1] if rng.randf() < 0.5 else [1, 0]):
-			var fresh: RefCounted = ClassDB.instantiate("ClusterCosts")
-			var want: PackedFloat64Array = fresh.call("costs_between", solids[g], weights[g], side, c, o.x, o.y, cells, 0)
-			var got: PackedFloat64Array = kept.call("costs_between", solids[g], weights[g], side, c, o.x, o.y, cells, g)
+			var want := _filled(ClassDB.instantiate("ClusterCosts"), solids[g], weights[g], side, c, o, cells, 1000, 0)
+			var got := _filled(kept, solids[g], weights[g], side, c, o, cells, rng.randi_range(1, 6), g)
 			if got != want:
 				eq(got, want, "round %d's costs on graph %d, remembered and searched afresh" % [turn, g])
 				return
 			if not last.is_empty():
 				apart += int(last != want)
 			last = want
-			asked += want.size()
 			for way in want:
+				asked += int(way != HNav.UNKNOWN)
 				ways += int(way > 0.0)
+		if rng.randf() < 0.5:
+			var next := corners[rng.randi_range(0, 3)]
+			var there := PackedInt32Array()
+			for q in range(0, cells.size(), 2):
+				there.append(cells[q] - o.x + next.x)
+				there.append(cells[q + 1] - o.y + next.y)
+			kept.call("look_ahead", solids[0], weights[0], side, c, next, there, 0)
+			if turn % 8 == 0:
+				OS.delay_msec(1)
 	check(asked > 6000 and ways > 2000, "the rounds asked for costs: %d, %d with a way" % [asked, ways])
 	check(apart > 50, "and the two graphs' answers differed in some: %d" % apart)
 

@@ -48,6 +48,8 @@ instance uniform vec3 own_to = vec3(0.0);
 uniform float comrade_height = 2.1;  // no taller than a man (m) ...
 uniform float comrade_near = 0.0;  // ... and as near as the man in front of him (0: no one is)
 
+const float OWN_HANDS = 0.6;  // as far as his rifle reaches from the lens (m)
+
 void fragment() {
 	float depth = texture(depth_tex, SCREEN_UV).r;
 #if CURRENT_RENDERER == RENDERER_COMPATIBILITY
@@ -59,6 +61,11 @@ void fragment() {
 	seen.xyz /= seen.w;
 	// In plain sight, or behind no more than its own body.
 	if (seen.z - VERTEX.z < self_depth) {
+		discard;
+	}
+	// Behind the rifle in the player's own hands (drawn small, a hand's breadth
+	// from the lens): it hides nobody, and men shone blue through its sights.
+	if (seen.z > -OWN_HANDS) {
 		discard;
 	}
 	vec3 occluder = (INV_VIEW_MATRIX * vec4(seen.xyz, 1.0)).xyz;
@@ -115,6 +122,7 @@ const HIDDEN_REACH := 24.0
 ## man drawn as a shape, in the open too (the worst case, for measuring).
 static var enabled := OS.get_environment("FL_DEBUG_SILHOUETTE") != "0"
 static var everyone := OS.get_environment("FL_DEBUG_SILHOUETTE") == "all"
+static var filmed := false  # a mission's film has the picture (MissionScene): the shapes are for whoever is giving orders
 static var _shader: Shader
 static var _mats := {}
 static var _ground_tex: Texture2D
@@ -122,6 +130,11 @@ static var _ground_grid := Vector3.ZERO
 static var _ground_of := 0  # (the landform's instance id: holding the landform itself kept a battle's ground alive after it)
 static var _ground_points := -1
 const SHAPE_NODE := "UnitShape"
+
+
+## Are the shapes drawn at the moment? Not in a photograph, nor in a film.
+static func shown(world: World) -> bool:
+	return enabled and not filmed and not (world.photo != null and world.photo.active)
 
 
 ## The material for a side's men (`vehicle` false) or vehicles, as seen by

@@ -271,7 +271,12 @@ func test_a_block_given_up_while_its_meshes_are_made_is_merged_again() -> void:
 		check(a.model.get_child(0).visible and b.model.get_child(0).visible, "and draw themselves meanwhile")
 		view._see_out_meshes(true)
 		check(view._stale_meshes.is_empty(), "the worker is seen out")
-	view._build_draw_batch(Vector2i.ZERO)
+	# (not given up, it's still being merged and its pieces no longer wait: a new
+	# merge would find none of them, so this one is finished)
+	if view._batch_jobs.has(Vector2i.ZERO):
+		view._step_batch(job, -1)
+	else:
+		view._build_draw_batch(Vector2i.ZERO)
 	check(view._draw_batches.has(Vector2i.ZERO) and view._draw_members.size() == 2, "the block merges")
 	check(not a.model.get_child(0).visible and not b.model.get_child(0).visible, "and its pieces draw through it")
 	# a view going while a block's meshes are being made waits for the worker
@@ -426,3 +431,26 @@ func test_changed_pieces_merge_again_once_they_settle() -> void:
 	for st in walls:
 		assert(not st.model.get_child(0).visible, "A merged piece does not draw twice")
 	w.free()
+
+
+## A block's shadow proxy, joined on the worker, is its casters' corners one
+## after another, with each caster's lighter versions moved to where it starts.
+func test_a_shadow_proxy_joins_its_casters_in_order() -> void:
+	var making := StructureView.BatchMeshes.new()
+	var a := PackedVector3Array([Vector3(1, 0, 0), Vector3(2, 0, 0), Vector3(3, 0, 0)])
+	var b := PackedVector3Array([Vector3(4, 0, 0), Vector3(5, 0, 0), Vector3(6, 0, 0)])
+	var up := PackedVector3Array([Vector3.UP, Vector3.UP, Vector3.UP])
+	var chain := [[0.5, PackedInt32Array([0, 1, 2])]]
+	making.first_shadow = 1
+	making.arrays.append([])
+	making.arrays.append([])
+	making.lods.append([])
+	making.lods.append([])
+	making.shadow_parts.append([[a, up, []], [b, up, [[0, 3, chain, 2.0]]]])
+	making._join_shadows()
+	var v: PackedVector3Array = making.arrays[1][Mesh.ARRAY_VERTEX]
+	assert(v == a + b, "The casters' corners one after another")
+	assert((making.arrays[1][Mesh.ARRAY_NORMAL] as PackedVector3Array).size() == 6, "With their normals")
+	var lod: Array = making.lods[1]
+	assert(lod.size() == 1 and int(lod[0][0]) == 3 and int(lod[0][1]) == 3 and float(lod[0][3]) == 2.0, "The second caster's lighter versions start where it does")
+	assert(making.arrays[0].is_empty(), "The meshes it draws with are left alone")
