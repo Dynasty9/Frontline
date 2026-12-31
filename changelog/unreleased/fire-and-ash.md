@@ -1,5 +1,18 @@
 +++
-title = "Fire burns, spreads and leaves ash like the real thing"
-summary = "Flames cut from real-looking footage follow the burning edge of a grass fire, lick out of buildings and wrap trees and wrecks, no two alike. Grey ash drifts down and settles, embers cool as they rise, and burnt timber cracks into glowing char."
+title = "Fire burns and leaves ash like the real thing"
+summary = "Flames creep along the edge of a grass fire, wrap burning trees and stand up out of wrecks, no two alike. Grey ash drifts down and settles, embers cool as they rise, and burnt timber cracks into glowing char."
 kind = "improved"
+
+[[videos]]
+file = "fire.webm"
+poster = "fire.jpg"
+caption = "A hedge and dry grass burning at dusk, with ash lying where the fire has passed."
 +++
+
+- **No two fires alike.** Every flame is its own piece of filmed fire, in grass, hedges, trees, crates, wrecks and buildings.
+- **Grass fires creep.** They burn tall where the grass is thick and are small licks where it is thin, along the ragged edge
+  of the burnt ground.
+- **Ash.** It falls in flakes round big fires near you, and lies in grey drifts where a fire has burnt out.
+- **Embers and char.** Embers go from yellow to dark red as they rise, and charred timber glows only in its cracks.
+- Far-off fires are drawn with fewer, broader flames, so a burning battlefield stays quick to draw. Low effects and the
+  browser keep their old flames.

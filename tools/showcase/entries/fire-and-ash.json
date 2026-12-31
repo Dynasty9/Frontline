@@ -1,10 +1,25 @@
 {
   "entry": "changelog/unreleased/fire-and-ash.md",
-  "summary": "Flames cut from real-looking footage follow the burning edge of a grass fire, lick out of buildings and wrap trees and wrecks, no two alike. Grey ash drifts down and settles, embers cool as they rise, and burnt timber cracks into glowing char.",
-  "medium": "text",
-  "stage": "Text draft. The clip is being brought over from the Mac.",
-  "rationale": "No verified footage is attached yet. Planned: one continuous Cinematic take past a burning hedge and grass fire at dusk.",
-  "source_ref": "HEAD",
-  "sources": [],
-  "output": null
+  "summary": "Flames creep along the edge of a grass fire, wrap burning trees and stand up out of wrecks, no two alike. Grey ash drifts down and settles, embers cool as they rise, and burnt timber cracks into glowing char.",
+  "medium": "motion",
+  "stage": "Off-screen game render on the MacBook Pro: --scenario=fire --seed=3 at dusk, a hedge and dry grass burning beside a watchtower",
+  "rationale": "Fire has to be seen moving: one continuous take comes down from the whole blaze to the hedge, the creeping grass fire and the ash it leaves.",
+  "source_ref": "dines/project-thread-7zf1f8 at 6e27ae4",
+  "sources": [
+    {
+      "file": "changelog/unreleased/fire-and-ash/fire.webm",
+      "sha256": "56e02ad3e69bcff15f0f155fc164ebe361d622a149d827bf36b873a85e1ef8e0"
+    },
+    {
+      "file": "changelog/unreleased/fire-and-ash/fire.jpg",
+      "sha256": "a2f39db84352d96ffe962e5fcf33aefd5e885e178f7b993cf196ac50d5229c24"
+    }
+  ],
+  "output": null,
+  "rendered_on": "Apple M4 Pro, Forward+, Cinematic",
+  "capture": {
+    "renderer": "Godot 4.8 Forward+ (Metal), Cinematic preset, 1600x900 at 60 fps",
+    "command": "python3 tools/launch.py film --engine=--write-movie --engine=take.avi --engine=--fixed-fps --engine=60 -- --nohud --seed=3 --set=edge_pan:false --scenario=fire --mood=dusk \"--cam-path=7,-3,-22,16,-26,0.35;18.5,1,-21,9.5,-19,-0.05\" --quit-after=19.5",
+    "clip": "7.5 to 18.5 s, VP9, silent; poster is a frame from the clip"
+  }
 }
