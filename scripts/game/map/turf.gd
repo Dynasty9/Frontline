@@ -17,7 +17,7 @@ const REACH := 12.0  # the last of it (m): each tuft shrinks away over the last 
 const NEAR := 7.0  # and of half the tufts (the shader's NEARER short of it)
 const EYE_MOST := 5.0  # and none for an eye higher over the ground than this (m)
 const EYE_GONE := 8.0  # (let go again only well above it, or a hover would flicker it)
-const THICK := 28.0  # tufts a square metre, in a good meadow
+const THICK := 32.0  # tufts a square metre, in a good meadow
 const BATCH := 6  # cells a job places
 const FINISH := 3  # and cells made into meshes a frame
 
@@ -267,13 +267,13 @@ static func blades() -> ArrayMesh:
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 6151
-	for i in 22:
+	for i in 26:
 		var a := rng.randf() * TAU
-		var foot := Vector3(cos(a), 0.0, sin(a)) * sqrt(rng.randf()) * 0.19
+		var foot := Vector3(cos(a), 0.0, sin(a)) * sqrt(rng.randf()) * 0.18
 		var way := a + rng.randf_range(-0.9, 0.9)
 		var yaw := rng.randf() * TAU
-		var side := Vector3(cos(yaw), 0.0, sin(yaw)) * rng.randf_range(0.0026, 0.0044)
-		if i < 5:
+		var side := Vector3(cos(yaw), 0.0, sin(yaw)) * rng.randf_range(0.0024, 0.0042)
+		if i < 6:
 			# (the tall few bend over; the rest are too short to show it)
 			var high := rng.randf_range(0.09, 0.17)
 			var lean := Vector3(cos(way), 0.0, sin(way)) * high * rng.randf_range(0.2, 0.75)
@@ -312,18 +312,21 @@ static func herbs() -> ArrayMesh:
 	return st.commit()
 
 
-## A blade along `spine`, `side` to either side of it at its foot. (Blunt at the
-## tip, a quarter as broad: a point is always finer than a pixel somewhere, and
-## showed as a row of dots.)
+## A blade along `spine`, `side` to either side of it at its foot, to a point.
 static func _leaf(st: SurfaceTool, side: Vector3, spine: Array[Vector3], kind: float) -> void:
-	for i in spine.size() - 1:
-		var up := float(i) / (spine.size() - 1)
-		var next := float(i + 1) / (spine.size() - 1)
-		var low := side * lerpf(1.0, 0.25, up * up)
-		var high := side * lerpf(1.0, 0.25, next * next)
-		for corner: Array in [[spine[i], -low, up], [spine[i], low, up], [spine[i + 1], -high, next],
-			[spine[i], low, up], [spine[i + 1], high, next], [spine[i + 1], -high, next]]:
-			_corner(st, corner[0], kind, corner[2], corner[1])
+	var last := spine.size() - 1
+	for i in last:
+		var up := float(i) / last
+		var next := float(i + 1) / last
+		var low := side * (1.0 - up * up)
+		var high := side * (1.0 - next * next)
+		_corner(st, spine[i], kind, up, -low)
+		_corner(st, spine[i], kind, up, low)
+		_corner(st, spine[i + 1], kind, next, -high)
+		if i + 1 < last:
+			_corner(st, spine[i], kind, up, low)
+			_corner(st, spine[i + 1], kind, next, high)
+			_corner(st, spine[i + 1], kind, next, -high)
 
 
 static func _corner(st: SurfaceTool, at: Vector3, kind: float, up: float, out := Vector3.ZERO) -> void:

@@ -2000,8 +2000,10 @@ void vertex() {
 		float eye_far = distance(o, CAMERA_POSITION_WORLD);
 		float pixels = min(1.3 * eye_far / max(abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y, 1.0), 0.01);
 #ifdef TURF
-		// (turf is as fine as life: further off each blade is turned and
-		// broadened to be as wide as that on the screen, and there are fewer)
+		// (turf is as fine as life: further off each blade is turned and its foot
+		// broadened to about that on the screen, still to a point: with blunt
+		// tips it looked like cut straw)
+		pixels *= 0.6;
 		vec2 way = normalize(o.xz - CAMERA_POSITION_WORLD.xz + vec2(1e-4));
 		vec3 across = vec3(-way.y, 0.0, way.x);
 		float shown = dot(mat3(MODEL_MATRIX) * vec3(UV2.x, 0.0, UV2.y), across);
@@ -2048,7 +2050,7 @@ void vertex() {
 		VERTEX *= 1.0 - smoothstep(0.32, 0.72, marks.b + (rnd - 0.5) * 0.55);
 		VERTEX *= 1.0 - smoothstep(reach - BAND, reach - JITTER * 0.5, far);
 #ifdef TURF
-		float edge = 0.0;
+		float edge = 0.55 * smoothstep(2.5, grass_reach - 1.0, eye_far);
 #else
 		float edge = smoothstep(grass_reach - 60.0, grass_reach - 6.0, far);
 #endif
@@ -2152,6 +2154,11 @@ void fragment() {
 	// Tips cure to straw where the ground dries out, as the turf beneath them does.
 	float cured = clamp((1.0 - wet) * 0.8 + (1.0 - g) * 0.4 + (rnd - 0.7) * 0.6 - 0.08, 0.0, 0.9);
 	col = mix(col, dry_col, cured * smoothstep(0.2, 1.0, h));
+#ifdef TURF
+	// (and further off loses its light tips: blades about a pixel wide, light on
+	// dark, sparkled as he walked, and stopped in a line where the turf does)
+	col = mix(col, mix(base_col, mid_col, 0.6), min(snow_v.z * 1.5, 1.0) * smoothstep(0.2, 0.7, h));
+#endif
 	col = mix(col, head_col * (0.75 + 0.5 * rnd), head);
 	// Round a helipad the downwash has dried it right down to straw, pale
 	// as it's beaten flat, not just its tips.
