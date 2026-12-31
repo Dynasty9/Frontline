@@ -40,7 +40,7 @@ STR = r'"((?:[^"\\]|\\.)*)"'
 
 # how the site names a mission's mood (Missions.LIST "mood")
 TIMES = {"dawn": "Dawn", "golden": "Golden hour", "overcast": "Overcast", "dusk": "Dusk", "night": "Night",
-         "day": "Midday", "hazy": "Haze", "rain": "Rain"}
+         "day": "Midday", "coast_day": "Afternoon", "hazy": "Haze", "rain": "Rain"}
 
 
 def read(p: Path) -> str:
