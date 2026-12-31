@@ -1,0 +1,25 @@
+{
+  "entry": "changelog/unreleased/short-grass-at-your-feet.md",
+  "summary": "The player walks through a meadow on foot: short grass, clover and dead stems round his feet.",
+  "medium": "motion",
+  "stage": "Off-screen game render on the MacBook Pro: --scenario=attack --seed=3 --play, the player dropped in an open meadow and seen through his eyes",
+  "rationale": "Grass at a walking man's feet has to be seen moving: one continuous take walks, stops and raises the rifle.",
+  "source_ref": "dines/project-thread-0w0h3t-turf at 4601977",
+  "sources": [
+    {
+      "file": "changelog/unreleased/short-grass-at-your-feet/turf.webm",
+      "sha256": "6fd30ebb5df69e7e54e90cc663ffef84b7105989a979c3d904c5b45185fdfa10"
+    },
+    {
+      "file": "changelog/unreleased/short-grass-at-your-feet/turf.jpg",
+      "sha256": "4f8fb843e824def367ae220aaf4ae85e92e4ae789b897873cd7de98f68841bb4"
+    }
+  ],
+  "output": null,
+  "rendered_on": "Apple M4 Pro, Forward+, Cinematic",
+  "capture": {
+    "renderer": "Godot 4.8 Forward+ (Metal), Cinematic preset, 1600x900 at 60 fps",
+    "command": "python3 tools/launch.py film --engine=--write-movie --engine=take.avi --engine=--fixed-fps --engine=60 -- --scenario=attack --static --play --team=1 --seed=3 --drop-after=0.2 --pilot-view=Eyes --drop=-2,-76 --set=edge_pan:false --nohud \"--pilot-track=at:1,aim:3.14,pitch:-0.2/at:16.5,aim:3.14,pitch:-0.2/at:17,aim:3.14,pitch:-0.2,throttle:0.6/at:24,aim:3.14,pitch:-0.2,throttle:0.6/at:24.5,aim:3.14,pitch:-0.2/at:25.3,aim:3.14,pitch:-0.03/at:25.4,aim:3.14,pitch:-0.03,ads:1/at:40,aim:3.14,pitch:-0.03,ads:1\" --quit-after=29",
+    "clip": "16.6 to 28.6 s, VP9, silent; poster is 8.4 s into the clip"
+  }
+}
