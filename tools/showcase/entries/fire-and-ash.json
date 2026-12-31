@@ -4,15 +4,15 @@
   "medium": "motion",
   "stage": "Off-screen game render on the MacBook Pro: --scenario=fire --seed=3 at dusk, a hedge and dry grass burning beside a watchtower",
   "rationale": "Fire has to be seen moving: one continuous take comes down from the whole blaze to the hedge, the creeping grass fire and the ash it leaves.",
-  "source_ref": "dines/project-thread-7zf1f8 at eb0689e",
+  "source_ref": "dines/project-thread-7zf1f8 at 58ad6e7",
   "sources": [
     {
       "file": "changelog/unreleased/fire-and-ash/fire.webm",
-      "sha256": "6faba08aa24a8f277d822455040f4e1303cb272cd0835126756a631acd458d63"
+      "sha256": "3b8e15731a0d0d7073e410bd5c4831bfd81500e1262338cc64325b49c0aa2733"
     },
     {
       "file": "changelog/unreleased/fire-and-ash/fire.jpg",
-      "sha256": "fb11ffb3badfea761d3d19c7c3f5fd5c779a378cb01de5b1a72930696f99c1ac"
+      "sha256": "70879a2f8edc22e714686e5c02b05be4c0c1588eb9acc21f42a568fc0a0ed3a8"
     }
   ],
   "output": null,
