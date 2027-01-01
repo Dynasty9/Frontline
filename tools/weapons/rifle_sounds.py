@@ -62,6 +62,10 @@ def main() -> None:
     # his canopy filling: the silk running out of the pack, the crack as it snaps full, and it shivering after
     shiver = rush(0.5, 200, 1400) * (0.6 + 0.4 * np.sin(2 * np.pi * 17 * np.arange(int(0.5 * RATE)) / RATE))
     write("own_canopy", lay(1.0, (rush(0.3, 500, 4500), 0, 0.5), (low(slowed(read("land"), 0.55), 1600), 0.2, 1.0), (blow, 0.2, 0.7), (rush(0.12, 400, 5000), 0.19, 0.8), (shiver, 0.32, 0.35)), 0.85)
+    # and his boots on the ground under it, one and then the other, all his kit coming down on his shoulders after them, a
+    # buckle let go and the silk sighing down behind him
+    write("own_touchdown", lay(1.3, (blow, 0, 0.9), (low(land, 1500), 0, 1.0), (low(slowed(land, 0.86), 1900), 0.075, 0.9), (slowed(clack, 0.75), 0.1, 0.22), (rush(0.2, 300, 2400), 0.08, 0.4),
+        (slowed(click, 0.85), 0.34, 0.4), (slowed(clack, 1.5), 0.37, 0.16), (rush(0.75, 350, 3200), 0.45, 0.3)), 0.85)
 
 
 def rush(seconds: float, lowest: float, highest: float) -> np.ndarray:

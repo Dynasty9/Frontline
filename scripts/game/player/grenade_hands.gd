@@ -105,8 +105,8 @@ func _build(team: int, look: SkinnedRifleman) -> void:
 	thing.add_child(left)
 	_grip = FirstPersonArms.hold(_kind + " grip")
 	_ring = FirstPersonArms.hold(_kind + " ring")
-	_open = FirstPersonArms.hold("open").mirrored()
-	_open_right = FirstPersonArms.hold("open")
+	_open = FirstPersonArms.hold("open")
+	_open_right = FirstPersonArms.hold("open").mirrored()
 	NearLight.take(thing)
 	_flies = MeshInstance3D.new()
 	_flies.mesh = body.mesh

@@ -3777,7 +3777,7 @@ paratroopers', `paradrop.gd`).
   A shut door he comes to he shoves open with that hand, or bursts through at a run, as loud as one kicked in.
 - **The drop.** He walks out of the door of his own nearest finished Barracks (`Pilot.walk_out`), or drops by parachute over the ground that was under the cursor: anywhere on land,
   the enemy's ground included, but not off the map or into deep water. He comes down as the paratroopers do
-  (`Paradrop.fall`, the same canopy over him; in first person his own fists on its steering toggles, `ChuteHands`): out at their 75 m, a second of free fall, then down at about 5 m/s
+  (`Paradrop.fall`, the same canopy over him; in first person his own fists on its steering toggles, `ChuteHands`, which he lets go of as his boots come down, his knees giving and his eyes coming up off the ground): out at their 75 m, a second of free fall, then down at about 5 m/s
   on the wind, some 14 seconds in the air, where anyone who sees him can shoot him and he cannot shoot back. With
   no aircraft to throw him he jumps straight out, upwind of the spot by what the wind will carry him, so that left
   alone he lands on it. The movement keys slip the canopy the way the player looks, as hard as any paratrooper

@@ -20,6 +20,11 @@ const FLARE := 5.5  # how high he is as he begins to haul both down (m)
 const OPENS := 0.75  # how long after he's out his hands go up for the toggles (s)
 const REACH := 0.45  # and how long that takes him (s)
 
+## Once his boots are down he lets go: his hands open and drop, the toggles fly up
+## out of them and the risers go slack and fall away behind him to each side (s).
+const LETS_GO := 0.38
+const GONE := 0.28  # when the last of that is out of the picture (s)
+
 const FILLS := 0.95  # when the canopy fills, and takes his weight (s)
 
 const GRIP_R := 0.0145  # (what the hold "bar" is fitted to)
@@ -31,6 +36,8 @@ var dressed := false
 var age := 0.0  # how long he's been out (s)
 var _arms: Array[FirstPersonArms] = []
 var _grips: Array[Node3D] = []
+var _held: Array[Transform3D] = []  # where each was as he let go of it
+var _let_go := -1.0  # and how long since (s)
 var _cords: Array[MeshInstance3D] = []
 var _risers: Node3D
 var _pull := [0.0, 0.0]  # how far each is hauled down, right and left
@@ -93,6 +100,7 @@ func pose(dt: float, steer: float, back: float, height: float) -> void:
 	if age < FILLS and age + dt >= FILLS:
 		opened.emit()
 	age += dt
+	_let_go = -1.0
 	var up := smoothstep(OPENS, OPENS + REACH, age)
 	visible = up > 0.0
 	if not visible:
@@ -108,13 +116,46 @@ func pose(dt: float, steer: float, back: float, height: float) -> void:
 		var at := (UP[0] as Vector3).lerp(HAULED[0], much) + tug + Vector3(0.0, -0.4, 0.1) * (1.0 - up)
 		var turn := (UP[1] as Vector3).lerp(HAULED[1], much)
 		_grips[i].transform = Transform3D(Basis.from_euler(turn * Vector3(1.0, side, -side)), at * Vector3(side, 1.0, 1.0))
-		var from := LINE_FROM * Vector3(side, 1.0, 1.0)
-		var to := _grips[i].transform * Vector3(0.0, 0.075, 0.0)
-		var along := from - to
-		_cords[i].transform = Transform3D(Basis(Quaternion(Vector3.UP, along.normalized())).scaled_local(Vector3(1.0, along.length(), 1.0)), (from + to) * 0.5)
+		_hang(i, LINE_FROM * Vector3(side, 1.0, 1.0))
 	# the whole of it swings a little about him
 	_risers.rotation = Vector3(sin(age * 1.2) * 0.012, 0.0, sin(age * 1.5) * 0.02 - (_pull[0] - _pull[1]) * 0.05)
 	_risers.position.y = (1.0 - smoothstep(OPENS, OPENS + 0.25, age)) * 0.6
+
+
+## The line of toggle `i`, down to it from `from`.
+func _hang(i: int, from: Vector3) -> void:
+	var to := _grips[i].transform * Vector3(0.0, 0.075, 0.0)
+	var along := from - to
+	_cords[i].transform = Transform3D(Basis(Quaternion(Vector3.UP, along.normalized())).scaled_local(Vector3(1.0, along.length(), 1.0)), (from + to) * 0.5)
+
+
+## His boots are down: `dt` on from there. False once there's no more of it to see.
+func let_go(dt: float) -> bool:
+	if not visible and _let_go < 0.0 or _let_go >= GONE:
+		visible = false
+		return false
+	if _let_go < 0.0:
+		_let_go = 0.0
+		_held = [_grips[0].transform, _grips[1].transform]
+	_let_go += dt
+	visible = true
+	var u := clampf(_let_go / LETS_GO, 0.0, 1.0)
+	var opened_to := smoothstep(0.0, 0.35, u)
+	var falls := maxf(0.0, u - 0.12) / 0.88
+	falls *= falls
+	for i in 2:
+		var side := 1.0 if i == 0 else -1.0
+		var fist := FirstPersonArms.hold("bar") if i == 0 else FirstPersonArms.hold("bar").mirrored()
+		var flat := FirstPersonArms.hold("open").mirrored() if i == 0 else FirstPersonArms.hold("open")
+		var flies := Vector3(0.02 * side, 1.3, -0.05) * falls
+		_grips[i].transform = _held[i].translated(flies)
+		_hang(i, LINE_FROM * Vector3(side, 1.0, 1.0) + flies)
+		var arm := _arms[i]
+		arm.transform = _grips[i].transform.affine_inverse() * (_held[i] * fist.at).translated(Vector3(0.05 * side * u, -0.6 * falls - 0.03 * opened_to, 0.05 * u))
+		arm.bend(fist.toward(flat, opened_to * 0.85))
+	for i in _risers.get_child_count():
+		(_risers.get_child(i) as Node3D).position = Vector3((0.6 if i < 2 else -0.6) * falls, -0.15 * falls, 0.1 * falls)
+	return true
 
 
 static func _handle() -> Mesh:
@@ -183,15 +224,15 @@ static func _web(team: int) -> StandardMaterial3D:
 			# (a chevron weave: ribs slanting one way and then the other)
 			var u := float(x) / N
 			var slant := absf(fposmod(u * 4.0, 1.0) - 0.5) * 2.0
-			var rib := 0.5 + 0.5 * sin((float(y) / N * 16.0 + slant * 1.5) * TAU)
+			var rib := 0.5 + 0.5 * sin((float(y) / N * 10.0 + slant * 1.5) * TAU)
 			var edge := minf(u, 1.0 - u)
 			var stitch := edge > 0.1 and edge < 0.14 and fposmod(float(y) / N * 8.0, 1.0) < 0.62
 			var h := lerpf(0.35, 0.7, rib) * smoothstep(0.0, 0.05, edge)
 			heights.set_pixel(x, y, Color.WHITE * (0.95 if stitch else h))
-			var c := base * lerpf(0.78, 1.05, rib)
+			var c := base * lerpf(0.88, 1.02, rib)
 			colours.set_pixel(x, y, base.lightened(0.32) if stitch else c)
 	var m := StandardMaterial3D.new()
-	heights.bump_map_to_normal_map(5.0)
+	heights.bump_map_to_normal_map(3.0)
 	heights.generate_mipmaps()
 	colours.generate_mipmaps()
 	m.albedo_texture = ImageTexture.create_from_image(colours)

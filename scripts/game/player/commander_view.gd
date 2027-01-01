@@ -89,6 +89,8 @@ var _no_sprint := false  # crouched out of a sprint (a slide): Shift sprints aga
 var _foot := 0  # which footfall of the stride he's on (a step sounds as it changes)
 var _knees := 0.0  # how far his knees have given as he landed (m), and how fast
 var _knees_v := 0.0
+var _feet_t := -1.0  # how long since he came down under his canopy (s; -1: he's over it)
+var _looks_up := 0.0  # and how far his eyes had to come up from there (rad)
 var _fall := 0.0  # how fast he's coming down (m/s), for the thump when he lands
 var _level_t := 0.0  # and how long he has stopped coming down (s)
 const LANDED_AFTER := 0.05  # level this long, he has landed (s)
@@ -253,9 +255,9 @@ func _process(dt: float) -> void:
 		# under the canopy: looking down the way he's going
 		pilot.controls.aim_pitch = -0.6
 	elif _was_chute and not aloft:
-		# his feet are down: eyes up from the ground to the fight
-		pilot.controls.aim_pitch = 0.0
+		_touch_down()
 	_was_chute = aloft
+	_find_his_feet(dt)
 	_follow(dt)
 	_read()
 	_find_ladder(dt)
@@ -264,6 +266,38 @@ func _process(dt: float) -> void:
 	_climb_rungs(dt)
 	_point()
 	_tick_shock(dt)
+
+
+const FEET := 1.05  # how long the landing stays in his knees (s)
+const EYES_UP := 0.75  # and how long he takes to look up from the ground to the fight (s)
+const SINKS := 0.34  # how far down he goes (m)
+
+
+## His boots are on the ground: the thud of it, and his knees give.
+func _touch_down() -> void:
+	_feet_t = 0.0
+	_looks_up = maxf(0.0, -pilot.controls.aim_pitch)
+	if chute_hands != null or view_name() == EYES:
+		Sfx.own_works("own_touchdown")
+	if Settings.get_v("shake") and view_name() == EYES:
+		_punch += Vector3(-0.05, 0.012, -0.03)
+
+
+## What's left of the landing, this frame: down quickly and up again slowly, his
+## eyes coming up off the ground meanwhile (on top of wherever his player looks).
+func _find_his_feet(dt: float) -> void:
+	if _feet_t < 0.0:
+		return
+	var was := _feet_t
+	_feet_t += dt
+	pilot.controls.aim_pitch += _looks_up * (smoothstep(0.1, EYES_UP, _feet_t) - smoothstep(0.1, EYES_UP, was))
+	if _feet_t >= FEET:
+		_feet_t = -1.0
+
+
+## How far down his knees have let him (m).
+func _sunk() -> float:
+	return SINKS * smoothstep(0.0, 0.16, _feet_t) * (1.0 - smoothstep(0.2, FEET, _feet_t)) if _feet_t >= 0.0 else 0.0
 
 
 static func _axis(plus: String, minus: String) -> float:
@@ -755,7 +789,7 @@ func _feel(dt: float) -> void:
 			_reload = reload_after(_reload, float(t.reload), dt / hands.reload_time)
 		if not hands.dressed and s.model != null and s.model.skinned != null:
 			hands.dress(s.model.skinned)
-		hands.visible = view_name() == EYES and not CommanderBody.in_air(s) and s.life == Soldier.Life.ALIVE and not scoped()
+		hands.visible = view_name() == EYES and not CommanderBody.in_air(s) and s.life == Soldier.Life.ALIVE and not scoped() and (chute_hands == null or not chute_hands.visible)
 		# a grenade in his hand: the rifle dropped out of the way till it's gone
 		var throwing := frag.busy() and (frag.step != HandGrenade.Step.AFTER or frag.t < HandGrenade.AFTER * 0.55)
 		# (and slung while he's on a ladder)
@@ -846,10 +880,13 @@ func _come_down(dt: float) -> void:
 	if chute_hands == null:
 		return
 	if not CommanderBody.in_air(s):
-		if chute_hands.age > 1.0:
+		# (nothing he's asked to do waits for it)
+		var c := pilot.controls
+		var wanted := c.has(PilotInput.FIRE) or c.has(PilotInput.AIM) or view_name() != EYES
+		if chute_hands.age > 1.0 and (wanted or not chute_hands.let_go(dt)):
 			chute_hands.queue_free()
 			chute_hands = null
-		else:
+		elif chute_hands.age <= 1.0:
 			chute_hands.visible = false
 		return
 	if not chute_hands.dressed and s.model != null and s.model.skinned != null:
@@ -1173,7 +1210,7 @@ func _place(_dt: float) -> void:
 		# his head rising and falling with his stride (barely, aimed)
 		var right := Defs.flat(aim).normalized().cross(Vector3.UP)
 		var bob := stride * (1.0 - ads * 0.8)
-		eye += Vector3.DOWN * _knees + Vector3.UP * (sin(step * 2.0) * 0.028 * bob) + right * (sin(step) * 0.018 * bob)
+		eye += Vector3.DOWN * (_knees + _sunk()) + Vector3.UP * (sin(step * 2.0) * 0.028 * bob) + right * (sin(step) * 0.018 * bob)
 		if _ladder != null:
 			eye += (Vantage.rungs(_ladder)[0] as Transform3D).basis.z * LADDER_BACK * smoothstep(0.0, LADDER_TURN, _ladder_t)
 	if not inside:
