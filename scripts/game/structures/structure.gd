@@ -1087,7 +1087,9 @@ func _swing_leaves(kicked: bool) -> void:
 			tw.tween_property(pv, "rotation:y", to, 0.17).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 			tw.tween_property(pv, "rotation:y", to * 0.86, 0.25).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 		else:
-			tw.tween_property(pv, "rotation:y", a * 0.8, 0.9).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+			# (shoved: most of the way in a fifth of a second, out of the face of
+			# a man who walks on through it)
+			tw.tween_property(pv, "rotation:y", a * 0.8, 0.45).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 
 
 ## A building's model on its own, without a world (the field manual's preview).
