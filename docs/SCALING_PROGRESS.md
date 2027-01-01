@@ -6702,3 +6702,28 @@ wait only helps if the spare's piece itself is made smaller (the hand-back
 points in `vehicle_models.gd` named above, which #1407 still changes).
 Rendered spikes were not measured: no reference PC was reachable from this
 run.
+
+## The early battle on seed 12: one route is the worst tick (main at ea77869, 1 January 2027)
+
+Cloud machine, 2 cores, 7 GB, Godot 4.8 headless, native extension built with
+the installed stable cargo, one run alone on the machine:
+`--aivai --map-size=2048 --seed=12 --perf-at=5 --perf-ticks=5850
+--perf-details --quit-after=200`, `--fixed-fps 30`.
+
+| worst tick | made of | ticks over 16.7 / 20 / 33 / 50 ms | p95 | p99 |
+| --- | --- | --- | --- | --- |
+| 17.88 ms at 46.8 s | pathing 16.03, soldiers 1.06 | 1 / 0 / 0 / 0 | 1.74 ms | 2.32 ms |
+
+The longest wait for a route was 36 ms over 3 ticks. Nothing else in the
+200 s came near: the squads' worst step was an assault at 0.99 ms, the
+supply rules 0.40 ms. So on this seed too, the one tick over 16.7 ms is a
+single long route early in the battle, the same cost as on seeds 3, 4, 7 and
+9 above. Main's hitch guard on CI (a994f1d and c75463b): 4 and 8 frames over
+33 ms in 240 s, 0 and 2 over 50 ms, worst view systems scenery construction
+20.0 and 41.6 ms, vehicle models 14.6 and 34.6 ms.
+
+No code change. The next step stays the abstract route search itself (its
+estimate per metre sits under what routes really cost, so it opens many more
+nodes than it needs), but any change to it must give the very same routes.
+Rendered spikes were not measured: no reference PC was reachable from this
+run.
