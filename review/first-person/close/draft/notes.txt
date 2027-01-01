@@ -1,0 +1,10 @@
+DRAFT, not the final clip. Filmed at 1f84cb3, Cinematic, 1600x900, 60 fps.
+Why draft: he passes through the shut door on the way in (about 22.1 s), light patches have hard torn edges, glare in the doorway on the way out.
+
+Film command:
+python3 tools/launch.py film --timeout 1800 --engine=--write-movie --engine=/Users/alex/fl-first-person/build/fp/closeclip.avi --engine=--fixed-fps --engine=60 -- --scenario=town --mood=golden --static --play --team=0 --seed=3 --drop-after=0.2 --drop=-13.3,-18.5 --nohud --pilot-view=Eyes "--set=edge_pan:false" "--pilot-track=at:1,aim:3.14,pitch:0,throttle:0/at:18.6,aim:3.14,pitch:0,throttle:0/at:19,aim:3.14,pitch:0,throttle:0.8/at:23.2,aim:3.14,pitch:0,throttle:0.8/at:23.6,aim:2.9,pitch:0,throttle:0/at:24.8,aim:1.75,pitch:0,throttle:0/at:25.5,aim:1.55,pitch:0,throttle:0/at:26.5,aim:1.2,pitch:0.6,throttle:0/at:27.3,aim:0.9,pitch:0.6,throttle:0/at:28.4,aim:0,pitch:0,throttle:0/at:28.8,aim:0,pitch:0,throttle:0.8/at:30.7,aim:0,pitch:0,throttle:0.8/at:31.1,aim:0,pitch:0,throttle:0/at:34,aim:0,pitch:0,throttle:0" --quit-after=33.6
+
+Cut: 18.4 s to 33.0 s, VP9 two-pass 3600k, Opus 112k.
+
+Brightness 0-255 on the way out of the real door, near-white share: 28.8 s 77, 0.7% | 29.3 s 116, 10.9% | 29.5 s 123, 1.2% | 29.6 s 111, 0% | 30.6 s 125, 0.2% | 31.1 s on 126, 0.2%
+GPU ms (314b30b / 1f84cb3): room 21.68 / 21.84, outside the house 22.81 / 22.91, on foot in the attack scene 26.01 / 26.08, commander over the town 18.44 / 18.48
