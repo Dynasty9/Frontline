@@ -1,7 +1,6 @@
-[![A hedge and dry grass burning at dusk, with ash lying where the fire has passed.](https://raw.githubusercontent.com/Dynasty9/Frontline/0f85aa0b8e6c2defe50aeef0c1e991541e62770c/changelog/unreleased/fire-and-ash/fire.jpg)](https://raw.githubusercontent.com/Dynasty9/Frontline/0f85aa0b8e6c2defe50aeef0c1e991541e62770c/changelog/unreleased/fire-and-ash/fire.webm)
+[![A hedge and dry grass burning at dusk, with ash lying where the fire has passed.](https://raw.githubusercontent.com/Dynasty9/Frontline/de4c8bd6eb8ab86ccf20ba16c6ec5072e750002e/changelog/unreleased/deeper-fire-and-burning-houses/fire.jpg)](https://raw.githubusercontent.com/Dynasty9/Frontline/de4c8bd6eb8ab86ccf20ba16c6ec5072e750002e/changelog/unreleased/deeper-fire-and-burning-houses/fire.webm)
 
-**[Play the clip (WebM)](https://raw.githubusercontent.com/Dynasty9/Frontline/0f85aa0b8e6c2defe50aeef0c1e991541e62770c/changelog/unreleased/fire-and-ash/fire.webm)**: A hedge and dry grass burning at dusk, with ash lying where the fire has passed.
-
+**[Play the clip (WebM)](https://raw.githubusercontent.com/Dynasty9/Frontline/de4c8bd6eb8ab86ccf20ba16c6ec5072e750002e/changelog/unreleased/deeper-fire-and-burning-houses/fire.webm)**: A hedge and dry grass burning at dusk, with ash lying where the fire has passed.
 ## What changed
 
 Small fires looked like flat pictures standing in the grass, and flames were too even. This is a second pass over every kind of fire.
@@ -18,6 +17,8 @@ Small fires looked like flat pictures standing in the grass, and flames were too
 | ![Burning window, before](https://raw.githubusercontent.com/Dynasty9/Frontline/1c3bb997970e74730978e904b00729b44c9e1e6b/review/fire7/before/window_front.jpg) | ![Burning window, after](https://raw.githubusercontent.com/Dynasty9/Frontline/1c3bb997970e74730978e904b00729b44c9e1e6b/review/fire7/after7/window_front.jpg) |
 
 Low effects and the browser keep their old flames.
+
+The first fire pass went out in v2.12.0, so this has a changelog entry of its own. It also corrects the record of the explosions clip in that release: its name had been used before, so the presentation check failed on main and on every open pull request.
 
 ## Cost
 
