@@ -12,6 +12,9 @@ extends RefCounted
 ## middle of the room. So the room's things hang on the walls (above head
 ## height when they stand out from them) or lie flat on the floor.
 
+## What picture frames are made of: dark oak, walnut, gilt, painted black.
+const FRAMES: Array[Color] = [Color(0.3, 0.2, 0.12), Color(0.42, 0.28, 0.16), Color(0.62, 0.47, 0.22), Color(0.1, 0.09, 0.08)]
+static var _canvases: Dictionary[String, ArrayMesh] = {}
 const FABRICS := [Color(0.55, 0.2, 0.16), Color(0.3, 0.42, 0.3), Color(0.75, 0.68, 0.5), Color(0.28, 0.33, 0.5),
 	Color(0.62, 0.45, 0.22), Color(0.42, 0.31, 0.35), Color(0.8, 0.78, 0.72)]
 const NETS := Color(0.86, 0.85, 0.8)
@@ -227,11 +230,65 @@ static func wall_things(k: BuildingKit, length: float) -> void:
 		shelf(k, Vector3(k.rng.randf_range(-0.2, 0.2), 2.0, 0), minf(length - 0.6, 1.4))
 
 
-## A picture `size` hung at `c`: its frame, the canvas, the paint on it.
+## A picture `size` hung at `c`: its moulded frame, and one of the sixteen in
+## assets/town/wall_pictures.jpg, cut to the frame's shape. `col` picks which,
+## so hanging one draws no random number the wall didn't draw before.
 static func picture(k: BuildingKit, c: Vector3, size: Vector2, col: Color) -> void:
-	k.plate(Vector3(size.x, size.y, 0.025), c + Vector3(0, 0, 0.0125), "wood_dark", Color(0.42, 0.3, 0.16))
-	k.plate(Vector3(size.x - 0.07, size.y - 0.07, 0.004), c + Vector3(0, 0, 0.026), "canvas_white", Color(0.84, 0.82, 0.74))
-	k.plate(Vector3(size.x * 0.6, size.y * 0.45, 0.004), c + Vector3(0, -size.y * 0.06, 0.03), "room_paint", col)
+	var which := absi(hash(Vector3i(roundi(size.x * 1000.0), roundi(size.y * 1000.0), roundi(col.r * 1000.0)))) % 16
+	k.plate(Vector3(size.x - 0.02, size.y - 0.02, 0.012), c + Vector3(0, 0, 0.006), "wood_dark", Color(0.3, 0.21, 0.12))
+	for s: float in [-1.0, 1.0]:
+		k.box(Vector3(size.x, 0.035, 0.03), c + Vector3(0, s * (size.y * 0.5 - 0.0175), 0.015), "furniture", FRAMES[which % FRAMES.size()], Vector3.ZERO, false)
+		k.box(Vector3(0.035, size.y - 0.07, 0.03), c + Vector3(s * (size.x * 0.5 - 0.0175), 0, 0.015), "furniture", FRAMES[which % FRAMES.size()], Vector3.ZERO, false)
+	k.part(canvas_shape(size - Vector2(0.06, 0.06), which), "wall_picture", Transform3D(Basis.IDENTITY, c + Vector3(0, 0, 0.014)), Color.WHITE, false)
+
+
+## The painted face of picture `which`, `size` across, facing +z: as much of
+## its square in the sheet as the frame has room for.
+static func canvas_shape(size: Vector2, which: int) -> ArrayMesh:
+	var key := "%d|%.2f|%.2f" % [which, size.x, size.y]
+	if _canvases.has(key):
+		return _canvases[key]
+	# (a hair inside its square, so its neighbours don't bleed in from afar)
+	var half := size / maxf(size.x, size.y) * 0.47
+	var mid := Vector2(which % 4 + 0.5, floorf(which / 4.0) + 0.5)
+	var v := PackedVector3Array()
+	var uv := PackedVector2Array()
+	for corner: Vector2 in [Vector2(-1, -1), Vector2(-1, 1), Vector2(1, 1), Vector2(-1, -1), Vector2(1, 1), Vector2(1, -1)]:
+		v.append(Vector3(corner.x * size.x * 0.5, corner.y * size.y * 0.5, 0))
+		uv.append((mid + Vector2(corner.x, -corner.y) * half) / 4.0)
+	var n := PackedVector3Array()
+	n.resize(v.size())
+	n.fill(Vector3.BACK)
+	var arrays := MeshArrays.surface(v, n)
+	arrays[Mesh.ARRAY_TEX_UV] = uv
+	var m := MeshArrays.kept_mesh(arrays)
+	_canvases[key] = m
+	return m
+
+
+## A stuffed cushion a metre each way, to be stretched to size: a box blown
+## out round, `soft` 0 a hard block and 1 a ball.
+static func cushion_shape(soft: float) -> ArrayMesh:
+	return BuildingKit.shape("cushion|%.2f" % soft, func() -> Array:
+		var ball := SphereMesh.new()
+		ball.radius = 0.5
+		ball.height = 1.0
+		ball.radial_segments = 20
+		ball.rings = 9
+		var arrays := ball.get_mesh_arrays()
+		var v: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var n: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+		for i in v.size():
+			var d := v[i] * 2.0
+			v[i] = Vector3(signf(d.x) * pow(absf(d.x), soft), signf(d.y) * pow(absf(d.y), soft), signf(d.z) * pow(absf(d.z), soft)) * 0.5
+			# (the same swelled box's own normal)
+			var e := 2.0 - soft
+			n[i] = Vector3(signf(d.x) * pow(absf(d.x), e), signf(d.y) * pow(absf(d.y), e), signf(d.z) * pow(absf(d.z), e)).normalized()
+		arrays[Mesh.ARRAY_VERTEX] = v
+		arrays[Mesh.ARRAY_NORMAL] = n
+		var m := ArrayMesh.new()
+		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+		return [[m, Transform3D.IDENTITY]])
 
 
 ## A shelf `w` long on brackets with its books along it, its top at `c.y`

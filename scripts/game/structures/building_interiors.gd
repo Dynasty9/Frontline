@@ -161,19 +161,19 @@ static func dresser(k: BuildingKit, x: float, wood: Color, rng: RandomNumberGene
 static func settee(k: BuildingKit, x: float, w: float, cloth: Color, rng: RandomNumberGenerator) -> void:
 	var d := 0.62
 	var arm := 0.14
-	k.box(Vector3(w, 0.26, d - 0.06), Vector3(x, FLOOR + 0.1 + 0.13, d * 0.5 + 0.03), "canvas", cloth.darkened(0.12))
+	k.box(Vector3(w, 0.26, d - 0.06), Vector3(x, FLOOR + 0.1 + 0.13, d * 0.5 + 0.03), "upholstery", cloth.darkened(0.12))
 	for s: float in [-1.0, 1.0]:
 		k.bar(Vector3(x + s * (w * 0.5 - 0.08), FLOOR, d - 0.08), Vector3(x + s * (w * 0.5 - 0.08), FLOOR + 0.1, d - 0.08), 0.04, 0.04, "furniture", Color(0.2, 0.14, 0.09), false)
-		k.box(Vector3(arm, 0.56, d), Vector3(x + s * (w * 0.5 - arm * 0.5), FLOOR + 0.1 + 0.28, d * 0.5), "canvas", cloth)
+		k.box(Vector3(arm, 0.56, d), Vector3(x + s * (w * 0.5 - arm * 0.5), FLOOR + 0.1 + 0.28, d * 0.5), "upholstery", cloth)
 	var seats := 3 if w > 1.6 else 2
 	var sw := (w - arm * 2.0) / seats
 	for i in seats:
-		k.box(Vector3(sw - 0.02, 0.12, d - 0.2), Vector3(x - w * 0.5 + arm + (i + 0.5) * sw, FLOOR + 0.42, d * 0.5 + 0.08), "canvas", cloth.lightened(0.05))
-		k.box(Vector3(sw - 0.02, 0.4, 0.16), Vector3(x - w * 0.5 + arm + (i + 0.5) * sw, FLOOR + 0.62, 0.12), "canvas", cloth)
+		k.part(BuildingFurnishings.cushion_shape(0.3), "upholstery", Mats.place(Vector3(x - w * 0.5 + arm + (i + 0.5) * sw, FLOOR + 0.42, d * 0.5 + 0.08), Vector3.ZERO, Vector3(sw - 0.005, 0.15, d - 0.18)), cloth.lightened(0.05))
+		k.part(BuildingFurnishings.cushion_shape(0.3), "upholstery", Mats.place(Vector3(x - w * 0.5 + arm + (i + 0.5) * sw, FLOOR + 0.64, 0.14), Vector3(-0.1, 0, 0), Vector3(sw - 0.005, 0.44, 0.19)), cloth)
 	if rng.randf() < 0.6:
 		var cx := x + (w * 0.5 - arm - 0.22) * (1.0 if rng.randf() < 0.5 else -1.0)
-		k.box(Vector3(0.36, 0.34, 0.12), Vector3(cx, FLOOR + 0.62, 0.3), "canvas", BuildingFurnishings.FABRICS[rng.randi() % BuildingFurnishings.FABRICS.size()],
-			Vector3(-0.35, rng.randf_range(-0.3, 0.3), rng.randf_range(-0.2, 0.2)), false)
+		var stuff: Color = BuildingFurnishings.FABRICS[rng.randi() % BuildingFurnishings.FABRICS.size()]
+		k.part(BuildingFurnishings.cushion_shape(0.55), "upholstery", Mats.place(Vector3(cx, FLOOR + 0.64, 0.31), Vector3(-0.35, rng.randf_range(-0.3, 0.3), rng.randf_range(-0.2, 0.2)), Vector3(0.4, 0.38, 0.17)), stuff, false)
 
 
 ## A kitchen run `w` long: the cupboards under a worktop, the sink with its

@@ -49,3 +49,6 @@ ridges are drawn by that script, twelve to a tile.
 
 `trim_sheet` is drawn by `tools/bake_trim_sheet.py`. That script draws its
 chips, bolts, welds and rust over the grain of `cast_concrete` above.
+
+`wall_pictures.jpg` holds the sixteen paintings, prints and photographs that hang in the houses, painted with an image
+model (through Higgsfield). Made for this project; covered by the project's licence.

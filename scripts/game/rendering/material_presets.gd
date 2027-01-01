@@ -447,6 +447,14 @@ static func of(kind: String) -> Dictionary:
 			# scan's paint was taken out to a light grey, in the part's colour
 			return {"pattern": SCANNED, "col_a": SCAN_PLAIN, "photo_mean": SCAN_PLAIN, "rough": 0.9, "metal": 0.0, "bump": 0.0, "grime": 0.35,
 				"photo_color": Pictures.of("res://assets/scans/field_color.jpg"), "photo_surface": Pictures.of("res://assets/scans/field_surface.png")}
+		"wall_picture":
+			# the pictures on a house's walls, a sheet of sixteen (BuildingFurnishings.picture),
+			# yellowed under their varnish
+			return {"pattern": SCANNED, "col_a": SCAN_PLAIN * 0.55, "photo_mean": SCAN_PLAIN, "rough": 0.6, "metal": 0.0, "bump": 0.0, "grime": 0.0, "snow_hold": 0.0,
+				"photo_color": Pictures.of("res://assets/town/wall_pictures.jpg")}
+		"upholstery":
+			# a settee's cloth: a close weave, kept indoors
+			return {"pattern": CANVAS, "col_a": Color(0.85, 0.85, 0.85), "col_b": Color(0.72, 0.72, 0.72), "scale": 4.0, "rough": 0.96, "bump": 0.35, "grime": 0.0, "snow_hold": 0.0}
 		"scan_bag", "scan_sack":
 			# a filled sandbag (tools/sandbag.py), its hessian brought to the cloth's own colour
 			# (scan_bag: drawn as instances, each its own shade: SandbagWalls)
