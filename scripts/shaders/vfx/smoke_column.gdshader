@@ -258,7 +258,6 @@ void fragment() {
 			color += through * gone * light;
 			through *= 1.0 - gone;
 			if (through < 0.03) {
-				through = 0.0;
 				break;
 			}
 		}
@@ -275,6 +274,9 @@ void fragment() {
 		mist = max(dot(vec3(m.x, h, m.y) - eye, ray), 0.5);
 	}
 	LIGHT_VERTEX = normalize(VERTEX) * min(mist, solid);
+	// (taken as solid from there on, and up to it by degrees: cut to nothing at once,
+	// the last of a bright sky behind it went out along a hard line)
+	through = max(through - 0.03, 0.0) / 0.97;
 	vec4 found = vec4(color, 1.0 - through);
 	found += (0.5 - float(corner.x)) * DDX(found);
 	found += (0.5 - float(corner.y)) * DDY(found);
