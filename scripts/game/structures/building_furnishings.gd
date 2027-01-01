@@ -115,8 +115,9 @@ static func aerial(k: BuildingKit, base: Vector3, h := 1.6, yaw := 0.0) -> void:
 ## openings in `gaps`, and a skirting board along its foot.
 static func lining(k: BuildingKit, length: float, height: float, gaps: Array, paint: Color, surface := "plaster") -> void:
 	# (and back into the openings as far as their frames, over the brick)
-	var deep := 0.24
 	for g: Rect2 in gaps:
+		# (a door's frame stands further out than a window's)
+		var deep := 0.24 if g.position.y > 0.1 else 0.285
 		for sx: float in [-1.0, 1.0]:
 			k.plate(Vector3(0.006, g.size.y, deep), Vector3(g.get_center().x + sx * (g.size.x * 0.5 - 0.003), g.get_center().y, 0.006 - deep * 0.5), surface, paint)
 		k.plate(Vector3(g.size.x, 0.006, deep), Vector3(g.get_center().x, g.end.y - 0.003, 0.006 - deep * 0.5), surface, paint)
