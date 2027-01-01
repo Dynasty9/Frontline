@@ -121,7 +121,7 @@ func turn(dt: float, aim: float) -> Array:
 	# the pump: he tips the gun over across him, so the stroke is seen from the
 	# side of it and not end on, and his whole left side goes into it
 	var hauling := back > 0.0 or not _home
-	_haul += ((1.0 if hauling and not busy() else 0.0) - _haul) * (1.0 - exp(-dt * (17.0 if hauling else 10.0)))
+	_haul += ((1.0 if hauling and not busy() else 0.0) - _haul) * (1.0 - exp(-dt * (12.0 if hauling else 10.0)))
 	# (at the sights only a little: he keeps his eye on the man)
 	var across := _haul * (1.0 - aim * 0.7)
 	at += Vector3(-0.035, 0.08, -0.03) * across + Vector3(0.012, -0.022, 0.03) * back
