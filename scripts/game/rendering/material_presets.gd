@@ -207,7 +207,7 @@ static func of(kind: String) -> Dictionary:
 			# paint or metal left to shine
 			return {"pattern": WEATHERED_PHOTO, "photo_mean": PHOTO_MEAN.get_meta("tree_bark_03"), "col_a": Color(0.05, 0.045, 0.04), "rough": 0.97, "matte": 0.97, "bump": 0.0, "grime": 0.0, "scale": 3.2, "weathering": 0.3, "photo_color": Pictures.of("res://assets/town/tree_bark_03_color.jpg"), "photo_surface": Pictures.of("res://assets/town/tree_bark_03_surface.png")}
 		"bark":
-			return {"faceted": true, "pattern": WEATHERED_PHOTO, "photo_mean": PHOTO_MEAN.get_meta("tree_bark_03"), "col_a": Color(0.32, 0.25, 0.18), "col_b": Color(0.18, 0.14, 0.1), "rough": 0.95, "bump": 0.0, "grime": 0.2, "scale": 0.65, "weathering": 0.5, "photo_color": Pictures.of("res://assets/town/tree_bark_03_color.jpg"), "photo_surface": Pictures.of("res://assets/town/tree_bark_03_surface.png")}
+			return {"faceted": true, "pattern": WEATHERED_PHOTO, "photo_mean": PHOTO_MEAN.get_meta("tree_bark_03"), "col_a": Color(0.32, 0.25, 0.18), "col_b": Color(0.18, 0.14, 0.1), "rough": 0.95, "bump": 0.0, "grime": 0.2, "scale": 1.1, "weathering": 0.5, "photo_color": Pictures.of("res://assets/town/tree_bark_03_color.jpg"), "photo_surface": Pictures.of("res://assets/town/tree_bark_03_surface.png")}
 		"paint":
 			return {"pattern": PAINT, "col_a": Color(0.6, 0.6, 0.6), "col_b": Color(0.38, 0.37, 0.35), "rough": 0.45, "metal": 0.15, "bump": 0.6, "grime": 0.7}
 		"aircraft":
