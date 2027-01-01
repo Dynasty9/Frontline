@@ -644,6 +644,7 @@ func pose(dt: float, aim: float, sprint: float, reload: float, step: float, stri
 	light.light_energy = 0.0 if quiet else flash.brightness * lerpf(2.0, 0.4, aim)
 
 
+const THUMB: Array[int] = [13, 14, 15]  # its joints in a hold
 const ON_TRIGGER := 0.7  # how long after a round his finger stays there (s)
 
 
@@ -678,6 +679,13 @@ func _work(dt: float, reload: float, aim: float) -> void:
 				one = one.toward(FirstPersonArms.hold("akm bolt"), change.hooked)
 			if change != null and change.let_go > 0.0:
 				one = one.toward(_opened, change.let_go)
+			if pump != null and pump.rolled > 0.0:
+				# (the gun on its back hangs in this hand alone: his thumb shut over it)
+				var shut := FirstPersonArms.hold("bar")
+				var firm := one.toward(one, 0.0)
+				for bone in THUMB:
+					firm.bones[bone] = one.bones[bone].slerp(shut.bones[bone], pump.rolled * 0.7)
+				one = firm
 			trigger_arm.bend(one, _pull * _on_trigger)
 
 

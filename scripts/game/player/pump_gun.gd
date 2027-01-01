@@ -110,6 +110,10 @@ func turn(dt: float, aim: float) -> Array:
 		var push := sin(clampf((u - 0.36) / 0.45, 0.0, 1.0) * PI)
 		at += Vector3(0.006, 0.016, -0.016) * push
 		rot += Vector3(0.07, 0.0, 0.07 + 0.03 * _differs(1)) * push
+		# (and while his hand is away for the next it sags, and he hitches it up again)
+		var sag := pow(0.5 + 0.5 * cos(u * TAU), 1.5)
+		at += Vector3(0.008 * _differs(6), -0.02, 0.012) * sag
+		rot += Vector3(-0.075, 0.04 + 0.03 * _differs(7), 0.09) * sag
 	# (it's a weight held up in one hand: never still)
 	_clock += dt
 	at += Vector3(sin(_clock * 2.9), sin(_clock * 4.3) - 0.6, 0.0) * 0.0045 * rolled
@@ -120,8 +124,8 @@ func turn(dt: float, aim: float) -> Array:
 	_haul += ((1.0 if hauling and not busy() else 0.0) - _haul) * (1.0 - exp(-dt * (17.0 if hauling else 10.0)))
 	# (at the sights only a little: he keeps his eye on the man)
 	var across := _haul * (1.0 - aim * 0.7)
-	at += Vector3(-0.05, 0.05, 0.02) * across + Vector3(0.004, -0.024, 0.01) * back
-	rot += Vector3(-0.02, 0.3, 0.42) * across + Vector3(-0.05, 0.05, 0.1) * back
+	at += Vector3(-0.035, 0.08, -0.03) * across + Vector3(0.012, -0.022, 0.03) * back
+	rot += Vector3(0.05, 0.52, 0.2) * across + Vector3(-0.1, 0.07, 0.07) * back
 	return [at, rot]
 
 

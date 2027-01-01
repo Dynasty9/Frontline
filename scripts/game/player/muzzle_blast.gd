@@ -112,10 +112,11 @@ void light() {
 ## see, drawn out along its way, fading to its ends and thinner for being
 ## spread out.
 const CASE_SHADER := """shader_type spatial;
-render_mode world_vertex_coords, shadows_disabled;
+render_mode world_vertex_coords, shadows_disabled, depth_prepass_alpha;
 uniform vec3 smear;     // what it moves in the time a picture is open (m, drawn size)
 uniform vec2 size;      // how thick and how long it is (m, drawn size)
 uniform float focus = 1.0;  // less, right before his eye while he looks past it at the sight
+uniform float solid = 0.0;  // a shotgun's shell is big and tumbles out slowly: seen whole, not as a streak
 varying float along;    // from the trailing end of the streak (-1) to the leading one (1)
 void vertex() {
 	float far = length(smear);
@@ -132,7 +133,7 @@ void fragment() {
 	ALBEDO = COLOR.rgb;
 	METALLIC = 0.9 * COLOR.a;  // (a shotgun shell's hull is plastic)
 	ROUGHNESS = 0.36;
-	float drawn_out = length(smear) / size.x;
+	float drawn_out = length(smear) / size.x * (1.0 - solid);
 	float ends = 1.0 - along * along;
 	float middle = smoothstep(0.0, 0.7, abs(dot(NORMAL, VIEW)));  // (and to its sides)
 	ALPHA = mix(1.0, ends * ends * middle, smoothstep(0.1, 1.5, drawn_out)) / (1.0 + drawn_out * 0.25) * focus;
@@ -274,7 +275,8 @@ func throw_case(eye: Transform3D, rifle: Transform3D, port: Vector3, hard := 1.0
 		_case_v[_case_i] += (ahead * 2.6 + side * 0.5) * _aim
 	_case_spin[_case_i] = (34.0 + _case_i * 2.3) * hard * hard
 	_case_t[_case_i] = CASE_LIFE
-	(cases[_case_i].material_override as ShaderMaterial).set_shader_parameter(&"focus", lerpf(1.0, 0.42 if hard >= 1.0 else 0.85, _aim))
+	(cases[_case_i].material_override as ShaderMaterial).set_shader_parameter(&"focus", lerpf(1.0, 0.42 if hard >= 1.0 else 1.0, _aim))
+	(cases[_case_i].material_override as ShaderMaterial).set_shader_parameter(&"solid", 0.0 if hard >= 1.0 else 1.0)
 	cases[_case_i].position = rifle * port
 	cases[_case_i].basis = rifle.basis.orthonormalized() * Basis(Vector3.RIGHT, PI * 0.5)
 
