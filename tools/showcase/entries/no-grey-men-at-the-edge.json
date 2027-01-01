@@ -1,5 +1,5 @@
 {
-  "entry": "changelog/unreleased/no-grey-men-at-the-edge.md",
+  "entry": "changelog/v2.12.0/no-grey-men-at-the-edge.md",
   "summary": "A soldier half out of the picture, such as a squadmate right beside you on foot, was drawn as the plain grey figure meant for men far off. He now keeps his uniform and gear until he is wholly out of view.",
   "medium": "still",
   "stage": "Game renders on the MacBook Pro (Cinematic, Forward+), seed 3, the same place and turn of the head on foot, before and after. The men stand or kneel in different places.",
@@ -7,11 +7,11 @@
   "source_ref": "HEAD",
   "sources": [
     {
-      "file": "changelog/unreleased/no-grey-men-at-the-edge/before.jpg",
+      "file": "changelog/v2.12.0/no-grey-men-at-the-edge/before.jpg",
       "sha256": "45d501cbb5a229cef30a99d093ea30d7c77d731c1bef0b40ed7604bd72cab5d6"
     },
     {
-      "file": "changelog/unreleased/no-grey-men-at-the-edge/after.jpg",
+      "file": "changelog/v2.12.0/no-grey-men-at-the-edge/after.jpg",
       "sha256": "27ca36f3b1ff2977af583ac6a55a2efafaeb65be495f4a6207e25b22b92852a0"
     }
   ],
