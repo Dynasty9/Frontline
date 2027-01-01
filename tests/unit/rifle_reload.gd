@@ -20,12 +20,27 @@ func _through(h: CommanderHands, w: Dictionary) -> Array[String]:
 	var frames := ceili(h.reload_time * 60.0)
 	var before := h.support.transform.origin
 	var fastest := 0.0
+	var bent := _bent(h)
+	var snapped_by := 0.0
 	for i in frames:
 		h.pose(1.0 / 60.0, 0.0, 0.0, float(i) / frames, 0.0, 0.0, Vector2.ZERO)
 		fastest = maxf(fastest, before.distance_to(h.support.transform.origin))
 		before = h.support.transform.origin
+		var now := _bent(h)
+		for n in now.size():
+			snapped_by = maxf(snapped_by, bent[n].angle_to(now[n]))
+		bent = now
+	check(snapped_by < 0.6, "nor do his arm and fingers (%.2f rad in a frame)" % snapped_by)
 	check(fastest < 0.14, "his hand never jumps (%.3f m in a frame)" % fastest)
 	return heard
+
+
+## How his other hand's forearm and fingers are turned.
+func _bent(h: CommanderHands) -> Array[Quaternion]:
+	var out: Array[Quaternion] = []
+	for bone in h.support.skeleton.get_bone_count():
+		out.append(h.support.skeleton.get_bone_pose_rotation(bone))
+	return out
 
 
 func test_each_blow_is_heard_once_and_in_order() -> void:
@@ -128,3 +143,24 @@ func test_a_look_at_it_ends_at_once() -> void:
 		check(h.gun.transform.basis.get_rotation_quaternion().angle_to(rest.get_rotation_quaternion()) < 0.05, "back as he holds it")
 		check(h.support.transform.is_equal_approx(h.holds.at) and h.magazine.transform.is_equal_approx(Transform3D.IDENTITY), "his hand and the magazine too")
 		h.free()
+
+
+## An empty magazine shows no rounds at its lips; the one that takes its place does.
+func test_an_empty_magazine_looks_empty() -> void:
+	for weapon: String in ["rifle", "ak"]:
+		var h := CommanderHands.make(0, weapon)
+		add_child(h)
+		if h.change == null:
+			h.queue_free()
+			return  # (not in this build)
+		var rounds := h.magazine.get_node("Rounds") as Node3D
+		var old_rounds := h.change.old.get_node("Rounds") as Node3D
+		h.pose(0.016, 0.0, 0.0, -1.0, 0.0, 0.0, Vector2.ZERO)
+		check(rounds.visible, "%s: loaded" % weapon)
+		h.empty = true
+		h.pose(0.016, 0.0, 0.0, -1.0, 0.0, 0.0, Vector2.ZERO)
+		check(not rounds.visible, "%s: shot dry" % weapon)
+		for i in 20:
+			h.pose(0.016, 0.0, 0.0, i * 0.02, 0.0, 0.0, Vector2.ZERO)
+		check(rounds.visible and not old_rounds.visible, "%s: a full one in his hand, the old one empty" % weapon)
+		h.queue_free()
