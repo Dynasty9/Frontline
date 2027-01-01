@@ -6,7 +6,7 @@ kind = "new"
 [[videos]]
 file = "shotgun.webm"
 poster = "shotgun.jpg"
-caption = "Eight shots, the slide racked after each, then loaded again shell by shell."
+caption = "Five shots with the slide racked after each, seven shells loaded by hand, and one more down the sights."
 +++
 
 - **Take it from the barracks.** Press **Shift+M** and choose the pump shotgun in place of your rifle, on either side.
