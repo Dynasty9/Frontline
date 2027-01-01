@@ -34,7 +34,7 @@ var _heat_t := 0.0
 ## How much the lens makes of a bright light, by mood (1 otherwise). Over a city
 ## with no lamps a minigun's flash, a hand across, threw a ball of glare that hid
 ## the helicopter firing it.
-const LENS_BY_MOOD := {"coast_night": 0.1}
+const LENS_BY_MOOD := {"coast_night": 0.03}
 
 ## How far the eye has gone over to its rods (night vision), by mood.
 const NIGHT_VISION := {"night": 0.8, "rain_night": 0.85, "dusk": 0.18, "rain_dusk": 0.3, "dawn": 0.12, "rain": 0.06}

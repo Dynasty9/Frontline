@@ -485,6 +485,9 @@ func _after_dark(d: MissionDirector) -> void:
 		return
 	var crash := MogadishuMap.CRASH
 	_tyres(d, MogadishuMap.TYRES["night"])
+	if d.world.fires:
+		# (spilt fuel catches again beside her, or she's only a shape in the dark)
+		d.world.fires.start_patch(MogadishuMap.CRASH + Vector3(2.0, 0, 1.5), 0.45, 220.0, NO_SPREAD, 0.7)
 	_new_birds(d)
 	d.world.rules._launch("illum", d.side, crash + Vector3(6, 0, -34), Vector3.RIGHT)
 	_from(d, "fighter_cell", crash + Vector3(-17.5, 0, -66), crash)
@@ -690,7 +693,7 @@ func _finish(d: MissionDirector) -> void:
 	var tail: Array[Squad] = []
 	for i: int in 3:
 		var sq := d.squad(["para_section", "rifle_squad", "para_section"][i], _walk(d, _on_hawlwadig(end.z - 34.0 - i * 8.0, i)))
-		sq.order_move(_walk(d, end + (Vector3(16, 0, -2) if i == 0 else Vector3(-i * 4.0, 0, -4.0 - i * 5.0))), Vector3.BACK)
+		sq.order_move(_walk(d, end + (Vector3(10, 0, -8.5) if i == 0 else Vector3(-i * 4.0, 0, -4.0 - i * 5.0))), Vector3.BACK)
 		tail.append(sq)
 	# (headed out along National Street, with a team at its back waiting to climb in)
 	var carrier := d.vehicle("condor", _walk(d, end + Vector3(4, 0, -3)), Defs.yaw_of(Vector3.RIGHT), d.side, d.ai_owner(d.side))
@@ -701,12 +704,13 @@ func _finish(d: MissionDirector) -> void:
 		scene(d, [
 			# from the crossing, looking back up the road as they come down it
 			{"at": Vector3(end.x + 1.6, 0, end.z - 25.0), "secs": 5.4, "up": 1.5, "fov": 27.0, "path": "-1,0,0,28,-1,0;5.4,-0.6,0,26,-1,0.03"},
-			# and from National Street, where the carrier's waiting
-			{"at": end, "secs": 8.4, "up": 2.2, "fov": 46.0, "path": "0,0,-2,25,-4,1.45;8.4,0,-1,21,-4,1.3"},
+			# and from National Street, behind the carrier that's waiting: the last
+			# team climbs in, and it goes off into the sun
+			{"at": end, "secs": 8.4, "up": 1.9, "fov": 46.0, "path": "0,2,-2.5,17,-3,-1.45;8.4,4,-2.5,14.5,-3,-1.32"},
 		])
 		d.radio("Command bird: Last man is on National Street. Mount up. They'll have you at the stadium by half past six.", end))
 	# (they climb in once it's them and the carrier on the screen, and it pulls
-	# away past the camera as the last shot ends. Told more than once: their own
+	# away down the street as the last shot ends. Told more than once: their own
 	# commander may send them off to guard a corner meanwhile)
 	for again: int in 5:
 		d.after(9.8 + again * 0.7, func() -> void:

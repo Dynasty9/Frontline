@@ -154,10 +154,6 @@ void fragment() {
 	// dropped before then.)
 	ivec2 corner = ivec2(FRAGCOORD.xy) & ivec2(1);
 	float turn = corner.y == 0 ? float(corner.x) * 0.5 : 0.75 - float(corner.x) * 0.5;
-	// (and each four begin a little off the next four, or the ends of the steps
-	// line up into contours)
-	vec2 four = floor(FRAGCOORD.xy * 0.5);
-	turn += 0.25 * fract(52.9829189 * fract(dot(four, vec2(0.06711056, 0.00583715))));
 	int count = int(v_steps.y);
 	float through = 1.0;
 	vec3 color = vec3(0.0);
