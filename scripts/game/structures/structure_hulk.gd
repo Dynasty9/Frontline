@@ -28,7 +28,7 @@ static func vehicle_model(bd: Structure, kind: String, vteam: int, vseed: int, i
 			bd.world.structure_view.build_vehicle(bd, kind, vteam, vseed, is_burnt, look_v if look_v != "" else "#%d" % bd.eid, bd.skind == StructureKind.WRECK)
 			how = "queued"
 			if bd.skind == StructureKind.WRECK:
-				borrow_hulk(bd, int(bd.wreck_finish.get("seed", -1)))
+				borrow_hulk(bd, int(bd.wreck_finish.get("hulk", bd.wreck_finish.get("seed", -1))))
 		else:
 			k = VehicleModels.build(kind, vteam, vseed, is_burnt, bd.skind == StructureKind.WRECK)
 			VehicleModels.stock(look_v, k)

@@ -339,6 +339,9 @@ func _strike(d: MissionDirector) -> void:
 		_fell_from = v.position
 		v.crash_mode_next = HeliCrash.SPIN
 		v.wreck_as = _her_wreck(d)
+		# (she stays in the picture until her wreck is built: her burn comes from a
+		# number of its own, so it has to be told which aircraft she was)
+		(v.wreck_as.wreck_finish as Dictionary)["hulk"] = v.eid
 		v.hp = 0.0
 		d.world.fx_event([Fx.EXPLODE, v.position + Vector3(0, 1.8, 0) - Defs.dir_of(v.rotation.y) * 6.0, 1.3, "fuel"])
 		v.knockout.destroyed())
