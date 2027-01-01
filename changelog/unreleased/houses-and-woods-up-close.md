@@ -2,6 +2,11 @@
 title = "Houses and woods look right from inside in first person"
 summary = "On foot, houses keep their roof and ceiling over your head, tree leaves are crisp with no flat green sheets in your face, and friends no longer shine blue through walls and trunks."
 kind = "improved"
+
+[[videos]]
+file = "close.webm"
+poster = "close.jpg"
+caption = "Round the room, up at the beams, out of the front door and up to a tree."
 +++
 
 - **A roof over your head.** Walk into a house in first person and the roof stays on, with a plastered, beamed ceiling over the room. Barns show their timber trusses, and your eyes adjust to the dimmer light. From the commander's view roofs still lift off so you can see your men.
