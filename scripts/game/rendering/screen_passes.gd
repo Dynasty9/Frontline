@@ -32,6 +32,10 @@ var _heat_t := 0.0
 
 
 ## How far the eye has gone over to its rods (night vision), by mood.
+## How much the lens makes of a bright light, by mood (1 otherwise). Over a city
+## with no lamps a minigun's flash, a hand across, threw a ball of glare that hid
+## the helicopter firing it.
+const LENS_BY_MOOD := {"coast_night": 0.1}
 const NIGHT_VISION := {"night": 0.8, "rain_night": 0.85, "dusk": 0.18, "rain_dusk": 0.3, "dawn": 0.12, "rain": 0.06}
 
 
@@ -316,9 +320,10 @@ func _cine_tick(dt: float) -> void:
 	p[10] = sc.b
 	p[11] = shafts
 	# lens: ghosts and halo, streaks, dirt; what counts as bright (white is about 1)
-	p[12] = 0.9
-	p[13] = 0.3 if not Mats.coral else 0.1  # (a whole night of gun flashes drew bars across the picture)
-	p[14] = 1.2
+	var glare := atmo.by_mood(LENS_BY_MOOD, 1.0)
+	p[12] = 0.9 * glare
+	p[13] = (0.3 if not Mats.coral else 0.1) * glare  # (a whole night of gun flashes drew bars across the picture)
+	p[14] = 1.2 * glare
 	p[15] = 2.2
 	# local exposure and eye adaptation strengths; the scene's exposure; the frame time
 	p[16] = 1.0

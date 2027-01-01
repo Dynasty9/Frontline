@@ -36,7 +36,7 @@ const STREAK := Color(1.0, 0.92, 0.78, 0.55)  # a round without a tracer, close 
 const HOT := Color(1.0, 0.58, 0.24, 1.0)
 ## A muzzle flash's light in the volumetric fog, by day and by night (see Fx.BURST_FOG).
 const MUZZLE_FOG := Vector2(0.5, 6.0)
-const COAST_FLASH := 0.28  # (how bright its flashes are drawn: the eye there is wide open to a city without lamps, and the bloom of a minigun hid the aircraft firing it)
+const COAST_FLASH := 0.13  # (how bright its flashes are drawn: the eye there is wide open to a city without lamps, and the bloom of a minigun hid the aircraft firing it)
 const COAST_AIR := 0.3  # (of a flash, in the haze and smoke round a gun there)
 const COAST_FOG := 1.0  # (its night over a dusty city: thicker air, which a minigun turned to a yellow wall)
 const BRASS := Color(0.6, 0.51, 0.33, 1.0)  # (metal takes on the sky and sun: a purer yellow came out orange)
