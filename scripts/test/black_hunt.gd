@@ -208,7 +208,7 @@ func _probe_trials() -> void:
 					"sky alone": p.cull_mask = 0
 					"land alone": p.interior = true
 					"high up": p.position.y = 150.0
-				var lamps: Array = _lights().filter(func(l: Light3D) -> bool: return not l is DirectionalLight3D) if way == "no lamps" else []
+				var lamps: Array = _lights().filter(func(x: Light3D) -> bool: return not x is DirectionalLight3D) if way == "no lamps" else []
 				_cull(lamps, 0)
 				await _frames(SETTLE)
 				var l := _luma()
