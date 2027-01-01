@@ -10,6 +10,12 @@ global uniform vec4 probe_ref;  // the light the bounce was kept relative to, no
 global uniform sampler2D probe_occ : filter_linear, repeat_disable;  // vehicles' and men's footprints round the camera
 #endif
 global uniform vec4 probe_occ_rect;  // its centre (x, z), 1 / its span, on
+// (in person) the two nearest houses' rooms, each its middle and half its width
+// and depth, then the cosine and sine of its turn, its floor and its eaves
+global uniform vec4 probe_room_a;
+global uniform vec4 probe_room_a_at;
+global uniform vec4 probe_room_b;
+global uniform vec4 probe_room_b_at;
 // the share of sky this pixel sees, for light() (CloudShadow.LIGHT, the ground's own):
 // the cool fill light opposite the sun stands for skylight too, so it's shut out
 // with it; and somewhere shut in all round, a room, the sun is cut to PROBE_ROOM_SUN.
@@ -27,7 +33,6 @@ global uniform vec4 probe_occ_rect;  // its centre (x, z), 1 / its span, on
 #define PROBE_OCC_HEIGHT __OCC_HEIGHT__
 const float PROBE_DIP_R = 3.0;  // how far round a pixel the ground is looked at for a hollow, metres
 const float PROBE_DIP_K = 0.9;
-const float PROBE_LEAN = 0.3;  // how far into a wall's cube the lean to the probe on a pixel's own side is whole (of a cube)
 // the light through leaves, (0.35, 0.55, 0.2) scaled to the brightness of grey
 const vec3 PROBE_CANOPY = vec3(0.35, 0.55, 0.2) / 0.484;
 const float PROBE_CANOPY_K = 1.5;
@@ -95,22 +100,37 @@ vec2 probe_side(vec2 col, vec3 p, float base, float ps, out float t_lo, out floa
 	vec2 f = col - 0.5 - lo;
 	vec2 w0 = (lo + 0.5) * ps - probe_grid.x;  // where the lower probes stand
 	vec2 w1 = w0 + ps;
-	// (each leans over as the cube is gone into, not all at once at its face: that
-	// drew a hard edge across a ceiling or a wall, half a room from the next)
-	vec3 x0 = vec3(mix(p.x, w0.x, 0.5), p.y, p.z);
-	vec3 x1 = vec3(mix(p.x, w1.x, 0.5), p.y, p.z);
-	vec3 z0 = vec3(p.x, p.y, mix(p.z, w0.y, 0.5));
-	vec3 z1 = vec3(p.x, p.y, mix(p.z, w1.y, 0.5));
-	float vs = ps * 0.5;
-	vec4 into = smoothstep(0.0, PROBE_LEAN, vec4(1.0 - fract((x0.x + probe_grid.x) / vs), fract((x1.x + probe_grid.x) / vs), 1.0 - fract((z0.z + probe_grid.x) / vs), fract((z1.z + probe_grid.x) / vs)));
-	into *= vec4(float(probe_solid(x0, base)), float(probe_solid(x1, base)), float(probe_solid(z0, base)), float(probe_solid(z1, base)));
-	f = clamp(mix(mix(f, vec2(1.0), max(into.xz - into.yw, 0.0)), vec2(0.0), max(into.yw - into.xz, 0.0)), 0.0, 1.0);
+	bool x0 = probe_solid(vec3(mix(p.x, w0.x, 0.5), p.y, p.z), base);
+	bool x1 = probe_solid(vec3(mix(p.x, w1.x, 0.5), p.y, p.z), base);
+	bool z0 = probe_solid(vec3(p.x, p.y, mix(p.z, w0.y, 0.5)), base);
+	bool z1 = probe_solid(vec3(p.x, p.y, mix(p.z, w1.y, 0.5)), base);
+	f.x = x0 && !x1 ? 1.0 : (x1 && !x0 ? 0.0 : f.x);
+	f.y = z0 && !z1 ? 1.0 : (z1 && !z0 ? 0.0 : f.y);
 	// and up and down: a roof between a pixel and the probes over it (or a floor under it)
-	float y_lo = mix(p.y, base + (floor((p.y - base) / ps - 0.5) + 0.5) * ps, 0.5);
-	float y_hi = mix(p.y, base + (floor((p.y - base) / ps - 0.5) + 1.5) * ps, 0.5);
-	t_lo = float(probe_solid(vec3(p.x, y_lo, p.z), base)) * smoothstep(0.0, PROBE_LEAN, 1.0 - fract((y_lo - base) / vs));
-	t_hi = float(probe_solid(vec3(p.x, y_hi, p.z), base)) * smoothstep(0.0, PROBE_LEAN, fract((y_hi - base) / vs));
+	t_lo = float(probe_solid(vec3(p.x, mix(p.y, base + (floor((p.y - base) / ps - 0.5) + 0.5) * ps, 0.5), p.z), base));
+	t_hi = float(probe_solid(vec3(p.x, mix(p.y, base + (floor((p.y - base) / ps - 0.5) + 1.5) * ps, 0.5), p.z), base));
 	return lo + 0.5 + f;
+}
+
+// Seen from inside, the cube test above shows: its answer changes at a cube's
+// face, a hard line over a ceiling. So what's inside a house's walls is lit from
+// the probes well inside them and no others: nothing leaks in, and nothing steps.
+// wp: the point; p: where its light would be read; the answer: where it is.
+vec3 probe_indoors(vec3 wp, vec3 p, vec4 room, vec4 at) {
+	if (room.z <= 0.0) {
+		return p;
+	}
+	vec2 q = wp.xz - room.xy;
+	vec2 l = vec2(at.x * q.x - at.y * q.y, at.y * q.x + at.x * q.y);
+	vec2 over = abs(l) - room.zw;
+	// (the walls stand 0.2 m either side of their line: their outsides are left be)
+	float w = 1.0 - smoothstep(-0.1, 0.15, max(over.x, over.y));
+	w *= smoothstep(at.z - 0.4, at.z - 0.2, wp.y) * (1.0 - smoothstep(at.w, at.w + 0.1, wp.y));
+	// (2.2: a pixel's four probes are up to 2 m off)
+	vec2 most = max(room.zw - 2.2, vec2(0.0));
+	l = clamp(l, -most, most);
+	vec3 inside = vec3(room.x + at.x * l.x + at.y * l.y, at.z + 1.0, room.y - at.y * l.x + at.x * l.y);
+	return mix(p, inside, w);
 }
 
 // m0: the share of the whole sky the probes round here see, whichever way the
@@ -119,6 +139,8 @@ vec2 probe_side(vec2 col, vec3 p, float base, float ps, out float t_lo, out floa
 vec4 probe_light(vec3 wp, vec3 wn, out float m0, out vec4 sh, out vec3 lb_raw, out float leaf) {
 	float ps = probe_grid.y;
 	vec3 p = wp + wn * ps * 0.6;
+	p = probe_indoors(wp, p, probe_room_a, probe_room_a_at);
+	p = probe_indoors(wp, p, probe_room_b, probe_room_b_at);
 	vec2 col = (p.xz + probe_grid.x) / ps;
 	vec4 bh = probe_read(col, 0.0, 2.0);
 	float base = (bh.r * 65280.0 + bh.g * 255.0) * 0.05 - 200.0;
@@ -136,7 +158,7 @@ vec4 probe_light(vec3 wp, vec3 wn, out float m0, out vec4 sh, out vec3 lb_raw, o
 			float t_lo;
 			float t_hi;
 			col = probe_side(col, p, base, ps, t_lo, t_hi);
-			t = mix(mix(t, 1.0, max(t_lo - t_hi, 0.0)), 0.0, max(t_hi - t_lo, 0.0));
+			t = t_lo > t_hi ? 1.0 : (t_hi > t_lo ? 0.0 : t);
 		}
 		vec4 a = mix(probe_read(col, l0, 0.0), probe_read(col, l0 + 1.0, 0.0), t);
 		vec4 b4 = mix(probe_read(col, l0, 1.0), probe_read(col, l0 + 1.0, 1.0), t);
@@ -224,7 +246,7 @@ void probe_parts(vec3 wp, vec3 wn, out vec4 v0, out vec4 v1, out vec4 v2, out ve
 			float t_lo;
 			float t_hi;
 			col = probe_side(col, p, base, ps, t_lo, t_hi);
-			t = mix(mix(t, 1.0, max(t_lo - t_hi, 0.0)), 0.0, max(t_hi - t_lo, 0.0));
+			t = t_lo > t_hi ? 1.0 : (t_hi > t_lo ? 0.0 : t);
 		}
 		a = mix(probe_read(col, l0, 0.0), probe_read(col, l0 + 1.0, 0.0), t);
 		vec4 b4 = mix(probe_read(col, l0, 1.0), probe_read(col, l0 + 1.0, 1.0), t);

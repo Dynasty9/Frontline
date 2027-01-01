@@ -117,15 +117,15 @@ static func dresser(k: BuildingKit, x: float, wood: Color, rng: RandomNumberGene
 	else:
 		# a lamp, and a jug or a plant
 		var lx := x - w * 0.3
-		k.cyl(0.07, 0.09, 0.05, Vector3(lx, top + 0.025, d * 0.5), "paint", BRASS, Vector3.ZERO, 8, false)
+		k.cyl(0.07, 0.09, 0.05, Vector3(lx, top + 0.025, d * 0.5), "room_paint", BRASS, Vector3.ZERO, 8, false)
 		k.rod(Vector3(lx, top + 0.05, d * 0.5), Vector3(lx, top + 0.38, d * 0.5), 0.012, "metal_dark", BRASS, 4, false)
 		k.cyl(0.08, 0.15, 0.2, Vector3(lx, top + 0.44, d * 0.5), "canvas", Color(0.86, 0.8, 0.64), Vector3.ZERO, 10, false)
 		var jx := x + w * 0.28
 		if rng.randf() < 0.5:
-			k.cyl(0.06, 0.08, 0.2, Vector3(jx, top + 0.1, d * 0.5), "paint", [Color(0.3, 0.4, 0.6), Color(0.75, 0.72, 0.65), Color(0.55, 0.25, 0.18)][rng.randi() % 3], Vector3.ZERO, 8, false)
+			k.cyl(0.06, 0.08, 0.2, Vector3(jx, top + 0.1, d * 0.5), "room_paint", [Color(0.3, 0.4, 0.6), Color(0.75, 0.72, 0.65), Color(0.55, 0.25, 0.18)][rng.randi() % 3], Vector3.ZERO, 8, false)
 		else:
-			k.cyl(0.08, 0.06, 0.14, Vector3(jx, top + 0.07, d * 0.5), "paint", Color(0.6, 0.32, 0.2), Vector3.ZERO, 8, false)
-			k.part(Res.sphere(0.13, 6), "paint", Transform3D(Basis.from_scale(Vector3(1.0, 0.8, 1.0)), Vector3(jx, top + 0.24, d * 0.5)), Color(0.25, 0.42, 0.2), false)
+			k.cyl(0.08, 0.06, 0.14, Vector3(jx, top + 0.07, d * 0.5), "room_paint", Color(0.6, 0.32, 0.2), Vector3.ZERO, 8, false)
+			k.part(Res.sphere(0.13, 6), "room_paint", Transform3D(Basis.from_scale(Vector3(1.0, 0.8, 1.0)), Vector3(jx, top + 0.24, d * 0.5)), Color(0.25, 0.42, 0.2), false)
 
 
 ## A settee `w` wide: its base, the seat cushions, the back and the arms,
@@ -158,12 +158,12 @@ static func kitchen(k: BuildingKit, x: float, w: float, col: Color, rng: RandomN
 	var cooker := x + end * (w * 0.5 - 0.3)
 	var run := w - 0.6
 	var rx := x - end * 0.3
-	k.box(Vector3(run, h - 0.1, d), Vector3(rx, FLOOR + 0.1 + (h - 0.1) * 0.5, d * 0.5), "paint", col)
+	k.box(Vector3(run, h - 0.1, d), Vector3(rx, FLOOR + 0.1 + (h - 0.1) * 0.5, d * 0.5), "room_paint", col)
 	k.box(Vector3(run - 0.04, 0.1, d - 0.06), Vector3(rx, FLOOR + 0.05, d * 0.5 - 0.03), "plain_dark", Color(0.15, 0.15, 0.14))
 	var doors := maxi(1, int(run / 0.5))
 	for i in doors:
 		var dx := rx - run * 0.5 + (i + 0.5) * run / doors
-		k.plate(Vector3(run / doors - 0.03, h - 0.18, 0.015), Vector3(dx, FLOOR + 0.1 + (h - 0.18) * 0.5, d + 0.008), "paint", col.lightened(0.06))
+		k.plate(Vector3(run / doors - 0.03, h - 0.18, 0.015), Vector3(dx, FLOOR + 0.1 + (h - 0.18) * 0.5, d + 0.008), "room_paint", col.lightened(0.06))
 		k.bar(Vector3(dx - 0.1, FLOOR + h - 0.14, d + 0.025), Vector3(dx + 0.1, FLOOR + h - 0.14, d + 0.025), 0.012, 0.012, "metal_dark", Color(0.65, 0.65, 0.63), false)
 	k.box(Vector3(w + 0.02, 0.04, d + 0.04), Vector3(x, FLOOR + h + 0.02, d * 0.5 + 0.02), "furniture", Color(0.5, 0.36, 0.22))
 	# the sink: a steel bowl let into the top, its tap
@@ -173,19 +173,19 @@ static func kitchen(k: BuildingKit, x: float, w: float, col: Color, rng: RandomN
 	k.rod(Vector3(sx, FLOOR + h + 0.04, 0.08), Vector3(sx, FLOOR + h + 0.28, 0.08), 0.012, "steel", Color(0.75, 0.75, 0.75), 4, false)
 	k.rod(Vector3(sx, FLOOR + h + 0.28, 0.08), Vector3(sx, FLOOR + h + 0.24, 0.24), 0.012, "steel", Color(0.75, 0.75, 0.75), 4, false)
 	# the cooker
-	k.box(Vector3(0.58, h + 0.02, d), Vector3(cooker, FLOOR + (h + 0.02) * 0.5, d * 0.5), "paint", Color(0.88, 0.87, 0.84))
+	k.box(Vector3(0.58, h + 0.02, d), Vector3(cooker, FLOOR + (h + 0.02) * 0.5, d * 0.5), "room_paint", Color(0.88, 0.87, 0.84))
 	k.plate(Vector3(0.46, 0.34, 0.012), Vector3(cooker, FLOOR + 0.32, d + 0.006), "glass", Color(0.12, 0.12, 0.12))
 	k.bar(Vector3(cooker - 0.2, FLOOR + 0.56, d + 0.03), Vector3(cooker + 0.2, FLOOR + 0.56, d + 0.03), 0.015, 0.015, "metal_dark", Color(0.6, 0.6, 0.6), false)
 	for i in 4:
 		var rp := Vector3(cooker + (0.13 if i % 2 == 0 else -0.13), FLOOR + h + 0.03, d * 0.5 + (0.12 if i < 2 else -0.12))
 		k.cyl(0.08, 0.08, 0.012, rp, "plain_dark", Color(0.1, 0.1, 0.1), Vector3.ZERO, 10, false)
-	k.plate(Vector3(0.58, 0.12, 0.03), Vector3(cooker, FLOOR + h + 0.08, 0.02), "paint", Color(0.85, 0.84, 0.8))
+	k.plate(Vector3(0.58, 0.12, 0.03), Vector3(cooker, FLOOR + h + 0.08, 0.02), "room_paint", Color(0.85, 0.84, 0.8))
 	# wall cupboards over the run (clear of the cooker's heat)
 	var uw := run * 0.8
-	k.box(Vector3(uw, 0.62, 0.32), Vector3(rx, FLOOR + 1.52 + 0.31, 0.16), "paint", col)
+	k.box(Vector3(uw, 0.62, 0.32), Vector3(rx, FLOOR + 1.52 + 0.31, 0.16), "room_paint", col)
 	for i in maxi(1, int(uw / 0.5)):
 		var n := maxi(1, int(uw / 0.5))
-		k.plate(Vector3(uw / n - 0.03, 0.56, 0.012), Vector3(rx - uw * 0.5 + (i + 0.5) * uw / n, FLOOR + 1.83, 0.327), "paint", col.lightened(0.06))
+		k.plate(Vector3(uw / n - 0.03, 0.56, 0.012), Vector3(rx - uw * 0.5 + (i + 0.5) * uw / n, FLOOR + 1.83, 0.327), "room_paint", col.lightened(0.06))
 	if rng.randf() < 0.6:
 		var kx := rx + run * 0.35 * -end
 		k.cyl(0.07, 0.08, 0.2, Vector3(kx, FLOOR + h + 0.14, d * 0.5), "steel", Color(0.72, 0.72, 0.7), Vector3.ZERO, 10, false)
@@ -206,10 +206,10 @@ static func desk(k: BuildingKit, x: float, wood: Color, rng: RandomNumberGenerat
 	for z: float in [0.04, d - 0.04]:
 		k.bar(Vector3(x - w * 0.5 + 0.04, FLOOR, z), Vector3(x - w * 0.5 + 0.04, FLOOR + h - 0.035, z), 0.04, 0.04, "furniture", wood, false)
 	chair(k, Vector3(x - 0.12, FLOOR, d - 0.12), PI, wood.darkened(0.1))
-	k.plate(Vector3(0.3, 0.004, 0.22), Vector3(x - 0.15, FLOOR + h + 0.002, d * 0.5), "paint", Color(0.92, 0.9, 0.84), Vector3(0, rng.randf_range(-0.4, 0.4), 0), false)
+	k.plate(Vector3(0.3, 0.004, 0.22), Vector3(x - 0.15, FLOOR + h + 0.002, d * 0.5), "room_paint", Color(0.92, 0.9, 0.84), Vector3(0, rng.randf_range(-0.4, 0.4), 0), false)
 	k.cyl(0.06, 0.07, 0.03, Vector3(x + 0.32, FLOOR + h + 0.015, 0.12), "metal_dark", Color(0.2, 0.3, 0.22), Vector3.ZERO, 8, false)
 	k.rod(Vector3(x + 0.32, FLOOR + h + 0.03, 0.12), Vector3(x + 0.26, FLOOR + h + 0.36, 0.2), 0.01, "metal_dark", Color(0.2, 0.3, 0.22), 4, false)
-	k.cyl(0.03, 0.09, 0.1, Vector3(x + 0.24, FLOOR + h + 0.34, 0.24), "paint", Color(0.2, 0.3, 0.22), Vector3(0.5, 0, 0), 8, false)
+	k.cyl(0.03, 0.09, 0.1, Vector3(x + 0.24, FLOOR + h + 0.34, 0.24), "room_paint", Color(0.2, 0.3, 0.22), Vector3(0.5, 0, 0), 8, false)
 
 
 ## A chair standing at `p` (its seat's back edge middle on the floor below),
@@ -244,9 +244,9 @@ static func table(k: BuildingKit, size: Vector3, wood: Color, rng: RandomNumberG
 	if rng.randf() < 0.5:
 		t.box(Vector3(length * 0.72, 0.006, width + 0.08), Vector3(0, h + 0.003, 0), "canvas", [Color(0.88, 0.86, 0.8), Color(0.62, 0.2, 0.16), Color(0.32, 0.42, 0.56)][rng.randi() % 3], Vector3.ZERO, false)
 	for i in rng.randi_range(1, 3):
-		t.cyl(0.11, 0.1, 0.015, Vector3(rng.randf_range(-0.5, 0.5), h + 0.012, rng.randf_range(-0.25, 0.25)), "paint", Color(0.9, 0.89, 0.85), Vector3.ZERO, 10, false)
+		t.cyl(0.11, 0.1, 0.015, Vector3(rng.randf_range(-0.5, 0.5), h + 0.012, rng.randf_range(-0.25, 0.25)), "room_paint", Color(0.9, 0.89, 0.85), Vector3.ZERO, 10, false)
 	if rng.randf() < 0.6:
-		t.cyl(0.06, 0.07, 0.2, Vector3(rng.randf_range(-0.3, 0.3), h + 0.1, rng.randf_range(-0.15, 0.15)), "paint", [Color(0.3, 0.4, 0.6), Color(0.75, 0.72, 0.65)][rng.randi() % 2], Vector3.ZERO, 8, false)
+		t.cyl(0.06, 0.07, 0.2, Vector3(rng.randf_range(-0.3, 0.3), h + 0.1, rng.randf_range(-0.15, 0.15)), "room_paint", [Color(0.3, 0.4, 0.6), Color(0.75, 0.72, 0.65)][rng.randi() % 2], Vector3.ZERO, 8, false)
 	var chair_col := wood.darkened(rng.randf_range(0.0, 0.15))
 	for sx: float in [-0.35, 0.35]:
 		for sz: float in [-1.0, 1.0]:
@@ -296,7 +296,7 @@ static func shop(k: BuildingKit, size: Vector3, rng: RandomNumberGenerator, entr
 	k.box(Vector3(cw + 0.06, 0.04, 0.68), Vector3(cx, FLOOR + 0.97, cz), "wood", wood.darkened(0.2))
 	k.box(Vector3(0.36, 0.22, 0.3), Vector3(cx - cw * 0.3, FLOOR + 1.1, cz), "metal_dark", Color(0.3, 0.3, 0.32))
 	k.plate(Vector3(0.3, 0.12, 0.012), Vector3(cx - cw * 0.3, FLOOR + 1.25, cz - 0.1), "plain_dark", Color(0.1, 0.12, 0.1), Vector3(-0.5, 0, 0))
-	k.box(Vector3(0.22, 0.08, 0.16), Vector3(cx + cw * 0.25, FLOOR + 1.03, cz), "paint", Color(0.85, 0.82, 0.75))
+	k.box(Vector3(0.22, 0.08, 0.16), Vector3(cx + cw * 0.25, FLOOR + 1.03, cz), "room_paint", Color(0.85, 0.82, 0.75))
 	k.cyl(0.14, 0.14, 0.02, Vector3(cx + cw * 0.25, FLOOR + 1.08, cz), "steel", Color(0.75, 0.75, 0.72), Vector3.ZERO, 12, false)
 	# the stock, at the counter's open end
 	var sx := cx - side * (cw * 0.5 + 0.55)
@@ -317,14 +317,14 @@ static func gondola(k: BuildingKit, length: float, bare: bool, rng: RandomNumber
 	var h := 1.45
 	var d := 0.9
 	var white := Color(0.82, 0.8, 0.74)
-	k.box(Vector3(length, 0.12, d), Vector3(0, 0.06, 0), "paint", Color(0.3, 0.3, 0.3))
-	k.box(Vector3(length, h, 0.05), Vector3(0, h * 0.5, 0), "paint", white)
+	k.box(Vector3(length, 0.12, d), Vector3(0, 0.06, 0), "room_paint", Color(0.3, 0.3, 0.3))
+	k.box(Vector3(length, h, 0.05), Vector3(0, h * 0.5, 0), "room_paint", white)
 	for e: float in [-1.0, 1.0]:
-		k.box(Vector3(0.05, h, d), Vector3(e * length * 0.5, h * 0.5, 0), "paint", white)
+		k.box(Vector3(0.05, h, d), Vector3(e * length * 0.5, h * 0.5, 0), "room_paint", white)
 	for side: float in [-1.0, 1.0]:
 		for i in 4:
 			var y := 0.12 + i * 0.34
-			k.block(Vector3(length - 0.04, 0.025, d * 0.5 - 0.05), Vector3(0, y, side * d * 0.25), "paint", white.darkened(0.08), Vector3.ZERO, false)
+			k.block(Vector3(length - 0.04, 0.025, d * 0.5 - 0.05), Vector3(0, y, side * d * 0.25), "room_paint", white.darkened(0.08), Vector3.ZERO, false)
 			_stock(k, -length * 0.5, length * 0.5, y + 0.0125, side * (d * 0.25 + 0.02), d * 0.5 - 0.12, bare, rng)
 
 
@@ -341,7 +341,7 @@ static func _stock(k: BuildingKit, x0: float, x1: float, y: float, z: float, dep
 			continue  # (a gap where it's been taken)
 		var gh := rng.randf_range(0.18, 0.3) if tight else rng.randf_range(0.12, 0.26)
 		var col: Color = GOODS[rng.randi() % GOODS.size()]
-		k.block(Vector3(w, gh, depth), Vector3(x + w * 0.5, y + gh * 0.5, z), "paint", col.darkened(rng.randf_range(0.0, 0.25)), Vector3.ZERO, false)
+		k.block(Vector3(w, gh, depth), Vector3(x + w * 0.5, y + gh * 0.5, z), "room_paint", col.darkened(rng.randf_range(0.0, 0.25)), Vector3.ZERO, false)
 		x += w + (rng.randf_range(0.005, 0.02) if tight else rng.randf_range(0.01, 0.05))
 
 
@@ -379,15 +379,15 @@ static func wall_shelves(k: BuildingKit, x: float, w: float, bare: bool, rng: Ra
 	var d := 0.42
 	var h := 1.95
 	var white := Color(0.82, 0.8, 0.74)
-	k.plate(Vector3(w, h, 0.02), Vector3(x, FLOOR + h * 0.5, 0.01), "paint", Color(0.42, 0.45, 0.47))
-	k.box(Vector3(w, 0.12, d), Vector3(x, FLOOR + 0.06, d * 0.5), "paint", Color(0.3, 0.3, 0.3))
-	k.block(Vector3(w, 0.03, d), Vector3(x, FLOOR + h - 0.015, d * 0.5), "paint", white)
+	k.plate(Vector3(w, h, 0.02), Vector3(x, FLOOR + h * 0.5, 0.01), "room_paint", Color(0.42, 0.45, 0.47))
+	k.box(Vector3(w, 0.12, d), Vector3(x, FLOOR + 0.06, d * 0.5), "room_paint", Color(0.3, 0.3, 0.3))
+	k.block(Vector3(w, 0.03, d), Vector3(x, FLOOR + h - 0.015, d * 0.5), "room_paint", white)
 	var bays := maxi(1, int(ceil(w - 0.05)))
 	for i in bays + 1:
-		k.block(Vector3(0.04, h, d), Vector3(x - w * 0.5 + 0.02 + i * (w - 0.04) / bays, FLOOR + h * 0.5, d * 0.5), "paint", white)
+		k.block(Vector3(0.04, h, d), Vector3(x - w * 0.5 + 0.02 + i * (w - 0.04) / bays, FLOOR + h * 0.5, d * 0.5), "room_paint", white)
 	for i in 5:
 		var y := FLOOR + 0.12 + i * 0.36
-		k.block(Vector3(w - 0.04, 0.025, d - 0.03), Vector3(x, y, d * 0.5 + 0.005), "paint", white.darkened(0.08), Vector3.ZERO, false)
+		k.block(Vector3(w - 0.04, 0.025, d - 0.03), Vector3(x, y, d * 0.5 + 0.005), "room_paint", white.darkened(0.08), Vector3.ZERO, false)
 		k.block(Vector3(w - 0.04, 0.035, 0.01), Vector3(x, y - 0.005, d - 0.01), "plain", Color(0.9, 0.88, 0.8), Vector3.ZERO, false)
 		_stock(k, x - w * 0.5, x + w * 0.5, y + 0.0125, d * 0.5 + 0.01, d - 0.12, bare, rng, true)
 
@@ -400,14 +400,14 @@ static func cooler(k: BuildingKit, x: float, rng: RandomNumberGenerator) -> void
 	var d := 0.6
 	var h := 1.95
 	var body: Color = [Color(0.88, 0.88, 0.86), Color(0.66, 0.13, 0.11), Color(0.18, 0.3, 0.5)][rng.randi() % 3]
-	k.box(Vector3(w, 0.16, d), Vector3(x, FLOOR + 0.08, d * 0.5), "paint", body)
+	k.box(Vector3(w, 0.16, d), Vector3(x, FLOOR + 0.08, d * 0.5), "room_paint", body)
 	k.plate(Vector3(w - 0.1, 0.1, 0.01), Vector3(x, FLOOR + 0.08, d + 0.005), "metal_dark", Color(0.15, 0.15, 0.15))
 	k.block(Vector3(w - 0.08, h - 0.38, 0.03), Vector3(x, FLOOR + 0.16 + (h - 0.38) * 0.5, 0.015), "plain_dark", Color(0.12, 0.13, 0.14))
 	for s: float in [-1.0, 1.0]:
-		k.block(Vector3(0.04, h - 0.38, d), Vector3(x + s * (w * 0.5 - 0.02), FLOOR + 0.16 + (h - 0.38) * 0.5, d * 0.5), "paint", body)
-	k.box(Vector3(w, 0.22, d), Vector3(x, FLOOR + h - 0.11, d * 0.5), "paint", body)
-	k.plate(Vector3(w - 0.12, 0.13, 0.01), Vector3(x, FLOOR + h - 0.11, d + 0.005), "paint", Color(0.94, 0.92, 0.86))
-	k.plate(Vector3(w - 0.24, 0.05, 0.01), Vector3(x, FLOOR + h - 0.11, d + 0.012), "paint", body.darkened(0.25))
+		k.block(Vector3(0.04, h - 0.38, d), Vector3(x + s * (w * 0.5 - 0.02), FLOOR + 0.16 + (h - 0.38) * 0.5, d * 0.5), "room_paint", body)
+	k.box(Vector3(w, 0.22, d), Vector3(x, FLOOR + h - 0.11, d * 0.5), "room_paint", body)
+	k.plate(Vector3(w - 0.12, 0.13, 0.01), Vector3(x, FLOOR + h - 0.11, d + 0.005), "room_paint", Color(0.94, 0.92, 0.86))
+	k.plate(Vector3(w - 0.24, 0.05, 0.01), Vector3(x, FLOOR + h - 0.11, d + 0.012), "room_paint", body.darkened(0.25))
 	# (the shelves, a row of one drink each)
 	for i in 4:
 		var y := FLOOR + 0.2 + i * 0.36
@@ -418,12 +418,12 @@ static func cooler(k: BuildingKit, x: float, rng: RandomNumberGenerator) -> void
 			if rng.randf() < 0.15:
 				continue
 			for row: float in [0.0, 1.0]:
-				k.block(Vector3(0.075, bh, 0.075), Vector3(x - (w - 0.14) * 0.5 + (j + 0.5) * (w - 0.14) / 5.0, y + 0.01 + bh * 0.5, d * 0.5 + 0.06 - row * 0.12), "paint", col.darkened(row * 0.2), Vector3.ZERO, false)
+				k.block(Vector3(0.075, bh, 0.075), Vector3(x - (w - 0.14) * 0.5 + (j + 0.5) * (w - 0.14) / 5.0, y + 0.01 + bh * 0.5, d * 0.5 + 0.06 - row * 0.12), "room_paint", col.darkened(row * 0.2), Vector3.ZERO, false)
 	# (the door: its frame and its handle)
 	var dy := FLOOR + 0.16 + (h - 0.38) * 0.5
 	for s: float in [-1.0, 1.0]:
-		k.block(Vector3(0.045, h - 0.38, 0.035), Vector3(x + s * (w * 0.5 - 0.045), dy, d - 0.02), "paint", body.darkened(0.1))
-		k.block(Vector3(w - 0.05, 0.045, 0.035), Vector3(x, dy + s * ((h - 0.38) * 0.5 - 0.02), d - 0.02), "paint", body.darkened(0.1))
+		k.block(Vector3(0.045, h - 0.38, 0.035), Vector3(x + s * (w * 0.5 - 0.045), dy, d - 0.02), "room_paint", body.darkened(0.1))
+		k.block(Vector3(w - 0.05, 0.045, 0.035), Vector3(x, dy + s * ((h - 0.38) * 0.5 - 0.02), d - 0.02), "room_paint", body.darkened(0.1))
 	k.block(Vector3(0.025, 0.4, 0.03), Vector3(x + w * 0.5 - 0.1, dy, d + 0.0), "metal_dark", Color(0.6, 0.6, 0.62))
 
 
@@ -445,10 +445,10 @@ static func produce(k: BuildingKit, x: float, w: float, rng: RandomNumberGenerat
 			var tilt := Vector3(0.35, rng.randf_range(-0.03, 0.03), 0)
 			var col: Color = PRODUCE[rng.randi() % PRODUCE.size()]
 			k.block(Vector3(cw - 0.03, 0.12, 0.34), Vector3(cx, y, z), "wood", wood.darkened(rng.randf_range(0.0, 0.2)), tilt)
-			k.block(Vector3(cw - 0.08, 0.06, 0.29), Vector3(cx, y + 0.05, z - 0.02), "paint", col.darkened(0.15), tilt, false)
+			k.block(Vector3(cw - 0.08, 0.06, 0.29), Vector3(cx, y + 0.05, z - 0.02), "room_paint", col.darkened(0.15), tilt, false)
 			for j in 2:
 				var p := Vector3(cx + rng.randf_range(-cw * 0.3, cw * 0.3), y + 0.09, z + rng.randf_range(-0.08, 0.06))
-				k.part(Res.sphere(0.05, 6), "paint", Transform3D(Basis.IDENTITY, p), col.lightened(rng.randf_range(0.0, 0.1)), false)
+				k.part(Res.sphere(0.05, 6), "room_paint", Transform3D(Basis.IDENTITY, p), col.lightened(rng.randf_range(0.0, 0.1)), false)
 	# (the price board, its prices chalked up)
 	var bw := minf(w, 0.9)
 	k.plate(Vector3(bw + 0.05, 0.6, 0.02), Vector3(x, FLOOR + 1.6, 0.01), "wood", wood.darkened(0.3))

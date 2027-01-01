@@ -114,11 +114,20 @@ static func aerial(k: BuildingKit, base: Vector3, h := 1.6, yaw := 0.0) -> void:
 ## The inside of a wall `length` wide and `height` tall: its paint, round the
 ## openings in `gaps`, and a skirting board along its foot.
 static func lining(k: BuildingKit, length: float, height: float, gaps: Array, paint: Color, surface := "plaster") -> void:
+	# (and back into the openings as far as their frames, over the brick)
+	var deep := 0.24
+	for g: Rect2 in gaps:
+		for sx: float in [-1.0, 1.0]:
+			k.plate(Vector3(0.006, g.size.y, deep), Vector3(g.get_center().x + sx * (g.size.x * 0.5 - 0.003), g.get_center().y, 0.006 - deep * 0.5), surface, paint)
+		k.plate(Vector3(g.size.x, 0.006, deep), Vector3(g.get_center().x, g.end.y - 0.003, 0.006 - deep * 0.5), surface, paint)
+		if g.position.y > 0.1:
+			# (a window's board, painted as the skirting is)
+			k.plate(Vector3(g.size.x + 0.08, 0.025, deep + 0.05), Vector3(g.get_center().x, g.position.y + 0.0125, 0.03 - deep * 0.5), "room_paint", Color(0.86, 0.84, 0.78))
 	for r: Rect2 in panels(Rect2(-length * 0.5, 0.0, length, height), gaps):
 		k.plate(Vector3(r.size.x, r.size.y, 0.006), Vector3(r.get_center().x, r.get_center().y, 0.003), surface, paint)
 	for run: Vector2 in BuildingWalls.runs(-length * 0.5, length * 0.5, 0.0, 0.1, gaps):
 		if run.y - run.x > 0.05:
-			k.plate(Vector3(run.y - run.x, 0.1, 0.018), Vector3((run.x + run.y) * 0.5, 0.05, 0.012), "paint", Color(0.86, 0.84, 0.78))
+			k.plate(Vector3(run.y - run.x, 0.1, 0.018), Vector3((run.x + run.y) * 0.5, 0.05, 0.012), "room_paint", Color(0.86, 0.84, 0.78))
 
 
 ## A rectangle less the openings in it, as the rectangles left (each opening
@@ -162,7 +171,7 @@ static func radiator(k: BuildingKit, x: float, w: float) -> void:
 			[Res.cyl(0.011, 0.011, 0.24, 6), Mats.place(Vector3(-w * 0.5 - 0.035, 0.12, 0.075))],
 			[Res.cyl(0.011, 0.011, 0.24, 6), Mats.place(Vector3(w * 0.5 + 0.035, 0.12, 0.075))],
 			[Res.cyl(0.011, 0.011, 0.06, 6), Mats.place(Vector3(-w * 0.5 - 0.01, 0.23, 0.075), Vector3(0, 0, PI * 0.5))],
-		]), "paint", at, Color(0.88, 0.87, 0.83), false)
+		]), "room_paint", at, Color(0.88, 0.87, 0.83), false)
 	k.part(BuildingKit.shape("radiator|dark|%.2f" % w, func() -> Array:
 		return [
 			BuildingKit.piece(Vector3(w - 0.08, 0.002, 0.03), Vector3(0, 0.7035, 0.075)),
@@ -191,7 +200,7 @@ static func books(k: BuildingKit, size: Vector3, p: Vector3, col: Color, which: 
 			var deep := rng.randf_range(0.88, 1.0)
 			out.append([BuildingKit.plain(Vector3.ONE), Mats.place(Vector3((x0 + x1) * 0.5, tall * 0.5, deep * 0.5), Vector3.ZERO, Vector3((x1 - x0) * 0.9, tall, deep))])
 		return out)
-	k.part(mesh, "paint", Mats.place(p - Vector3(0, 0, size.z * 0.5), Vector3.ZERO, size), col, false)
+	k.part(mesh, "room_paint", Mats.place(p - Vector3(0, 0, size.z * 0.5), Vector3.ZERO, size), col, false)
 
 
 ## Something on a plain stretch of wall: a picture or two, a mirror, a clock,
@@ -211,7 +220,7 @@ static func wall_things(k: BuildingKit, length: float) -> void:
 	elif r < 0.55:
 		# a clock
 		k.cyl(0.17, 0.17, 0.05, Vector3(0, 2.1, 0.025), "wood_dark", Color(0.35, 0.25, 0.15), Vector3(PI * 0.5, 0, 0), 10, false)
-		k.cyl(0.14, 0.14, 0.01, Vector3(0, 2.1, 0.052), "paint", Color(0.9, 0.88, 0.82), Vector3(PI * 0.5, 0, 0), 10, false)
+		k.cyl(0.14, 0.14, 0.01, Vector3(0, 2.1, 0.052), "room_paint", Color(0.9, 0.88, 0.82), Vector3(PI * 0.5, 0, 0), 10, false)
 		k.plate(Vector3(0.012, 0.1, 0.004), Vector3(0, 2.13, 0.06), "metal_dark", Color(0.1, 0.1, 0.1))
 	elif r < 0.85:
 		shelf(k, Vector3(k.rng.randf_range(-0.2, 0.2), 2.0, 0), minf(length - 0.6, 1.4))
@@ -221,7 +230,7 @@ static func wall_things(k: BuildingKit, length: float) -> void:
 static func picture(k: BuildingKit, c: Vector3, size: Vector2, col: Color) -> void:
 	k.plate(Vector3(size.x, size.y, 0.025), c + Vector3(0, 0, 0.0125), "wood_dark", Color(0.42, 0.3, 0.16))
 	k.plate(Vector3(size.x - 0.07, size.y - 0.07, 0.004), c + Vector3(0, 0, 0.026), "canvas_white", Color(0.84, 0.82, 0.74))
-	k.plate(Vector3(size.x * 0.6, size.y * 0.45, 0.004), c + Vector3(0, -size.y * 0.06, 0.03), "paint", col)
+	k.plate(Vector3(size.x * 0.6, size.y * 0.45, 0.004), c + Vector3(0, -size.y * 0.06, 0.03), "room_paint", col)
 
 
 ## A shelf `w` long on brackets with its books along it, its top at `c.y`

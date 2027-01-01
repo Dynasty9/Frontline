@@ -113,6 +113,10 @@ static func of(kind: String) -> Dictionary:
 			rp["bump"] = 0.6
 			rp["snow_hold"] = 0.0
 			return rp
+		"room_paint":
+			# enamel indoors (radiators, skirting, cupboards): none of the chips
+			# and rust the weather gives painted steel
+			return {"pattern": PLAIN, "col_a": Color(0.86, 0.85, 0.8), "rough": 0.42, "bump": 0.0, "grime": 0.0, "snow_hold": 0.0}
 		"furniture":
 			# planed, stained and waxed, where "wood" is boards out in the rain; its
 			# grain runs upright, as a wardrobe's doors have it

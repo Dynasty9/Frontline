@@ -1991,8 +1991,8 @@ var ground_lift := 1.0:
 const ROOM_LIFT := {"night": 1.15, "rain_night": 1.15, "dusk": 1.7, "rain_dusk": 1.7, "sand_dusk": 1.7}
 const ROOM_LIFT_ELSE := 2.7  # (by day)
 const ROOM_EASE := 0.9
-const ROOM_LEAVE := 0.3
-const ROOM_AHEAD := 0.45  # (they close for the daylight this long before he's out in it: he sees the door coming)
+const ROOM_LEAVE := 0.35
+const ROOM_AHEAD := 0.6  # (they close for the daylight this long before he's out in it: he sees the door coming)
 const ROOM_OUT := 1.5  # how long the lens meters the daylight afresh once he's out (s)
 var _in_room := 0.0  # 0 outside, 1 used to the room
 var _room_t := 0.0  # the next look at what's over him
@@ -2025,6 +2025,7 @@ func _ease_room(dt: float) -> void:
 		_roofed = cam != null and FogView.in_person(world) and in_room(world, cam.global_position)
 		if cam != null:
 			var at := cam.global_position
+			LightProbes.light_rooms(world, at, FogView.in_person(world))
 			var going := (at - _eye_was) / maxf(_eye_age, 0.001)
 			if _roofed and _in_room > 0.0 and going.length() < 12.0:
 				# (a wall in the way: he's only crossing the room)
