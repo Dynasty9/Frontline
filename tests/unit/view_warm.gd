@@ -24,7 +24,7 @@ func test_the_files_a_view_reads_are_all_there() -> void:
 ## A picture a script preloads is held by every process that compiles it, a
 ## battle's host too, which draws nothing (Pictures).
 func test_pictures_are_read_only_for_a_view() -> void:
-	var asked := RegEx.create_from_string("(preload|Pictures\\.of)\\(\"(res://assets/[^\"]+\\.(png|jpg|hdr))\"")
+	var asked := RegEx.create_from_string("(preload|Pictures\\.of)\\(\"(res://assets/[^\"]+\\.(png|jpg|webp|hdr))\"")
 	var seen := 0
 	var folders: Array[String] = ["res://scripts/game"]
 	while not folders.is_empty():

@@ -56,7 +56,10 @@ func _shown(net: TrenchNet) -> Dictionary:
 		for mi: GeometryInstance3D in (net._drawn[key] as TrenchNet.System).nodes:
 			check(mi.visible, "a system that's up is in sight")
 			# (the clods on its banks are copies of one lump: where each lies)
-			meshes.append((mi as MeshInstance3D).mesh.surface_get_arrays(0) if mi is MeshInstance3D else (mi as MultiMeshInstance3D).multimesh.buffer)
+			if mi is MultiMeshInstance3D:
+				meshes.append((mi as MultiMeshInstance3D).multimesh.buffer)
+			else:
+				meshes.append((mi as MeshInstance3D).mesh.surface_get_arrays(0))
 		out[key] = meshes
 	return out
 
