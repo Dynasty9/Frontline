@@ -1770,6 +1770,8 @@ func _rotor_view(dt: float) -> void:
 	var want := 30.0 if (position.y - world.ground_y(position)) > 0.3 or (flags & (F_FIRE | F_SPOOL)) != 0 else 9.0
 	if (flags & F_CRASH) != 0:
 		want = 21.0  # (shot down: the rotor runs down as she falls)
+	if _rotor_spd == 0.0 and want > 9.0:
+		_rotor_spd = want  # (first seen already flying: her blades have been turning all along)
 	_rotor_spd = move_toward(_rotor_spd, want, dt * 12.0)
 	if _rotor_snd:
 		# the beat follows the rotor; pulling hard (a flare, a steep bank)
