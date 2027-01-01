@@ -149,6 +149,11 @@ func _magazine_when() -> Array:
 	return DRY_BOX if dry else KEPT_BOX
 
 
+## (its slide goes home another way: no catch to slap)
+func _slap(_reload: float) -> void:
+	pass
+
+
 func _heard_when() -> Array:
 	return DRY_HEARD if dry else KEPT_HEARD
 

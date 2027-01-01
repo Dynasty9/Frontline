@@ -280,7 +280,7 @@ func work(reload: float, length: float) -> void:
 		return
 	if akm:
 		_rack(reload)
-	elif hands.pistol == null:
+	else:
 		_slap(reload)
 
 
