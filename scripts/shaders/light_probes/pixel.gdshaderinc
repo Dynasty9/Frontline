@@ -27,6 +27,7 @@ global uniform vec4 probe_occ_rect;  // its centre (x, z), 1 / its span, on
 #define PROBE_OCC_HEIGHT __OCC_HEIGHT__
 const float PROBE_DIP_R = 3.0;  // how far round a pixel the ground is looked at for a hollow, metres
 const float PROBE_DIP_K = 0.9;
+const float PROBE_LEAN = 0.3;  // how far into a wall's cube the lean to the probe on a pixel's own side is whole (of a cube)
 // the light through leaves, (0.35, 0.55, 0.2) scaled to the brightness of grey
 const vec3 PROBE_CANOPY = vec3(0.35, 0.55, 0.2) / 0.484;
 const float PROBE_CANOPY_K = 1.5;
@@ -94,15 +95,21 @@ vec2 probe_side(vec2 col, vec3 p, float base, float ps, out float t_lo, out floa
 	vec2 f = col - 0.5 - lo;
 	vec2 w0 = (lo + 0.5) * ps - probe_grid.x;  // where the lower probes stand
 	vec2 w1 = w0 + ps;
-	bool x0 = probe_solid(vec3(mix(p.x, w0.x, 0.5), p.y, p.z), base);
-	bool x1 = probe_solid(vec3(mix(p.x, w1.x, 0.5), p.y, p.z), base);
-	bool z0 = probe_solid(vec3(p.x, p.y, mix(p.z, w0.y, 0.5)), base);
-	bool z1 = probe_solid(vec3(p.x, p.y, mix(p.z, w1.y, 0.5)), base);
-	f.x = x0 && !x1 ? 1.0 : (x1 && !x0 ? 0.0 : f.x);
-	f.y = z0 && !z1 ? 1.0 : (z1 && !z0 ? 0.0 : f.y);
+	// (each leans over as the cube is gone into, not all at once at its face: that
+	// drew a hard edge across a ceiling or a wall, half a room from the next)
+	vec3 x0 = vec3(mix(p.x, w0.x, 0.5), p.y, p.z);
+	vec3 x1 = vec3(mix(p.x, w1.x, 0.5), p.y, p.z);
+	vec3 z0 = vec3(p.x, p.y, mix(p.z, w0.y, 0.5));
+	vec3 z1 = vec3(p.x, p.y, mix(p.z, w1.y, 0.5));
+	float vs = ps * 0.5;
+	vec4 into = smoothstep(0.0, PROBE_LEAN, vec4(1.0 - fract((x0.x + probe_grid.x) / vs), fract((x1.x + probe_grid.x) / vs), 1.0 - fract((z0.z + probe_grid.x) / vs), fract((z1.z + probe_grid.x) / vs)));
+	into *= vec4(float(probe_solid(x0, base)), float(probe_solid(x1, base)), float(probe_solid(z0, base)), float(probe_solid(z1, base)));
+	f = clamp(mix(mix(f, vec2(1.0), max(into.xz - into.yw, 0.0)), vec2(0.0), max(into.yw - into.xz, 0.0)), 0.0, 1.0);
 	// and up and down: a roof between a pixel and the probes over it (or a floor under it)
-	t_lo = float(probe_solid(vec3(p.x, mix(p.y, base + (floor((p.y - base) / ps - 0.5) + 0.5) * ps, 0.5), p.z), base));
-	t_hi = float(probe_solid(vec3(p.x, mix(p.y, base + (floor((p.y - base) / ps - 0.5) + 1.5) * ps, 0.5), p.z), base));
+	float y_lo = mix(p.y, base + (floor((p.y - base) / ps - 0.5) + 0.5) * ps, 0.5);
+	float y_hi = mix(p.y, base + (floor((p.y - base) / ps - 0.5) + 1.5) * ps, 0.5);
+	t_lo = float(probe_solid(vec3(p.x, y_lo, p.z), base)) * smoothstep(0.0, PROBE_LEAN, 1.0 - fract((y_lo - base) / vs));
+	t_hi = float(probe_solid(vec3(p.x, y_hi, p.z), base)) * smoothstep(0.0, PROBE_LEAN, fract((y_hi - base) / vs));
 	return lo + 0.5 + f;
 }
 
@@ -129,7 +136,7 @@ vec4 probe_light(vec3 wp, vec3 wn, out float m0, out vec4 sh, out vec3 lb_raw, o
 			float t_lo;
 			float t_hi;
 			col = probe_side(col, p, base, ps, t_lo, t_hi);
-			t = t_lo > t_hi ? 1.0 : (t_hi > t_lo ? 0.0 : t);
+			t = mix(mix(t, 1.0, max(t_lo - t_hi, 0.0)), 0.0, max(t_hi - t_lo, 0.0));
 		}
 		vec4 a = mix(probe_read(col, l0, 0.0), probe_read(col, l0 + 1.0, 0.0), t);
 		vec4 b4 = mix(probe_read(col, l0, 1.0), probe_read(col, l0 + 1.0, 1.0), t);
@@ -217,7 +224,7 @@ void probe_parts(vec3 wp, vec3 wn, out vec4 v0, out vec4 v1, out vec4 v2, out ve
 			float t_lo;
 			float t_hi;
 			col = probe_side(col, p, base, ps, t_lo, t_hi);
-			t = t_lo > t_hi ? 1.0 : (t_hi > t_lo ? 0.0 : t);
+			t = mix(mix(t, 1.0, max(t_lo - t_hi, 0.0)), 0.0, max(t_hi - t_lo, 0.0));
 		}
 		a = mix(probe_read(col, l0, 0.0), probe_read(col, l0 + 1.0, 0.0), t);
 		vec4 b4 = mix(probe_read(col, l0, 1.0), probe_read(col, l0 + 1.0, 1.0), t);

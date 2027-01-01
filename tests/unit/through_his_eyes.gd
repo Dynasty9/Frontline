@@ -89,6 +89,19 @@ func test_eyes_open_in_a_room() -> void:
 	roof.free()
 
 
+## The lens holds its level in a room, and takes the daylight in afresh as he
+## comes out of it, for a moment.
+func test_the_lens_meters_afresh_outside() -> void:
+	var atmo := Atmosphere.new()
+	check(atmo.metering() == 0.0, "as ever outside")
+	atmo._roofed = true
+	check(atmo.metering() == 1.0, "held in a room")
+	atmo._roofed = false
+	atmo._room_out = 1.0
+	check(atmo.metering() == -1.0, "afresh as he steps out")
+	atmo.free()
+
+
 ## From inside, a lit window hasn't the street's lamp glaring on its wall.
 func test_no_street_lamp_in_his_room() -> void:
 	# (a window a metre and a half up, looking out to the south)

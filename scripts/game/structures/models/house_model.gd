@@ -256,7 +256,8 @@ static func walls(job: StructureModelJob) -> void:
 				# (a burned house's doors scorched nearly black)
 				var lk := BuildingKit.nodes(pv, rng)
 				lk.soot = 0.7 if house._ruined else 0.0
-				BuildingOpenings.leaf(lk, Vector2(0.88, 2.06), "ledged" if barn else "panelled", dc, -sx)
+				# (up behind the frame's head, or the daylight comes in over them)
+				BuildingOpenings.leaf(lk, Vector2(0.88, 2.15), "ledged" if barn else "panelled", dc, -sx)
 				house._door_leaves.append([pv, a])
 	if house._ruined and not barn:
 		# an opening's reveals, where the flames poured out of it: charred

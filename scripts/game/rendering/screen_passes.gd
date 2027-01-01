@@ -341,7 +341,7 @@ func _cine_tick(dt: float) -> void:
 	p[32] = maxf(atmo._fall, 0.0) * smoothstep(-0.45, -0.1, ahead.y)
 	p[33] = atmo._rain_clock
 	p[34] = log(atmo.room_lift()) / log(2.0)
-	p[35] = atmo._in_room
+	p[35] = atmo.metering()
 	cine.params = p
 	if cine.heat_haze:
 		_heat_tick(c, dt)

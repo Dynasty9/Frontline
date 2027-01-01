@@ -1992,10 +1992,12 @@ const ROOM_LIFT := {"night": 1.15, "rain_night": 1.15, "dusk": 1.7, "rain_dusk":
 const ROOM_LIFT_ELSE := 2.7  # (by day)
 const ROOM_EASE := 0.9
 const ROOM_LEAVE := 0.3
-const ROOM_AHEAD := 0.3  # (they close for the daylight this long before he's out in it: he sees the door coming)
+const ROOM_AHEAD := 0.45  # (they close for the daylight this long before he's out in it: he sees the door coming)
+const ROOM_OUT := 1.5  # how long the lens meters the daylight afresh once he's out (s)
 var _in_room := 0.0  # 0 outside, 1 used to the room
 var _room_t := 0.0  # the next look at what's over him
 var _roofed := false
+var _room_out := 0.0  # 1 as he goes out, and down to 0 (ROOM_OUT)
 var _eye_was := Vector3.ZERO  # where his eyes were at the last look, and how long ago
 var _eye_age := 0.0
 
@@ -2019,18 +2021,31 @@ func _ease_room(dt: float) -> void:
 	if _room_t <= 0.0:
 		_room_t = 0.05 if _in_room > 0.0 else 0.15
 		var cam := get_viewport().get_camera_3d()
+		var was := _roofed
 		_roofed = cam != null and FogView.in_person(world) and in_room(world, cam.global_position)
 		if cam != null:
 			var at := cam.global_position
 			var going := (at - _eye_was) / maxf(_eye_age, 0.001)
 			if _roofed and _in_room > 0.0 and going.length() < 12.0:
-				_roofed = in_room(world, at + going * ROOM_AHEAD)
+				# (a wall in the way: he's only crossing the room)
+				var ahead := at + going * ROOM_AHEAD
+				_roofed = in_room(world, ahead) or (world.combat != null and world.combat.line_blocked(at, ahead))
 			_eye_was = at
 			_eye_age = 0.0
+		if was and not _roofed:
+			_room_out = 1.0
+	_room_out = 0.0 if _roofed else move_toward(_room_out, 0.0, dt / ROOM_OUT)
 	var to := move_toward(_in_room, 1.0 if _roofed else 0.0, dt / (ROOM_EASE if _roofed else ROOM_LEAVE))
 	if to != _in_room:
 		_in_room = to
 		env.tonemap_exposure = base_exposure()
+
+
+## How the lens meters what he sees (CinematicFx): 1 in a room, where it holds
+## what it had outside; below 0, to -1, as he comes out, when it takes the
+## daylight in at once; 0 as ever.
+func metering() -> float:
+	return 1.0 if _roofed else -_room_out
 
 
 ## Is he looking out from a room, his eyes used to it?

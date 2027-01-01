@@ -446,7 +446,7 @@ layout(set = 0, binding = 0, std140) uniform Params {
 	vec4 film;     // halation, night vision, sharpening, debug view (FL_DEBUG_CINE_VIEW)
 	vec4 adapt;    // rate towards brighter, towards darker, long-term (1 / s); heat haze (0 or 1)
 	vec4 flags;    // shafts, lens, local exposure, eye adaptation (0 or 1)
-	vec4 rain;     // drops on the lens: how many (0..1), the rain's clock (s); the room he's in: its lift (stops), how used to it he is (0..1)
+	vec4 rain;     // drops on the lens: how many (0..1), the rain's clock (s); the room he's in: its lift (stops), how it's metered (Atmosphere.metering)
 } P;
 
 float luma(vec3 c) {
