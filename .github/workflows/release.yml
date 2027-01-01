@@ -223,7 +223,7 @@ jobs:
     # after the database, or without it for a pull request's trial export
     if: ${{ !cancelled() && needs.plan.result == 'success' && needs.native.result == 'success' && contains(fromJSON('["success", "skipped"]'), needs.database.result) }}
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 50  # (collecting the battles' shaders took a slow runner past 30)
     env:
       GODOT_VERSION: "4.8"
       VERSION: ${{ needs.plan.outputs.version }}
