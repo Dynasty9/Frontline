@@ -213,6 +213,18 @@ vec4 photo_relief(vec2 uv) {
 #endif
 }
 
+#ifdef PROBE_LIGHT
+// Is this point a pane in the wall of a house he's in or beside (the probes'
+// rooms, LightProbes.light_rooms)? The panes stand 0.1 m out from the wall's
+// middle line, so a mirror or a television in the room isn't one.
+bool in_house_wall(vec3 p, vec4 room, vec4 at) {
+	vec2 q = p.xz - room.xy;
+	vec2 over = abs(vec2(at.x * q.x - at.y * q.y, at.y * q.x + at.x * q.y)) - room.zw;
+	float o = max(over.x, over.y);
+	return room.z > 0.0 && o > -0.1 && o < 0.3 && p.y > at.z && p.y < at.w;
+}
+#endif
+
 void vertex() {
 #ifdef MATS_LEAN
 	vec3 wpos;
@@ -242,6 +254,19 @@ void vertex() {
 		tp = wpos;
 		tn = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
 	}
+#ifdef PROBE_LIGHT
+	// The glass is solid: a painted room on its outside (WindowRooms), a flat
+	// sheet from within. Close to a house in person that hides the real room
+	// and whoever is in it, and the street from inside, so its panes fold up
+	// to a point. By night a lit one keeps its lamplight on the street side.
+	if (interior_rooms && !vehicle_surface && (lit <= 0.0 || window_glow < 0.05 || UV.y < 16.0)) {
+		if (in_house_wall(wpos, probe_room_a, probe_room_a_at)) {
+			VERTEX = (inverse(MODEL_MATRIX) * vec4(probe_room_a.x, probe_room_a_at.z, probe_room_a.y, 1.0)).xyz;
+		} else if (in_house_wall(wpos, probe_room_b, probe_room_b_at)) {
+			VERTEX = (inverse(MODEL_MATRIX) * vec4(probe_room_b.x, probe_room_b_at.z, probe_room_b.y, 1.0)).xyz;
+		}
+	}
+#endif
 }
 
 void fragment() {
@@ -259,6 +284,9 @@ void fragment() {
 	}
 	#endif
 	vec3 an = abs(tn);
+	// (by the rounded shading normal, a trunk's face got its bark from the
+	// wrong side, smeared across it in bands)
+	if (faceted) { an = abs(normalize(cross(dFdx(wpos), dFdy(wpos)) + vec3(0.0, 1e-9, 0.0))); }
 	// A vehicle's height above where it stands, in its own frame, so its dust
 	// and mud ride with it and keep their line however the hull pitches and
 	// rolls: the part's own height on its pivot plus how high that pivot sits

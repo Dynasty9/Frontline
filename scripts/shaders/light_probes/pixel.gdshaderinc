@@ -10,6 +10,12 @@ global uniform vec4 probe_ref;  // the light the bounce was kept relative to, no
 global uniform sampler2D probe_occ : filter_linear, repeat_disable;  // vehicles' and men's footprints round the camera
 #endif
 global uniform vec4 probe_occ_rect;  // its centre (x, z), 1 / its span, on
+// (in person) the two nearest houses' rooms, each its middle and half its width
+// and depth, then the cosine and sine of its turn, its floor and its eaves
+global uniform vec4 probe_room_a;
+global uniform vec4 probe_room_a_at;
+global uniform vec4 probe_room_b;
+global uniform vec4 probe_room_b_at;
 // the share of sky this pixel sees, for light() (CloudShadow.LIGHT, the ground's own):
 // the cool fill light opposite the sun stands for skylight too, so it's shut out
 // with it; and somewhere shut in all round, a room, the sun is cut to PROBE_ROOM_SUN.
@@ -106,12 +112,35 @@ vec2 probe_side(vec2 col, vec3 p, float base, float ps, out float t_lo, out floa
 	return lo + 0.5 + f;
 }
 
+// Seen from inside, the cube test above shows: its answer changes at a cube's
+// face, a hard line over a ceiling. So what's inside a house's walls is lit from
+// the probes well inside them and no others: nothing leaks in, and nothing steps.
+// wp: the point; p: where its light would be read; the answer: where it is.
+vec3 probe_indoors(vec3 wp, vec3 p, vec4 room, vec4 at) {
+	if (room.z <= 0.0) {
+		return p;
+	}
+	vec2 q = wp.xz - room.xy;
+	vec2 l = vec2(at.x * q.x - at.y * q.y, at.y * q.x + at.x * q.y);
+	vec2 over = abs(l) - room.zw;
+	// (the walls stand 0.2 m either side of their line: their outsides are left be)
+	float w = 1.0 - smoothstep(-0.1, 0.15, max(over.x, over.y));
+	w *= smoothstep(at.z - 0.4, at.z - 0.2, wp.y) * (1.0 - smoothstep(at.w, at.w + 0.1, wp.y));
+	// (2.2: a pixel's four probes are up to 2 m off)
+	vec2 most = max(room.zw - 2.2, vec2(0.0));
+	l = clamp(l, -most, most);
+	vec3 inside = vec3(room.x + at.x * l.x + at.y * l.y, at.z + 1.0, room.y - at.y * l.x + at.x * l.y);
+	return mix(p, inside, w);
+}
+
 // m0: the share of the whole sky the probes round here see, whichever way the
 // surface faces. A room sees a few percent of it; a wall foot, a roof top or a
 // narrow street about half, so this tells indoors apart where the facing can't
 vec4 probe_light(vec3 wp, vec3 wn, out float m0, out vec4 sh, out vec3 lb_raw, out float leaf) {
 	float ps = probe_grid.y;
 	vec3 p = wp + wn * ps * 0.6;
+	p = probe_indoors(wp, p, probe_room_a, probe_room_a_at);
+	p = probe_indoors(wp, p, probe_room_b, probe_room_b_at);
 	vec2 col = (p.xz + probe_grid.x) / ps;
 	vec4 bh = probe_read(col, 0.0, 2.0);
 	float base = (bh.r * 65280.0 + bh.g * 255.0) * 0.05 - 200.0;
