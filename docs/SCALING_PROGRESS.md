@@ -6675,3 +6675,30 @@ already spent), and #1407 changes that file, so no code change this run. Next:
 that change once #1407 is settled, with a before and after of the spare steps
 timed as above. Rendered spikes were not measured: no reference PC was
 reachable from this run.
+
+### Also tried, no gain shown: a spare vehicle model waits for a quiet frame (main at a994f1d, 1 January 2027)
+
+The other half of the lead above, which needs only `structure_view.gd`: a
+spare's step skipped while the scenery has already spent 3 ms of the frame,
+but never more than 15 frames running (so a busy town can't starve the
+spares, and a vehicle never finds none and builds its model at once).
+
+Cloud machine, 2 cores, 7 GB, Godot 4.8, native extension built with the
+installed cargo. The hitch guard's battle at 1024 m (`--local-server
+--map-size=1024 --team=-1 --seed=3 --hitch-ms=30 --quit-after=60`, dummy
+renderer under xvfb, the hitch guard's memory settings, `FL_DEBUG_SLOW_BUILD=1
+FL_DEBUG_MODELS=1`), one run each, one at a time:
+
+| | worst frame | frames over 33 / 50 ms | vehicle models, worst | frames with vehicle models over 3 ms among those over 30 ms |
+| --- | --- | --- | --- | --- |
+| main | 46.0 ms at 4.4 s (vehicle models 11.4, scenery 7.0, street furniture 6.4) | 11 / 0 | 11.4 ms at 4.4 s | 3: 40.2, 46.0, 35.3 ms |
+| the spare waits | 46.2 ms at 20.4 s (vehicle models 13.0, scenery 12.5) | 14 / 0 | 13.0 ms at 20.4 s | 3: 46.2, 35.2, 37.4 ms |
+
+On main the battle's two worst frames are a spare's step on top of the
+scenery's, as expected. But with the wait, the stretch the scenery is busy
+for runs past 15 frames, so the spare is let in at the end of it, again on
+top of a busy frame: the same worst frame, later. Dropped, no code change. A
+wait only helps if the spare's piece itself is made smaller (the hand-back
+points in `vehicle_models.gd` named above, which #1407 still changes).
+Rendered spikes were not measured: no reference PC was reachable from this
+run.
