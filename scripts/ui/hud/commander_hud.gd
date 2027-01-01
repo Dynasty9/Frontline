@@ -274,10 +274,7 @@ func _draw_ammo(ci: CanvasItem, size: Vector2) -> void:
 	if mag == 0 and not loading and not w.has("shells") and int(t.reserve) > 0:
 		# the empty click: say what to press (under the word of a man he's just put down)
 		var key := Keys.label("foot_reload")
-		var c := size * 0.5 + Vector2(0.0, 88.0 * k)
-		var tw := UiKit.mono_w(key, 10) + 14.0 + UiKit.caps_w("reload", fs(12))
-		var x := c.x - tw * 0.5 + UiKit.key(ci, Vector2(c.x - tw * 0.5, c.y - 11.0), key, true) + 6.0
-		UiKit.caps_at(ci, Vector2(x, c.y), "reload", fs(12), UiKit.WARN)
+		_draw_press(ci, size.x * 0.5, size.y * 0.5 + 96.0 * k, key, "reload", UiKit.WARN)
 
 
 ## Under the canopy: the readouts a jumper counts down by, in the console.
@@ -525,10 +522,30 @@ func _draw_board(ci: CanvasItem, size: Vector2) -> void:
 			return
 		text = ("climb down " if cv.up_on(tower) else "climb ") + tower.display_name()
 	var key := Keys.label("foot_use")
-	var w := UiKit.mono_w(key, 10) + 8.0 + 6.0 + UiKit.caps_w(text, fs(12))
-	var at := Vector2(size.x * 0.5 - w * 0.5, size.y * 0.5 + 96.0 * k)
-	var x := at.x + UiKit.key(ci, at - Vector2(0.0, 11.0), key, true) + 6.0
-	UiKit.caps_at(ci, Vector2(x, at.y), text, fs(12), UiKit.TEXT)
+	_draw_press(ci, size.x * 0.5, size.y * 0.5 + 104.0 * k, key, text, UiKit.TEXT)
+
+
+## A key and what it does, over whatever he's looking at: on a strip of shade
+## that fades out at its ends, or pale paint and bright grass swallow it.
+func _draw_press(ci: CanvasItem, mid: float, y: float, key: String, text: String, col: Color) -> void:
+	var cap := fs(15)
+	var say := fs(17)
+	var gap := 9.0 * k
+	var cap_w := maxf(UiKit.mono_w(key, cap) + 8.0, cap + 4.0)
+	var w := cap_w + gap + UiKit.caps_w(text, say)
+	var ink := UiKit.panel_shade(0.5)
+	var none := UiKit.fa(ink, 0.0)
+	var top := y - say - 5.0 * k
+	var foot := y + 9.0 * k
+	var run := 46.0 * k
+	for side: float in [-1.0, 1.0]:
+		var near := mid + side * (w * 0.5 - run * 0.3)
+		var far := mid + side * (w * 0.5 + run)
+		ci.draw_primitive(PackedVector2Array([Vector2(mid, top), Vector2(near, top), Vector2(near, foot), Vector2(mid, foot)]), PackedColorArray([ink, ink, ink, ink]), PackedVector2Array())
+		ci.draw_primitive(PackedVector2Array([Vector2(near, top), Vector2(far, top), Vector2(far, foot), Vector2(near, foot)]), PackedColorArray([ink, none, none, ink]), PackedVector2Array())
+	var x := mid - w * 0.5
+	UiKit.key(ci, Vector2(x, y - cap - 0.5), key, true, cap)
+	UiKit.caps_at(ci, Vector2(x + cap_w + gap, y), text, say, col)
 
 
 ## The keys he's most likely to want, across the foot of the glass, `shown`
@@ -545,12 +562,13 @@ func _draw_keys(ci: CanvasItem, at: Vector2, shown: float) -> void:
 	if not CommanderBody.in_air(cv.s) and not HudTrench.state(cv.world).is_empty():
 		keys.push_front(["foot_supply", "supply %d" % HudTrench.supply(cv.world)])
 		shown = 1.0
+	var sz := fs(12)
 	var total := 0.0
 	for key: Array in keys:
-		total += UiKit.mono_w(Keys.label(String(key[0])), 10) + 8.0 + 6.0 + UiKit.caps_w(String(key[1]), 10) + 18.0
+		total += maxf(UiKit.mono_w(Keys.label(String(key[0])), sz) + 8.0, sz + 4.0) + 6.0 * k + UiKit.caps_w(String(key[1]), sz) + 18.0 * k
 	var x := at.x - total * 0.5
 	ci.draw_set_transform(Vector2(0.0, (1.0 - shown) * 26.0 * k))  # (they go down off the edge)
 	for key: Array in keys:
-		x += UiKit.key(ci, Vector2(x, at.y - 11.0), Keys.label(String(key[0]))) + 6.0
-		x += UiKit.caps_at(ci, Vector2(x, at.y), String(key[1]), 10, UiKit.DIM) + 18.0
+		x += UiKit.key(ci, Vector2(x, at.y - sz - 1.0), Keys.label(String(key[0])), false, sz) + 6.0 * k
+		x += UiKit.caps_at(ci, Vector2(x, at.y), String(key[1]), sz, _small()) + 18.0 * k
 	ci.draw_set_transform(Vector2.ZERO)
