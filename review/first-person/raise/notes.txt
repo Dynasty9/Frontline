@@ -1,0 +1,43 @@
+First-person parachute landing, commit a9a84ac0c, Cinematic, 1600x900
+raise.webm is seconds 2 to 19 of the take. raise-NN.jpg is the frame at second NN.
+canopy-opening-sheet: every 3rd frame from 1.9 s. touchdown-frame-by-frame: every frame from 15.55 s. charging-rifle-sheet: every 2nd frame from 15.75 s.
+outside-pistol-ammo-count: shoulder view with the pistol selected (separate take).
+GPU per frame: 24.37 ms standing with the M4 at the line-up, 23.89 ms at the towers landing spot.
+
+[raise]
+python3 tools/launch.py film --timeout 1800 --engine=--write-movie --engine=build/fp/raise.avi --engine=--fixed-fps --engine=60 -- --scenario=lineup --seed=3 --play --drop=0,20 --nohud --pilot-view=Eyes "--pilot-track=at:0/at:9,strafe:0/at:10,strafe:1/at:12,strafe:0/at:60" --quit-after=19.4
+
+[gpulineup]
+python3 tools/launch.py film --timeout 900 -- --scenario=lineup --seed=3 --play --drop=0\,20 --pilot-view=Eyes --nohud --pilot-track=at:0\,aim:0/at:60\,aim:0 --gpu-bench=r2-raise/gpulineup.json --gpu-bench-at=20 --gpu-bench-only=ssao
+
+[gpucanopy]
+python3 tools/launch.py film --timeout 900 -- --scenario=towers --seed=1 --play --drop=20\,50 --pilot-view=Eyes --nohud --pilot-track=at:0\,aim:0/at:15.4\,aim:0\,pitch:0/at:16.6\,aim:-1.95\,pitch:-0.25/at:22\,aim:-1.95\,pitch:-0.25 --gpu-bench=r2-raise/gpucanopy.json --gpu-bench-at=19 --gpu-bench-only=ssao
+
+[sh_hud]
+python3 tools/launch.py film --timeout 900 -- --scenario=hidden --static --mood=golden --play --team=0 --seed=3 --drop-after=0.2 --drop=24\,-79 --pilot-view=Shoulder --pilot-track=at:1\,aim:3.14/at:17\,aim:3.14\,side:1/at:45\,aim:3.14\,side:1 --screenshot=r2-raise/sh_hud.png --shot-at=19.5 --shots=2 --shot-every=0.5 --quit-after=21
+
+
+sha256
+997e41a7545c3369df31dde86987a03ce307df68d32a3bba174a8f21e0b4744c  canopy-opening-sheet.jpg
+9e77a23d71b0e7beea2721afb0b4e0cea94ef2849a734ae6aea4f304a455aad3  charging-rifle-sheet.jpg
+d31a81662f1c675dc283458c522797e2f43f9a0bde59b7a85cdb927b32d3f266  outside-pistol-ammo-count.jpg
+967fd5d08c488266c9e54b0fa8f3b08a6efbd92fe7674945d7102156c29ee8f0  raise-02.jpg
+666f0d4c7f79d168d8d0fa045fc192f3ac99934e46100eeea400ca06757160ef  raise-03.jpg
+e5b317a6251d6c444d3c3d3c9d90ba9823fc02548eb8d733afd8fa0b84d9bf25  raise-04.jpg
+45c8040779ada5ba261af9dc206b97cf0296ce8a3a0cbf48be66ac36e8e9e198  raise-05.jpg
+6c6fa8e0f2b2a4bde494a7d305c76fdce282aba1654adeb284ee34882cb8e145  raise-06.jpg
+0f019b44c22c3797eab6f77a9391b7562170b6bfc2c4ef6012688aaf8f6c0a82  raise-07.jpg
+9bd3043b9cd697729ece8b7371b23d538ea2943d87451af78e5cbf925b5b6708  raise-08.jpg
+8dd53d528e6888b85076a5a982726b92e35c7e0e6e2bc7ce892e16d82f5ed119  raise-09.jpg
+173f682abe876e2a306880a950ce79a6c088a030b46311565b8d8b8d33081e70  raise-10.jpg
+10b7050e5390081cfa68bb4e86fbad3866391873a6bfab0e6b66feca45acbe9f  raise-11.jpg
+408621d1e80a52bcf95ba3f8773234658f5c50f61562a3e2d38669ee6c7520d4  raise-12.jpg
+b0a2a66f6268f5be25601eadc9868627477b59ca19babcec3d575fcb9bbefd38  raise-13.jpg
+33d7449701d8078fd8bf37579f1fc39b2b77d8517e71c3747eac12b34e75463e  raise-14.jpg
+6ee88cd3615f9745384b286390e53d259598e94d1425599d9730fe3ec8f431d3  raise-15.jpg
+e4fc03044dd636f6d59dc1c8424920392b1ea8db3d7f87417657326b3aeba5b5  raise-16.jpg
+3654b5ccb1382c95ef28565195f0639b645de4b0548df9808170e3fad6a51e0a  raise-17.jpg
+95a2d297c61da07ba63ab44111ec3a00d5333ff42015284847f2583e23612851  raise-18.jpg
+9bd3043b9cd697729ece8b7371b23d538ea2943d87451af78e5cbf925b5b6708  raise.jpg
+8805eda85cdad34bc8303cc232674660dbc565323afe33dde3cabc2004344397  raise.webm
+e2f4160b03829d0fe6fbbf9e386664477c96dd0d3d40a7e2d4bced2e57dc7966  touchdown-frame-by-frame.jpg
