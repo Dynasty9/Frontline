@@ -1,0 +1,35 @@
+Sprint, slide, pointing and crawl, commit 6defaac0b, Cinematic, 1600x900. stride.webm is seconds 19 to 25.05 of strideA; crawl.webm is seconds 18.2 to 26 of crawl; -NN.jpg is the frame at second NN.
+GPU ms a frame, standing with the M4 at the line-up: 24.48.
+
+[strideA]
+python3 tools/launch.py film --timeout 1800 --engine=--write-movie --engine=build/fp/strideA.avi --engine=--fixed-fps --engine=60 -- --scenario=lineup --seed=3 --play --drop=0,20 --nohud --pilot-view=Eyes "--pilot-track=at:0,throttle:0,lift:0,aim:0,point:0/at:19,throttle:0,lift:0,aim:0.7,point:0/at:19.01,throttle:1,lift:1,aim:0.7,point:0/at:22,throttle:1,lift:1,aim:0.7,point:0/at:22.001,throttle:1,lift:-0.5,aim:0.7,point:0/at:23.2,throttle:1,lift:-0.5,aim:0.7,point:0/at:23.21,throttle:0,lift:0,aim:0.7,point:0/at:24.2,throttle:0,lift:0,aim:0.7,point:1/at:25.5,throttle:0,lift:0,aim:0.7,point:0/at:60,throttle:0,lift:0,aim:0.7,point:0" --quit-after=29.4
+
+[crawl]
+python3 tools/launch.py film --timeout 1800 --engine=--write-movie --engine=build/fp/crawl.avi --engine=--fixed-fps --engine=60 -- --scenario=lineup --seed=3 --play --drop=0,20 --nohud --pilot-view=Eyes "--pilot-track=at:0,throttle:0,lift:0,aim:0,point:0/at:18.5,throttle:0,lift:0,aim:0.7,point:0/at:18.51,throttle:0,lift:-1,aim:0.7,point:0/at:19.5,throttle:0,lift:-1,aim:0.7,point:0/at:19.51,throttle:1,lift:-1,aim:0.7,point:0/at:24,throttle:1,lift:-1,aim:0.7,point:0/at:24.01,throttle:0,lift:-1,aim:0.7,point:0/at:25,throttle:0,lift:-1,aim:0.7,point:0/at:25.01,throttle:0,lift:0,aim:0.7,point:0/at:60,throttle:0,lift:0,aim:0.7,point:0" --quit-after=26.4
+
+[gpulineup]
+python3 tools/launch.py film --timeout 900 -- --scenario=lineup --seed=3 --play --drop=0\,20 --pilot-view=Eyes --nohud --pilot-track=at:0\,aim:0/at:60\,aim:0 --gpu-bench=r2-stride/gpulineup.json --gpu-bench-at=20 --gpu-bench-only=ssao
+
+sha256
+01805e6a858bd75fe6ea766bcb7524a33608a0f37fb90b1292fca21290cd0b98  crawl-19.jpg
+6af50c17cb876fac9f7cd26dd0839e4854e9f8f0ac46968570454b52121478d6  crawl-20.jpg
+d9ac728f735bfef533dde993c5af9e0aadc7add901a01b1a7879cc2591cd308d  crawl-21.jpg
+404be02158bef85caa9648e7ba81f41085d3822fe372239b7f791c772af65100  crawl-22.jpg
+3a2709d25d65d89be340f00a7ea085b88516ead834d3386cbbf32a99ce981780  crawl-23.jpg
+ac11ecfc4d362f8631fad3998e0738370df7ebf4a676c29db88669720cf64361  crawl-24.jpg
+802f939d24db16d68ee1a1eab6c5f27fac146b041805904cdbec598edac5843e  crawl-25.jpg
+7a7c660fc679b41b1344e2cdde3071e5473f66710f2846b6994ccd8bc1c910bc  crawl-grass-close.jpg
+3672971be14847939e4b2e2a98c2b419a6a4eea6c52e68987851cde0f8517a0c  crawl.webm
+817fc14859f5b0e089566a74ca2417e29aeee1fd4458deb99695485ab98ec2cb  pointing-full.jpg
+eb3ca2bf4155ef9c55e25b4deee504845a8cf94c362b267a23ef39f3ed23bac4  pointing-sheet.jpg
+90fc96df43bf51ec658bcea59761171d5309fc5772ff780782d25370391fe3d8  slide-sheet.jpg
+e780aed155960cfe870edbebc57bbe9ea11e15e27690c517e8e0bcc22d8e92b7  sprint-full.jpg
+1abce9cd16d20a001d82b9415886e7a31a1acd4a8d366ebcf3989248dcabdeba  stride-19.jpg
+28325eee9d50484184f4253e2d00f6b75381f1566c46906658a59238dda3f33d  stride-20.jpg
+77f5f59ba9d705e0fc00a65083cbfd776fc3d597e6c1a2a3091c41880d8e2a29  stride-21.jpg
+ab574336c9339397860cc76340df702c501b2062d3b88d04395705de519e8f24  stride-22.jpg
+d6bf95552758d785327aec5ec3dfa134b178c6323a27e33fc79f1c5a213ec70d  stride-23.jpg
+168da076de17a6864125e7f9b56e02683e606d0d586c7b3e996adfc17fdcdfe1  stride-24.jpg
+805d95cce1022bd70883bf6f05a3332378ec4fc5ceaea2cd631c4bcc9fc84c45  stride-25.jpg
+77f5f59ba9d705e0fc00a65083cbfd776fc3d597e6c1a2a3091c41880d8e2a29  stride.jpg
+4b5bd420c9432df19060dee35f639f31d2b5c5a9697214404968a5386e321b63  stride.webm
