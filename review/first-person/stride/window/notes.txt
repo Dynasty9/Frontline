@@ -1,0 +1,7 @@
+Barracks window, commit 0e8e94d0e, Cinematic, 1600x900. window.webm is seconds 18 to 24 of the take; window-NN.jpg is the frame at second NN.
+
+[strideB]
+python3 tools/launch.py film --timeout 1800 --engine=--write-movie --engine=build/fp/strideB.avi --engine=--fixed-fps --engine=60 -- --scenario=attack --scenario-barracks --seed=5 --play --drop=16,58 --nohud --pilot-view=Eyes "--pilot-track=at:0,throttle:0,aim:0/at:18,throttle:0,aim:0/at:18.01,throttle:1,aim:0/at:60,throttle:1,aim:0" --quit-after=24.4
+
+sha256
+e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  -
