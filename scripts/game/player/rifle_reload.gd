@@ -138,8 +138,8 @@ const AKM_DRY_HAND := [
 	[0.18, Vector3(-0.1, -0.45, 0.05), 1.0, 0.0, 0.2, EASE],
 	[0.27, Vector3(-0.012, -0.075, 0.095), 1.0, 0.0, 0.25, EASE],
 	[0.315, Vector3(-0.008, -0.07, 0.03), 1.0, 0.0, 0.3, BLOW],
-	[0.36, Vector3(-0.006, -0.085, -0.035), 1.0, 0.0, 0.55, AWAY],
-	[0.44, Vector3(-0.002, -0.028, -0.012), 1.0, 0.0, 0.52, EASE],
+	[0.36, Vector3(-0.006, -0.085, -0.035), 1.0, 0.0, 0.42, AWAY],
+	[0.44, Vector3(-0.002, -0.028, -0.012), 1.0, 0.0, 0.47, EASE],
 	[0.47, Vector3.ZERO, 1.0, 0.0, 0.46, EASE],
 	[0.525, Vector3.ZERO, 1.0, 0.0, 0.0, BLOW],
 	[0.56, Vector3.ZERO, 1.0, 0.15, 0.0, EASE],
@@ -280,7 +280,7 @@ func work(reload: float, length: float) -> void:
 		return
 	if akm:
 		_rack(reload)
-	else:
+	elif hands.pistol == null:
 		_slap(reload)
 
 
