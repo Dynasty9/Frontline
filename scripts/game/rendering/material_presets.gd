@@ -100,6 +100,23 @@ static func of(kind: String) -> Dictionary:
 			# (a room's plaster is never made good in cement patches as a
 			# render is: a ruin's room has none)
 			return {"plaster_loss": 0.04 if kind == "ruin_plaster" else 0.0, "masonry": 1.0, "salts": 1.0, "patches": 0.0 if kind == "ruin_plaster" else 1.0, "photo_color": Pictures.of("res://assets/town/plastered_wall_color.jpg"), "photo_surface": Pictures.of("res://assets/town/plastered_wall_surface.png"), "brick_photo": true, "stone_texture": Pictures.of("res://assets/town/brick_wall_001_color.jpg"), "photo_mean": PHOTO_MEAN.get_meta("brick_wall_001"), "pattern": PLASTER, "col_a": Color(0.74, 0.69, 0.6), "col_b": Color(0.6, 0.57, 0.5), "col_c": COMMON_BRICK, "col_d": Color(0.45, 0.42, 0.37), "rough": 0.92, "bump": 1.2, "grime": 0.7}
+		"room_plaster":
+			# a lived-in room's walls: the same plaster kept dry and painted, so
+			# none of what the weather does to a render (damp, salts, moss,
+			# patches of cement, brick laid bare); scuffed a little low down
+			var rp := of("plaster")
+			rp["masonry"] = 0.0
+			rp["salts"] = 0.0
+			rp["patches"] = 0.0
+			rp["plaster_loss"] = -0.5
+			rp["grime"] = 0.3
+			rp["bump"] = 0.6
+			rp["snow_hold"] = 0.0
+			return rp
+		"furniture":
+			# planed, stained and waxed, where "wood" is boards out in the rain; its
+			# grain runs upright, as a wardrobe's doors have it
+			return {"pattern": WOOD, "col_a": Color(0.42, 0.28, 0.17), "col_b": Color(0.33, 0.21, 0.12), "scale": 1.0, "rough": 0.5, "bump": 0.15, "grime": 0.0, "snow_hold": 0.0, "grain_horizontal": true}
 		"ruin_brick", "ruin_brick_z":
 			# a ruin's broken brick (Structure._ruin_crown), laid on the brick
 			# wall's photograph's joints: its beds and broken ends drawn from

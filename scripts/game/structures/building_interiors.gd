@@ -78,7 +78,7 @@ static func choose(length: float, rng: RandomNumberGenerator) -> Dictionary:
 		kind = &"desk"
 		w = 1.0
 		d = 0.55
-	return {"kind": kind, "x": slide * maxf(0.0, room - w) * 0.5, "w": w, "d": d, "wood": wood}
+	return {"kind": kind, "x": slide * maxf(0.0, room - w) * 0.5, "w": w, "d": d, "furniture": wood}
 
 
 ## A wardrobe: its body on a plinth under a cornice, two doors with their
@@ -87,11 +87,11 @@ static func wardrobe(k: BuildingKit, x: float, wood: Color, rng: RandomNumberGen
 	var w := 1.05
 	var d := 0.58
 	var h := 1.95
-	k.box(Vector3(w, h - 0.08, d), Vector3(x, FLOOR + 0.08 + (h - 0.08) * 0.5, d * 0.5), "wood", wood)
-	k.box(Vector3(w - 0.06, 0.08, d - 0.04), Vector3(x, FLOOR + 0.04, d * 0.5 - 0.02), "wood_dark", wood.darkened(0.3))
-	k.box(Vector3(w + 0.06, 0.06, d + 0.04), Vector3(x, FLOOR + h + 0.03, d * 0.5 + 0.01), "wood", wood.darkened(0.12))
+	k.box(Vector3(w, h - 0.08, d), Vector3(x, FLOOR + 0.08 + (h - 0.08) * 0.5, d * 0.5), "furniture", wood)
+	k.box(Vector3(w - 0.06, 0.08, d - 0.04), Vector3(x, FLOOR + 0.04, d * 0.5 - 0.02), "furniture", wood.darkened(0.3))
+	k.box(Vector3(w + 0.06, 0.06, d + 0.04), Vector3(x, FLOOR + h + 0.03, d * 0.5 + 0.01), "furniture", wood.darkened(0.12))
 	for s: float in [-1.0, 1.0]:
-		k.plate(Vector3(w * 0.5 - 0.04, h - 0.26, 0.015), Vector3(x + s * w * 0.25, FLOOR + 0.12 + (h - 0.26) * 0.5, d + 0.008), "wood", wood.lightened(0.06))
+		k.plate(Vector3(w * 0.5 - 0.04, h - 0.26, 0.015), Vector3(x + s * w * 0.25, FLOOR + 0.12 + (h - 0.26) * 0.5, d + 0.008), "furniture", wood.lightened(0.06))
 		k.bar(Vector3(x + s * 0.05, FLOOR + 1.0, d + 0.025), Vector3(x + s * 0.05, FLOOR + 1.16, d + 0.025), 0.015, 0.015, "metal_dark", BRASS, false)
 	if rng.randf() < 0.35:
 		k.box(Vector3(0.62, 0.2, 0.42), Vector3(x + rng.randf_range(-0.15, 0.15), FLOOR + h + 0.16, d * 0.5), "canvas", [Color(0.36, 0.25, 0.17), Color(0.22, 0.25, 0.3), Color(0.45, 0.16, 0.12)][rng.randi() % 3])
@@ -103,13 +103,13 @@ static func bookcase(k: BuildingKit, x: float, wood: Color, rng: RandomNumberGen
 	var w := 0.9
 	var d := 0.3
 	var h := 1.85
-	k.plate(Vector3(w, h, 0.02), Vector3(x, FLOOR + h * 0.5, 0.01), "wood", wood.darkened(0.2))
+	k.plate(Vector3(w, h, 0.02), Vector3(x, FLOOR + h * 0.5, 0.01), "furniture", wood.darkened(0.2))
 	for s: float in [-1.0, 1.0]:
-		k.box(Vector3(0.03, h, d), Vector3(x + s * (w * 0.5 - 0.015), FLOOR + h * 0.5, d * 0.5), "wood", wood)
+		k.box(Vector3(0.03, h, d), Vector3(x + s * (w * 0.5 - 0.015), FLOOR + h * 0.5, d * 0.5), "furniture", wood)
 	var shelves := 5
 	for i in shelves + 1:
 		var y := FLOOR + 0.06 + i * (h - 0.09) / shelves
-		k.box(Vector3(w - 0.06, 0.025, d - 0.02), Vector3(x, y, d * 0.5), "wood", wood)
+		k.box(Vector3(w - 0.06, 0.025, d - 0.02), Vector3(x, y, d * 0.5), "furniture", wood)
 		if i == shelves:
 			break
 		# (in runs, a set or a shelf-full of one kind together, gaps between)
@@ -118,7 +118,7 @@ static func bookcase(k: BuildingKit, x: float, wood: Color, rng: RandomNumberGen
 			var bw := minf(rng.randf_range(0.1, 0.3), x + w * 0.5 - 0.04 - bx)
 			var bh := rng.randf_range(0.18, 0.28)
 			var col: Color = BuildingFurnishings.BOOKS[rng.randi() % BuildingFurnishings.BOOKS.size()]
-			k.block(Vector3(bw, bh, rng.randf_range(0.17, 0.22)), Vector3(bx + bw * 0.5, y + 0.0125 + bh * 0.5, d * 0.5), "paint", col.darkened(rng.randf_range(0.0, 0.25)), Vector3.ZERO, false)
+			BuildingFurnishings.books(k, Vector3(bw, bh, rng.randf_range(0.17, 0.22)), Vector3(bx + bw * 0.5, y + 0.0125, d * 0.5), col.darkened(rng.randf_range(0.0, 0.25)), rng.randi())
 			bx += bw + rng.randf_range(0.005, 0.08)
 
 
@@ -127,12 +127,12 @@ static func dresser(k: BuildingKit, x: float, wood: Color, rng: RandomNumberGene
 	var w := 1.2
 	var d := 0.46
 	var h := 0.82
-	k.box(Vector3(w, h - 0.03, d), Vector3(x, FLOOR + (h - 0.03) * 0.5, d * 0.5), "wood", wood)
-	k.box(Vector3(w + 0.04, 0.03, d + 0.03), Vector3(x, FLOOR + h - 0.015, d * 0.5 + 0.01), "wood", wood.darkened(0.15))
+	k.box(Vector3(w, h - 0.03, d), Vector3(x, FLOOR + (h - 0.03) * 0.5, d * 0.5), "furniture", wood)
+	k.box(Vector3(w + 0.04, 0.03, d + 0.03), Vector3(x, FLOOR + h - 0.015, d * 0.5 + 0.01), "furniture", wood.darkened(0.15))
 	for row in 3:
 		for col in 2:
 			var c := Vector3(x + (col - 0.5) * (w * 0.5), FLOOR + 0.13 + row * 0.22, d + 0.006)
-			k.plate(Vector3(w * 0.5 - 0.05, 0.18, 0.012), c, "wood", wood.lightened(0.05))
+			k.plate(Vector3(w * 0.5 - 0.05, 0.18, 0.012), c, "furniture", wood.lightened(0.05))
 			k.plate(Vector3(0.1, 0.018, 0.02), c + Vector3(0, 0.02, 0.012), "metal_dark", BRASS, Vector3.ZERO, false)
 	var top := FLOOR + h
 	if rng.randf() < 0.5:
@@ -163,7 +163,7 @@ static func settee(k: BuildingKit, x: float, w: float, cloth: Color, rng: Random
 	var arm := 0.14
 	k.box(Vector3(w, 0.26, d - 0.06), Vector3(x, FLOOR + 0.1 + 0.13, d * 0.5 + 0.03), "canvas", cloth.darkened(0.12))
 	for s: float in [-1.0, 1.0]:
-		k.bar(Vector3(x + s * (w * 0.5 - 0.08), FLOOR, d - 0.08), Vector3(x + s * (w * 0.5 - 0.08), FLOOR + 0.1, d - 0.08), 0.04, 0.04, "wood_dark", Color(0.2, 0.14, 0.09), false)
+		k.bar(Vector3(x + s * (w * 0.5 - 0.08), FLOOR, d - 0.08), Vector3(x + s * (w * 0.5 - 0.08), FLOOR + 0.1, d - 0.08), 0.04, 0.04, "furniture", Color(0.2, 0.14, 0.09), false)
 		k.box(Vector3(arm, 0.56, d), Vector3(x + s * (w * 0.5 - arm * 0.5), FLOOR + 0.1 + 0.28, d * 0.5), "canvas", cloth)
 	var seats := 3 if w > 1.6 else 2
 	var sw := (w - arm * 2.0) / seats
@@ -193,7 +193,7 @@ static func kitchen(k: BuildingKit, x: float, w: float, col: Color, rng: RandomN
 		var dx := rx - run * 0.5 + (i + 0.5) * run / doors
 		k.plate(Vector3(run / doors - 0.03, h - 0.18, 0.015), Vector3(dx, FLOOR + 0.1 + (h - 0.18) * 0.5, d + 0.008), "paint", col.lightened(0.06))
 		k.bar(Vector3(dx - 0.1, FLOOR + h - 0.14, d + 0.025), Vector3(dx + 0.1, FLOOR + h - 0.14, d + 0.025), 0.012, 0.012, "metal_dark", Color(0.65, 0.65, 0.63), false)
-	k.box(Vector3(w + 0.02, 0.04, d + 0.04), Vector3(x, FLOOR + h + 0.02, d * 0.5 + 0.02), "wood", Color(0.5, 0.36, 0.22))
+	k.box(Vector3(w + 0.02, 0.04, d + 0.04), Vector3(x, FLOOR + h + 0.02, d * 0.5 + 0.02), "furniture", Color(0.5, 0.36, 0.22))
 	# the sink: a steel bowl let into the top, its tap
 	var sx := rx + rng.randf_range(-0.15, 0.15) * maxf(0.0, run - 0.6)
 	k.plate(Vector3(0.52, 0.006, 0.4), Vector3(sx, FLOOR + h + 0.043, d * 0.5), "steel", Color(0.7, 0.7, 0.7))
@@ -227,12 +227,12 @@ static func desk(k: BuildingKit, x: float, wood: Color, rng: RandomNumberGenerat
 	var w := 1.0
 	var d := 0.55
 	var h := 0.74
-	k.box(Vector3(w, 0.035, d), Vector3(x, FLOOR + h - 0.018, d * 0.5), "wood", wood)
-	k.box(Vector3(0.38, h - 0.04, d - 0.04), Vector3(x + w * 0.5 - 0.21, FLOOR + (h - 0.04) * 0.5, d * 0.5), "wood", wood.darkened(0.08))
+	k.box(Vector3(w, 0.035, d), Vector3(x, FLOOR + h - 0.018, d * 0.5), "furniture", wood)
+	k.box(Vector3(0.38, h - 0.04, d - 0.04), Vector3(x + w * 0.5 - 0.21, FLOOR + (h - 0.04) * 0.5, d * 0.5), "furniture", wood.darkened(0.08))
 	for i in 3:
-		k.plate(Vector3(0.34, 0.18, 0.012), Vector3(x + w * 0.5 - 0.21, FLOOR + 0.13 + i * 0.22, d + 0.006), "wood", wood.lightened(0.06))
+		k.plate(Vector3(0.34, 0.18, 0.012), Vector3(x + w * 0.5 - 0.21, FLOOR + 0.13 + i * 0.22, d + 0.006), "furniture", wood.lightened(0.06))
 	for z: float in [0.04, d - 0.04]:
-		k.bar(Vector3(x - w * 0.5 + 0.04, FLOOR, z), Vector3(x - w * 0.5 + 0.04, FLOOR + h - 0.035, z), 0.04, 0.04, "wood", wood, false)
+		k.bar(Vector3(x - w * 0.5 + 0.04, FLOOR, z), Vector3(x - w * 0.5 + 0.04, FLOOR + h - 0.035, z), 0.04, 0.04, "furniture", wood, false)
 	chair(k, Vector3(x - 0.12, FLOOR, d - 0.12), PI, wood.darkened(0.1))
 	k.plate(Vector3(0.3, 0.004, 0.22), Vector3(x - 0.15, FLOOR + h + 0.002, d * 0.5), "paint", Color(0.92, 0.9, 0.84), Vector3(0, rng.randf_range(-0.4, 0.4), 0), false)
 	k.cyl(0.06, 0.07, 0.03, Vector3(x + 0.32, FLOOR + h + 0.015, 0.12), "metal_dark", Color(0.2, 0.3, 0.22), Vector3.ZERO, 8, false)
@@ -251,7 +251,7 @@ static func chair(k: BuildingKit, p: Vector3, yaw: float, col: Color, fallen := 
 			for lz: float in [0.03, 0.37]:
 				pieces.append(BuildingKit.piece(Vector3(0.035, 0.42, 0.035), Vector3(lx, 0.21, lz)))
 			pieces.append(BuildingKit.piece(Vector3(0.035, 0.46, 0.035), Vector3(lx, 0.69, 0.01)))
-		return pieces), "wood", Transform3D.IDENTITY, col, false)
+		return pieces), "furniture", Transform3D.IDENTITY, col, false)
 
 
 ## Where the table stands in a room `size`, and how it's turned.
@@ -274,7 +274,7 @@ static func table(k: BuildingKit, size: Vector3, wood: Color, rng: RandomNumberG
 		for sx: float in [-1.0, 1.0]:
 			for sz: float in [-1.0, 1.0]:
 				pieces.append(BuildingKit.piece(Vector3(0.055, h - 0.04, 0.055), Vector3(sx * (length * 0.5 - 0.06), (h - 0.04) * 0.5, sz * (width * 0.5 - 0.06))))
-		return pieces), "wood", Transform3D.IDENTITY, wood)
+		return pieces), "furniture", Transform3D.IDENTITY, wood)
 	if rng.randf() < 0.5:
 		t.box(Vector3(length * 0.72, 0.006, width + 0.08), Vector3(0, h + 0.003, 0), "canvas", [Color(0.88, 0.86, 0.8), Color(0.62, 0.2, 0.16), Color(0.32, 0.42, 0.56)][rng.randi() % 3], Vector3.ZERO, false)
 	for i in rng.randi_range(1, 3):

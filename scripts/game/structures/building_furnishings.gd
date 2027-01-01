@@ -18,8 +18,8 @@ const NETS := Color(0.86, 0.85, 0.8)
 ## Inside walls: distemper and paint in the colours people chose.
 const INTERIORS := [Color(0.85, 0.8, 0.66), Color(0.72, 0.78, 0.68), Color(0.7, 0.76, 0.82), Color(0.84, 0.72, 0.66),
 	Color(0.88, 0.86, 0.8), Color(0.8, 0.74, 0.56)]
-const BOOKS := [Color(0.5, 0.16, 0.12), Color(0.18, 0.28, 0.45), Color(0.2, 0.36, 0.24), Color(0.72, 0.6, 0.3),
-	Color(0.35, 0.22, 0.14), Color(0.6, 0.58, 0.52)]
+const BOOKS := [Color(0.36, 0.15, 0.12), Color(0.17, 0.22, 0.32), Color(0.19, 0.27, 0.2), Color(0.52, 0.44, 0.28),
+	Color(0.3, 0.2, 0.14), Color(0.55, 0.52, 0.46)]
 
 
 # --- windows ---------------------------------------------------------------------------
@@ -145,16 +145,53 @@ static func panels(area: Rect2, gaps: Array) -> Array[Rect2]:
 	return out
 
 
-## A radiator under a window, `w` wide, standing just off the wall.
+## A radiator under a window, `w` wide, hung just off the wall: a pressed steel
+## panel, fluted down its face, its grille along the top, a valve at one end
+## and the pipes down into the floor.
 static func radiator(k: BuildingKit, x: float, w: float) -> void:
+	var at := Transform3D(Basis.IDENTITY, Vector3(x, 0, 0))
 	k.part(BuildingKit.shape("radiator|%.2f" % w, func() -> Array:
-		var out: Array = []
-		var n := maxi(4, int(w / 0.16))
+		return [
+			[BuildingKit.fluted(w - 0.05, 0.46, maxi(6, roundi(w / 0.075)), 0.012), Mats.place(Vector3(0, 0.44, 0.1))],
+			BuildingKit.piece(Vector3(w - 0.05, 0.46, 0.05), Vector3(0, 0.44, 0.07)),
+			# (the rolled edge round it, a thumb's width proud)
+			BuildingKit.piece(Vector3(w, 0.035, 0.07), Vector3(0, 0.685, 0.075), Vector3.ZERO, true),
+			BuildingKit.piece(Vector3(w, 0.03, 0.065), Vector3(0, 0.2, 0.075)),
+			BuildingKit.piece(Vector3(0.025, 0.47, 0.065), Vector3(-w * 0.5 + 0.0125, 0.44, 0.075)),
+			BuildingKit.piece(Vector3(0.025, 0.47, 0.065), Vector3(w * 0.5 - 0.0125, 0.44, 0.075)),
+			[Res.cyl(0.011, 0.011, 0.24, 6), Mats.place(Vector3(-w * 0.5 - 0.035, 0.12, 0.075))],
+			[Res.cyl(0.011, 0.011, 0.24, 6), Mats.place(Vector3(w * 0.5 + 0.035, 0.12, 0.075))],
+			[Res.cyl(0.011, 0.011, 0.06, 6), Mats.place(Vector3(-w * 0.5 - 0.01, 0.23, 0.075), Vector3(0, 0, PI * 0.5))],
+		]), "paint", at, Color(0.88, 0.87, 0.83), false)
+	k.part(BuildingKit.shape("radiator|dark|%.2f" % w, func() -> Array:
+		return [
+			BuildingKit.piece(Vector3(w - 0.08, 0.002, 0.03), Vector3(0, 0.7035, 0.075)),
+			[Res.cyl(0.019, 0.022, 0.06, 8), Mats.place(Vector3(w * 0.5 + 0.035, 0.27, 0.075))],
+		]), "plain_dark", at, Color(0.16, 0.16, 0.16), false)
+
+
+## Books side by side on a shelf, filling `size` (the run's width, its tallest
+## book, how deep they are) from `p`, the middle of its foot: each its own
+## height and thickness, standing a little in or out of line.
+static func books(k: BuildingKit, size: Vector3, p: Vector3, col: Color, which: int) -> void:
+	var n := clampi(roundi(size.x / 0.034), 2, 9)
+	var mesh := BuildingKit.shape("books|%d|%d" % [n, which % 3], func() -> Array:
+		var rng := RandomNumberGenerator.new()
+		rng.seed = n * 31 + which % 3
+		var edges: Array[float] = [-0.5]
+		var wide := 0.0
 		for i in n:
-			out.append(BuildingKit.piece(Vector3(w / n * 0.7, 0.52, 0.07), Vector3(-w * 0.5 + (i + 0.5) * w / n, 0.44, 0.06)))
-		out.append(BuildingKit.piece(Vector3(w, 0.03, 0.03), Vector3(0, 0.69, 0.06)))
-		out.append(BuildingKit.piece(Vector3(w, 0.03, 0.03), Vector3(0, 0.19, 0.06)))
-		return out), "paint", Transform3D(Basis.IDENTITY, Vector3(x, 0, 0)), Color(0.88, 0.87, 0.83))
+			wide += rng.randf_range(0.6, 1.4)
+			edges.append(wide)
+		var out: Array = []
+		for i in n:
+			var x0 := -0.5 + (edges[i] / wide if i > 0 else 0.0)
+			var x1 := -0.5 + edges[i + 1] / wide
+			var tall := rng.randf_range(0.78, 1.0)
+			var deep := rng.randf_range(0.88, 1.0)
+			out.append([BuildingKit.plain(Vector3.ONE), Mats.place(Vector3((x0 + x1) * 0.5, tall * 0.5, deep * 0.5), Vector3.ZERO, Vector3((x1 - x0) * 0.9, tall, deep))])
+		return out)
+	k.part(mesh, "paint", Mats.place(p - Vector3(0, 0, size.z * 0.5), Vector3.ZERO, size), col, false)
 
 
 ## Something on a plain stretch of wall: a picture or two, a mirror, a clock,
@@ -190,7 +227,7 @@ static func picture(k: BuildingKit, c: Vector3, size: Vector2, col: Color) -> vo
 ## A shelf `w` long on brackets with its books along it, its top at `c.y`
 ## (kept above a standing man's head).
 static func shelf(k: BuildingKit, c: Vector3, w: float) -> void:
-	k.plate(Vector3(w, 0.03, 0.24), c + Vector3(0, -0.015, 0.12), "wood", Color(0.46, 0.34, 0.2), Vector3.ZERO, true)
+	k.plate(Vector3(w, 0.03, 0.24), c + Vector3(0, -0.015, 0.12), "furniture", Color(0.46, 0.34, 0.2), Vector3.ZERO, true)
 	for sx: float in [-1.0, 1.0]:
 		k.plate(Vector3(0.025, 0.16, 0.18), c + Vector3(sx * w * 0.38, -0.11, 0.09), "metal_dark", Color(0.2, 0.2, 0.19))
 	# the books in runs of a binding each (a set, a shelf of paperbacks), with
@@ -202,7 +239,7 @@ static func shelf(k: BuildingKit, c: Vector3, w: float) -> void:
 		if k.rng.randf() < 0.2:
 			x += 0.12
 			continue
-		k.plate(Vector3(bw, bh, k.rng.randf_range(0.14, 0.2)), c + Vector3(x + bw * 0.5, bh * 0.5, 0.1), "paint", BOOKS[k.rng.randi() % BOOKS.size()])
+		books(k, Vector3(bw, bh, k.rng.randf_range(0.14, 0.2)), c + Vector3(x + bw * 0.5, 0, 0.1), BOOKS[k.rng.randi() % BOOKS.size()], k.rng.randi())
 		x += bw + 0.012
 
 
