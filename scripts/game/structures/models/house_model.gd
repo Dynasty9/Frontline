@@ -135,7 +135,7 @@ static func walls(job: StructureModelJob) -> void:
 			# the higher the more; nothing hangs on it any more)
 			room.soot = 0.88
 		else:
-			BuildingFurnishings.lining(room, wall_len, 3.0, gaps, paint, "plaster")
+			BuildingFurnishings.lining(room, wall_len, 3.0, gaps, paint, "room_plaster")
 		match house.variant:
 			0:
 				# what stands against a wall with no window or door in it (a
