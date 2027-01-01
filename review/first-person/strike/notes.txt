@@ -1,0 +1,19 @@
+Two rifle butt blows, commit 6defaac0b, Cinematic, 1600x900. strike.webm is seconds 21 to 27 of the take; strike-NN.jpg is the frame at second NN.
+GPU ms a frame, standing with the M4 at the line-up: 24.48.
+
+[strike2]
+python3 tools/launch.py film --timeout 1800 --engine=--write-movie --engine=build/fp/strike2.avi --engine=--fixed-fps --engine=60 -- --scenario=lineup --seed=3 --play --drop=0,20 --nohud --pilot-view=Eyes "--pilot-track=at:0/at:22,melee:1/at:22.3/at:25,melee:1/at:25.3/at:60" --quit-after=28.4
+
+[gpulineup]
+python3 tools/launch.py film --timeout 900 -- --scenario=lineup --seed=3 --play --drop=0\,20 --pilot-view=Eyes --nohud --pilot-track=at:0\,aim:0/at:60\,aim:0 --gpu-bench=r2-stride/gpulineup.json --gpu-bench-at=20 --gpu-bench-only=ssao
+
+sha256
+4ee6f7b7acf6b6c39b7be527c484723a0b92af95efb18eca0c6648240604b35c  second-blow-sheet.jpg
+1b2174cb7ec6aeb77e41372c60dd5f677619ac508ef4ce600ce6c7e19bf6e802  strike-21.jpg
+8306dde720e7c0d83e280bf0da498ff4ec8aa6e884c785f3dfdd890cc642045b  strike-22.jpg
+f0c404410ec93fb2657c5c54bf6268b98f64899e9c9d6dfbc7cc3155db5b1e0d  strike-23.jpg
+e618f95080638ca80b58852c7b92649a208d31a7f98c0ecd88efc40c4924adf6  strike-24.jpg
+8e13eaaff9f8ba7e6a0600903bb2d1abd98fdb0284e3511adc6a1594745a1424  strike-25.jpg
+a6f64a6c06f037af70991a8b4c18faaf33794236eab7faea363f6ef4be2c2571  strike-26.jpg
+8164d4ce2ab321d2efb7370f3d23dc040e84ee8881f20ee769734d93e4d7a3fa  strike.jpg
+3c28a615ef9cb69bc90a84b423b575fc8c3b3f28914722cca0ee81105e605aa4  strike.webm
