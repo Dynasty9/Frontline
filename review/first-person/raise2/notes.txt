@@ -8,4 +8,11 @@ python3 tools/launch.py film --timeout 1800 --engine=--write-movie --engine=buil
 python3 tools/launch.py film --timeout 900 -- --scenario=towers --seed=1 --play --drop=20\,50 --pilot-view=Eyes --nohud --pilot-track=at:0\,aim:0/at:15.4\,aim:0\,pitch:0/at:16.6\,aim:-1.95\,pitch:-0.25/at:22\,aim:-1.95\,pitch:-0.25 --gpu-bench=r2-stride2/gpucanopy.json --gpu-bench-at=19 --gpu-bench-only=ssao
 
 sha256
-e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  -
+1e6ce74b957fcda8d9c872d0d95411d13d530f2e6191bc4168fbda5eb24bcf8d  letting-go-every-frame.jpg
+fb05992639b1986ad8b4f971fe477614d8d95bc502654b88056f118513d05623  lines-across-view.jpg
+2e65b4915a77e9c1aaff3074361bb16a36983333fcc0cf2f7054e336fe0ba953  lines-every-frame.jpg
+309aca91f25d605a134b7268e8bacd64d4a61de47dc28ada49692e9773addb75  parachute-on-ground.jpg
+29e3fd3fb36b5bf959ad4d1552a5e175896e48a7f1881a20d8c63b48795ba29a  raise.jpg
+f5df6cbcdda9cf70b0d932ad0cef65afda09913581a5053d6fb053c6ef137fa8  raise.webm
+5a0773d8313951b7f50a07f9c3e6daf16e1dc0c3a795cbc1144af333856c28ce  rifle-up-every-frame.jpg
+5327142c619bb3db3c9aa48f6efeb79810d01ed938aee78cd2a21df2d7e76f50  touchdown-every-frame.jpg
