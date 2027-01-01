@@ -261,6 +261,8 @@ func _render_callback(callback_type: int, render_data: RenderData) -> void:
 	elif need_src:
 		_run("copy", fg)
 	_run("composite", fg)
+	if TIMES:
+		rd.capture_timestamp("cine end")
 	rd.draw_command_end_label()
 	if not _said and OS.has_environment("FL_DEBUG_CINE") and (use_haze or not heat_haze):
 		_said = true
@@ -343,6 +345,8 @@ const PIPE_OF := {"blur_h": "blur", "blur_v": "blur", "streak_0": "streak", "str
 
 
 func _run(pass_name: String, groups: Vector2i, push := PackedByteArray()) -> void:
+	if TIMES:
+		rd.capture_timestamp("cine " + pass_name)
 	var pipe: RID = _pipes[PIPE_OF.get(pass_name, pass_name)]
 	var cl := rd.compute_list_begin()
 	rd.compute_list_bind_compute_pipeline(cl, pipe)
