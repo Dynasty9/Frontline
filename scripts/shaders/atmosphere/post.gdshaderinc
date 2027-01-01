@@ -1,6 +1,6 @@
 
 shader_type canvas_item;
-uniform sampler2D screen_tex : hint_screen_texture, filter_linear_mipmap;
+uniform sampler2D screen_tex : hint_screen_texture, filter_linear;
 uniform float vignette = 0.32;
 uniform float grain = 0.022;
 uniform float fringe = 0.0012;
