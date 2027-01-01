@@ -1,0 +1,17 @@
+Tank and M4 reload. Before is 91a6a8185, after is 58d743e81. Cinematic 1600x900, 0 script or shader errors.
+M4 sheet: every 1/12 s from 24.4 s.
+GPU ms a frame at the 3 m tank spot, two runs each: before 24.36 24.39, after 24.54 24.57.
+
+python3 tools/launch.py film --timeout 900 -- --scenario=marks --static --play --team=0 --seed=3 --drop-after=0.2 --pilot-view=Eyes --drop=9\,-2 --set=edge_pan:false --pilot-hold=aim:-1.57\,pitch:0\,throttle:0\,lift:0 --screenshot=r3-tank0/tank3m.png --shot-at=17 --shots=2 --shot-every=0.75 --quit-after=19.5
+
+python3 tools/launch.py film --timeout 900 -- --scenario=marks --static --play --team=0 --seed=3 --drop-after=0.2 --pilot-view=Eyes --drop=0\,-2 --set=edge_pan:false --pilot-hold=aim:-1.57\,pitch:0\,throttle:0\,lift:0 --screenshot=r3-tank0/tank12m.png --shot-at=17 --shots=2 --shot-every=0.75 --quit-after=19.5
+
+python3 tools/launch.py film --timeout 900 -- --scenario=marks --static --play --team=0 --seed=3 --drop-after=0.2 --pilot-view=Eyes --drop=9\,-2 --set=edge_pan:false --pilot-hold=aim:-1.57\,pitch:0\,throttle:0\,lift:0 --gpu-bench=r3-tank0/gputank.json --gpu-bench-at=18 --gpu-bench-only=ssao
+
+python3 tools/launch.py film --timeout 900 -- --scenario=marks --static --play --team=0 --seed=3 --drop-after=0.2 --pilot-view=Eyes --drop=9\,-2 --set=edge_pan:false --pilot-hold=aim:-1.57\,pitch:0\,throttle:0\,lift:0 --screenshot=r3-tank1/tank3m.png --shot-at=17 --shots=2 --shot-every=0.75 --quit-after=19.5
+
+python3 tools/launch.py film --timeout 900 -- --scenario=marks --static --play --team=0 --seed=3 --drop-after=0.2 --pilot-view=Eyes --drop=0\,-2 --set=edge_pan:false --pilot-hold=aim:-1.57\,pitch:0\,throttle:0\,lift:0 --screenshot=r3-tank1/tank12m.png --shot-at=17 --shots=2 --shot-every=0.75 --quit-after=19.5
+
+python3 tools/launch.py film --timeout 900 -- --scenario=marks --static --play --team=0 --seed=3 --drop-after=0.2 --pilot-view=Eyes --drop=9\,-2 --set=edge_pan:false --pilot-hold=aim:-1.57\,pitch:0\,throttle:0\,lift:0 --gpu-bench=r3-tank1/gputank.json --gpu-bench-at=18 --gpu-bench-only=ssao
+
+python3 tools/launch.py film --timeout 1800 --engine=--write-movie --engine=build/fp/tank-m4.avi --engine=--fixed-fps --engine=60 -- --scenario=hidden --static --mood=golden --play --team=0 --seed=3 --drop-after=0.2 --drop=24,-79 --nohud --pilot-view=Eyes "--pilot-track=at:1,aim:3.14/at:17,aim:3.14,fire:1/at:20.25,aim:3.14/at:23.3,aim:3.14,fire:1/at:23.6,aim:3.14/at:24.4,aim:3.14,missile:1/at:24.6,aim:3.14/at:27.2,aim:3.14,look:1/at:27.4,aim:3.14/at:33,aim:3.14" --quit-after=27.2
