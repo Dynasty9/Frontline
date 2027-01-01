@@ -950,7 +950,8 @@ two minutes, a FOB taking damage (with the key that jumps there).
   the flat-roofed houses, by a caged steel ladder up the back wall. Each holds four men, one at the middle of each
   side facing out, and belongs to whichever side gets there first: the other side can't climb it while they hold
   it. A man goes up the stairs inside the stone or up the ladder in plain view (about 1.4 m a second), and comes
-  down the same way when he's given somewhere else to be. Up there his eyes are where he stands, so he sees and
+  down the same way when he's given somewhere else to be. On a ladder in first person your weapon
+  is slung and your gloves go hand over hand on its real rungs (`scripts/game/player/ladder_hands.gd`). Up there his eyes are where he stands, so he sees and
   shoots over the hedges, walls and roofs that hide the ground, and sees further: 56 m plus 3.6 m for every
   metre of height, to 130 m (the clock tower's gallery, 16 m up, about 115 m). The parapet covers him to the
   waist. If the tower is brought down he comes down with it, hurt. Right-click a tower with a squad to send men

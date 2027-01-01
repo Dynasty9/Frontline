@@ -128,6 +128,39 @@ static func _foot_local(st: Structure) -> Vector3:
 	return Vector3.ZERO
 
 
+## The water tower's ladder up its +x leg and the radar mast's up its -z face:
+## [the middle of its foot, of its head, how many rungs between].
+const WATER_LADDER := [Vector3(2.7, 0.6, 0.2), Vector3(2.6, 9.4, 0.2), 28]
+const RADAR_LADDER := [Vector3(0, 0.3, -(RADAR_FOOT + 0.12)), Vector3(0, RADAR_DECK + 0.05, -(RADAR_HEAD + 0.12)), 38]
+## The roof ladder's rungs: how far apart, and how far off the wall (m).
+const ROOF_RUNG := 0.3
+const ROOF_LADDER_OFF := 0.38
+
+
+## The rungs of its ladder, in the world: [the lowest one's middle, its x along
+## the rung to the right of a man facing it and its z out towards him; from
+## each to the next one up; how many]. Empty: it has stairs.
+static func rungs(st: Structure) -> Array:
+	var lowest := Vector3.ZERO
+	var step := Vector3(0, ROOF_RUNG, 0)
+	var count := 0
+	var out := Vector3.BACK
+	match st.skind:
+		StructureKind.WATER_TOWER, StructureKind.RADAR:
+			var l: Array = WATER_LADDER if st.skind == StructureKind.WATER_TOWER else RADAR_LADDER
+			count = l[2]
+			step = ((l[1] as Vector3) - (l[0] as Vector3)) / count
+			lowest = l[0] + step * 0.5
+			out = Vector3.RIGHT if st.skind == StructureKind.WATER_TOWER else Vector3.FORWARD
+		StructureKind.ROOF_LADDER:
+			lowest = Vector3(roof_ladder_x(st), ROOF_RUNG, st.size.z * 0.5 + ROOF_LADDER_OFF)
+			count = int((floor_h(st) + 0.75 + 0.35) / ROOF_RUNG)
+		_:
+			return []
+	var b := Basis(Vector3.UP, st.yaw)
+	return [Transform3D(b * Basis(Vector3.UP.cross(out), Vector3.UP, out), st.position + b * lowest), b * step, count]
+
+
 ## Where a man stands to start up it (and comes out at the bottom), on the ground.
 static func foot(st: Structure) -> Vector3:
 	var p := st.position + Basis(Vector3.UP, st.yaw) * _foot_local(st)

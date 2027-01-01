@@ -69,9 +69,9 @@ static func wall_ladder(k: BuildingKit, top: float, over: float, rng: RandomNumb
 		while y < top:
 			k.bar(Vector3(sx, y, off), Vector3(sx, y, 0.0), 0.04, 0.04, "steel", col, false)
 			y += 1.8
-	var rungs := int(head / 0.3)
+	var rungs := int(head / Vantage.ROOF_RUNG)  # (Vantage.rungs says where they are)
 	for i in rungs:
-		var y := 0.3 + i * 0.3
+		var y := Vantage.ROOF_RUNG * (i + 1)
 		k.rod(Vector3(-0.22, y, off), Vector3(0.22, y, off), 0.014, "steel", col, 5, false)
 	# the cage: hoops and the straps that tie them, out from the rails
 	var c0 := 2.4

@@ -143,7 +143,8 @@ def barrel():
 
 def sights():
     top = B + 0.0191
-    # behind, a ring on a leaf between two wings; ahead, a post with an orange face between two more
+    # behind, a ring on a leaf between two wings; ahead, a post with an orange face
+    # between two lower ones: only its tip stands up against the man he aims at
     side("ring_base", [(0.0060, top - 0.0004), (0.0060, top + 0.0060), (0.0100, top + 0.0082), (0.0360, top + 0.0082), (0.0420, top + 0.0040), (0.0420, top - 0.0004)], 0.0180, "sight", bevel=0.0010)
     ring = turned("ring", [(0.0190, 0.0050), (0.0190, 0.0062), (0.0198, 0.0070), (0.0222, 0.0070), (0.0230, 0.0062), (0.0230, 0.0050)], "sight", y=SIGHT, sides=48)
     cut(ring, turned("ring_hole", [(0.01, 0.0052), (0.03, 0.0052)], "sight", y=SIGHT, sides=48))
@@ -157,10 +158,10 @@ def sights():
     f = 0.6120
     front("post_band", [(x, y) for x, y in circle(0, B, 0.0128, 32)], f - 0.0130, f + 0.0100, "steel", bevel=0.0010)
     side("post_base", [(f - 0.0140, B + 0.0100), (f - 0.0120, B + 0.0190), (f + 0.0080, B + 0.0190), (f + 0.0110, B + 0.0100)], 0.0150, "steel", bevel=0.0012)
-    side("post", [(f - 0.0060, B + 0.0170), (f - 0.0050, SIGHT), (f - 0.0020, SIGHT), (f + 0.0060, B + 0.0170)], 0.0026, "steel", bevel=0.0002, steps=1)
-    side("post_face", [(f - 0.00605, SIGHT - 0.0095), (f - 0.0053, SIGHT - 0.0006), (f - 0.0049, SIGHT - 0.0006), (f - 0.0056, SIGHT - 0.0095)], 0.0023, "orange")
+    side("post", [(f - 0.0060, B + 0.0170), (f - 0.0050, SIGHT), (f - 0.0020, SIGHT), (f + 0.0060, B + 0.0170)], 0.0022, "steel", bevel=0.0002, steps=1)
+    side("post_face", [(f - 0.00605, SIGHT - 0.0095), (f - 0.0053, SIGHT - 0.0006), (f - 0.0049, SIGHT - 0.0006), (f - 0.0056, SIGHT - 0.0095)], 0.0019, "orange")
     for s in (-1, 1):
-        ear = side("ear", [(f - 0.0110, B + 0.0170), (f - 0.0080, SIGHT + 0.0020), (f - 0.0040, SIGHT + 0.0065), (f + 0.0030, SIGHT + 0.0065), (f + 0.0060, SIGHT + 0.0010), (f + 0.0080, B + 0.0170)], 0.0022, "steel", x=s * 0.0072, bevel=0.0007)
+        ear = side("ear", [(f - 0.0110, B + 0.0170), (f - 0.0080, SIGHT - 0.0105), (f - 0.0040, SIGHT - 0.0070), (f + 0.0030, SIGHT - 0.0070), (f + 0.0060, SIGHT - 0.0115), (f + 0.0080, B + 0.0170)], 0.0022, "steel", x=s * 0.0072, bevel=0.0007)
         ear.data.transform(Matrix.Translation((0, 0, B + 0.018)) @ Matrix.Rotation(math.radians(s * 7), 4, "Y") @ Matrix.Translation((0, 0, -B - 0.018)))
 
 

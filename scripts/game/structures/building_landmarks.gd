@@ -90,11 +90,11 @@ static func water_tower(k: BuildingKit, rng: RandomNumberGenerator) -> void:
 	k.part(Res.sphere(0.07, 8), "steel", Transform3D(Basis.IDENTITY, Vector3(0, rb + 1.42, 0)), paint.darkened(0.2), false)
 	k.box(Vector3(0.6, 0.1, 0.5), Vector3(1.1, rb + 0.45, 0), "paint", paint.darkened(0.12), Vector3(0, 0, -0.42), false)
 	# the ladder up the +x leg in its cage, and up the tank's side
-	var la: Vector3 = Vector3(foot, 0.6, 0.2)
-	var lb: Vector3 = Vector3(head + 0.9, top + 0.2, 0.2)
+	var la: Vector3 = Vantage.WATER_LADDER[0]
+	var lb: Vector3 = Vantage.WATER_LADDER[1]
 	for sz: float in [-0.22, 0.22]:
 		k.rod(la + Vector3(0, 0, sz), lb + Vector3(0, 0, sz), 0.02, "steel", paint, 4, false)
-	var rungs := 28
+	var rungs: int = Vantage.WATER_LADDER[2]
 	for i in rungs:
 		var p := la.lerp(lb, (i + 0.5) / rungs)
 		k.rod(p + Vector3(0, 0, -0.22), p + Vector3(0, 0, 0.22), 0.012, "steel", paint, 4, false)
@@ -236,11 +236,11 @@ static func radar_mast(k: BuildingKit, spin: BuildingKit, rng: RandomNumberGener
 		else:
 			BuildingRailing.lattice(k, a, b, 1.08, paint)
 	# the ladder up the -z face in its cage
-	var la := Vector3(0, 0.3, -(foot + 0.12))
-	var lb := Vector3(0, deck + 0.05, -(head + 0.12))
+	var la: Vector3 = Vantage.RADAR_LADDER[0]
+	var lb: Vector3 = Vantage.RADAR_LADDER[1]
 	for sx: float in [-0.22, 0.22]:
 		k.rod(la + Vector3(sx, 0, 0), lb + Vector3(sx, 0, 0), 0.02, "steel", paint, 4, false)
-	var rungs := 38
+	var rungs: int = Vantage.RADAR_LADDER[2]
 	for i in rungs:
 		var p := la.lerp(lb, (i + 0.5) / rungs)
 		k.rod(p + Vector3(-0.22, 0, 0), p + Vector3(0.22, 0, 0), 0.012, "steel", paint, 4, false)

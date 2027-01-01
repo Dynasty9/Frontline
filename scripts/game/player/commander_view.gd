@@ -98,6 +98,12 @@ var _was_throw := false
 var frag := HandGrenade.new()  # the grenade in his hand, as this computer reckons it
 var grenade_hands: GrenadeHands  # his hands on it (null in the browser's build)
 var chute_hands: ChuteHands  # and on his canopy's toggles, on the way down (null once he's landed)
+var ladder_hands: LadderHands  # and on a ladder's rungs (null till he first climbs one)
+var _ladder: Structure = null  # the tower whose ladder he's on
+var _test_used := false  # (test_hold's "use" is a press)
+var _ladder_t := 0.0  # and for how long (s)
+const LADDER_TURN := 0.45  # he turns to it as he takes hold (s)
+const LADDER_BACK := 0.16  # and hangs back from it at the length of his arms (m)
 var _was_over := false
 var _raised := 0  # whose weapon has come up for the first time (his eid): once for each man
 var _frag_doubt := 0.0  # how long the host has said there's none (s)
@@ -208,6 +214,10 @@ func leave() -> void:
 	if chute_hands:
 		chute_hands.queue_free()
 		chute_hands = null
+	if ladder_hands:
+		ladder_hands.queue_free()
+		ladder_hands = null
+	_ladder = null
 	if hands:
 		_long_hands.queue_free()
 		_side_hands.queue_free()
@@ -248,8 +258,10 @@ func _process(dt: float) -> void:
 	_was_chute = aloft
 	_follow(dt)
 	_read()
+	_find_ladder(dt)
 	_feel(dt)
 	_place(dt)
+	_climb_rungs(dt)
 	_point()
 	_tick_shock(dt)
 
@@ -294,6 +306,10 @@ func _read() -> void:
 			hands.lamp.visible = float(test_hold.light) > 0.5
 		if test_hold.has("look") and hands != null and hands.look_over != null and hands.look_over.at < 0.0 and hands.look_over.much <= 0.0:
 			look_over()
+		var using := float(test_hold.get("use", 0.0)) > 0.5
+		if using and not _test_used:
+			use_tower()
+		_test_used = using
 		for what: String in HandSignal.SIGNALS:
 			if float(test_hold.get(what, 0.0)) > 0.5 and hands != null and hands.signals.what == "":
 				tell(what)
@@ -432,9 +448,7 @@ func _unhandled_input(ev: InputEvent) -> void:
 			if seat != null:
 				pilot.request(seat)
 			else:
-				var tower := climbable()
-				if tower != null:
-					world.send_cmd({"t": "climb", "target": 0 if up_on(tower) else tower.eid})
+				use_tower()
 		"foot_view":
 			next_view()
 		"foot_crouch":
@@ -569,6 +583,13 @@ func climbable() -> Structure:
 	return null
 
 
+## Up the tower he stands at, or down from the one he's on.
+func use_tower() -> void:
+	var tower := climbable()
+	if tower != null:
+		world.send_cmd({"t": "climb", "target": 0 if up_on(tower) else tower.eid})
+
+
 ## Is he up (or on the way up) tower `st`? (What any computer can see: he's
 ## well off the ground over its footprint.)
 func up_on(st: Structure) -> bool:
@@ -700,7 +721,7 @@ func _feel(dt: float) -> void:
 	var down := c.has(PilotInput.FIRE)
 	_pull_t = Sidearm.PULL_KEPT if down and not _pulling else _pull_t - dt
 	_pulling = down
-	var pulled := _pull_t > 0.0 if w.has("semi") else down or _taps & PilotInput.FIRE != 0
+	var pulled := _ladder == null and (_pull_t > 0.0 if w.has("semi") else down or _taps & PilotInput.FIRE != 0)
 	if pulled and loaded and not w.is_empty() and not CommanderBody.in_air(s) and s.life == Soldier.Life.ALIVE:
 		while _shot_t <= 0.0 and _mag > 0:
 			_shot_t += Gunplay.interval(w)
@@ -735,12 +756,14 @@ func _feel(dt: float) -> void:
 		hands.visible = view_name() == EYES and not CommanderBody.in_air(s) and s.life == Soldier.Life.ALIVE and not scoped()
 		# a grenade in his hand: the rifle dropped out of the way till it's gone
 		var throwing := frag.busy() and (frag.step != HandGrenade.Step.AFTER or frag.t < HandGrenade.AFTER * 0.55)
+		# (and slung while he's on a ladder)
+		var away := throwing or _ladder != null
 		if _changing:
 			_swap(dt)
 			hands.visible = hands.visible or view_name() == EYES and not CommanderBody.in_air(s) and s.life == Soldier.Life.ALIVE
 		else:
-			hands.lowered = move_toward(hands.lowered, 1.0 if throwing else 0.0, dt * (8.0 if throwing else 4.0))
-			if throwing and hands.lowered >= 1.0 and grenade_hands != null:
+			hands.lowered = move_toward(hands.lowered, 1.0 if away else 0.0, dt * (8.0 if away else 4.0))
+			if hands.lowered >= 1.0 and (_ladder != null or throwing and grenade_hands != null):
 				hands.visible = false
 		if hands.visible and _raised != s.eid:
 			# his boots are on the ground: up it comes, and he makes it ready
@@ -767,6 +790,45 @@ func _feel(dt: float) -> void:
 			grenade_hands.dress(s.model.skinned)
 		grenade_hands.pose(dt, frag, step, stride, _turn)
 		grenade_hands.visible = grenade_hands.visible and view_name() == EYES
+
+
+## Is he on a ladder (Vantage.rungs), and whose?
+func _find_ladder(dt: float) -> void:
+	var on: Structure = null
+	if s.act == Soldier.Act.CLIMB and s.life == Soldier.Life.ALIVE:
+		on = _ladder if is_instance_valid(_ladder) and not _ladder.gone else climbable()
+	if on == null or not Vantage.ladder(on):
+		_ladder = null
+		return
+	if _ladder == null:
+		_ladder_t = 0.0
+	_ladder = on
+	_ladder_t += dt
+	if _ladder_t < LADDER_TURN:
+		var out := (Vantage.rungs(on)[0] as Transform3D).basis.z
+		var c := pilot.controls
+		var k := 1.0 - exp(-dt * 11.0)
+		c.aim_yaw = lerp_angle(c.aim_yaw, Defs.yaw_of(-out), k)
+		c.aim_pitch = lerpf(c.aim_pitch, 0.3, k)
+
+
+## His hands on its rungs, once his eyes are where they'll be this frame.
+func _climb_rungs(dt: float) -> void:
+	if _ladder == null:
+		if ladder_hands != null:
+			ladder_hands.pose(dt, Transform3D.IDENTITY)
+		return
+	if ladder_hands == null:
+		if not FirstPersonArms.has():
+			return
+		ladder_hands = LadderHands.make(s.team, s.model.skinned if s.model != null else null)
+		ladder_hands.grabbed.connect(Sfx.own_works.bind("own_plant"))
+		world.cam.cam.add_child(ladder_hands)
+	elif not ladder_hands.dressed and s.model != null and s.model.skinned != null:
+		ladder_hands.dress(s.model.skinned)
+	var rungs := Vantage.rungs(_ladder)
+	ladder_hands.pose(dt, world.cam.cam.global_transform, rungs[0], rungs[1], rungs[2])
+	ladder_hands.visible = ladder_hands.visible and view_name() == EYES
 
 
 const JUST_OUT := 66.0  # higher than this he's just left the aircraft (m)
@@ -1105,6 +1167,8 @@ func _place(_dt: float) -> void:
 		var right := Defs.flat(aim).normalized().cross(Vector3.UP)
 		var bob := stride * (1.0 - ads * 0.8)
 		eye += Vector3.DOWN * _knees + Vector3.UP * (sin(step * 2.0) * 0.028 * bob) + right * (sin(step) * 0.018 * bob)
+		if _ladder != null:
+			eye += (Vantage.rungs(_ladder)[0] as Transform3D).basis.z * LADDER_BACK * smoothstep(0.0, LADDER_TURN, _ladder_t)
 	if not inside:
 		eye.y = maxf(eye.y, world.ground_y(eye) + 0.25)
 	var basis := Basis.looking_at(aim, Vector3.UP)
