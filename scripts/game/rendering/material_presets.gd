@@ -48,7 +48,7 @@ const COMMON_BRICK := Color(0.45, 0.29, 0.235)
 ## (bake_scans.py's `plain`), and the middling colours of the
 ## scanned sandbag and stones.
 const SCAN_PLAIN := Color(0.62, 0.62, 0.62)
-const SCAN_SACK := Color(0.47, 0.393, 0.304)
+const SCAN_SACK := Color(0.433, 0.364, 0.275)
 const SCAN_STONE := Color(0.531, 0.512, 0.478)
 
 
@@ -448,10 +448,10 @@ static func of(kind: String) -> Dictionary:
 			return {"pattern": SCANNED, "col_a": SCAN_PLAIN, "photo_mean": SCAN_PLAIN, "rough": 0.9, "metal": 0.0, "bump": 0.0, "grime": 0.35,
 				"photo_color": Pictures.of("res://assets/scans/field_color.jpg"), "photo_surface": Pictures.of("res://assets/scans/field_surface.png")}
 		"scan_bag", "scan_sack":
-			# a scanned sandbag, its hessian brought to the cloth's own colour
+			# a filled sandbag (tools/sandbag.py), its hessian brought to the cloth's own colour
 			# (scan_bag: drawn as instances, each its own shade: SandbagWalls)
 			return {"pattern": SCANNED, "col_a": Color(0.5, 0.45, 0.33), "photo_mean": SCAN_SACK, "rough": 0.97, "metal": 0.0, "bump": 0.0, "grime": 0.45,
-				"photo_color": Pictures.of("res://assets/scans/field_color.jpg"), "photo_surface": Pictures.of("res://assets/scans/field_surface.png"), "use_vcolor": kind == "scan_bag"}
+				"photo_color": Pictures.of("res://assets/scans/sandbag_color.jpg"), "photo_surface": Pictures.of("res://assets/scans/sandbag_surface.webp"), "use_vcolor": kind == "scan_bag"}
 		"canvas_l":
 			return {"pattern": CANVAS, "col_a": Color(0.42, 0.4, 0.29), "col_b": Color(0.33, 0.31, 0.22), "scale": 4.0, "rough": 0.95, "bump": 0.6, "grime": 0.2, "local_space": true}
 		"suit":

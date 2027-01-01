@@ -19,6 +19,7 @@ caption = "A sprint with the M4 up across the chest, down into a slide, and up t
 - **So is the furniture.** You walk round the wardrobe, the table and the shop counter, not through them.
 - **See in, see out.** Close to a house, its windows show the real room and whoever is waiting in it. From inside you see the street.
 - **Your rifle in the right light.** Your hands and weapon dim in a room and brighten as you step out. They no longer turn black in the shade beside a house.
+- **Real sandbags.** Sandbag walls are filled, tied sacks with a woven cloth you can see up close.
 - **A compass you can read.** The strip at the top has larger letters for north, south and the rest. It fades out at the sides instead of ending in a hard line.
 - **Shops and churches sorted out.** Shops no longer have pews in them, nor churches a grocer's shelves.
 - **See the shotgun racked.** It swings across you as you haul the pump, and the red shell tumbles out whole.

@@ -1,17 +1,17 @@
 class_name SandbagWalls
 extends RefCounted
 ## Sandbag walls (Structure): the runs of filled sacks round an FOB, a gun pit
-## or a trench, laid course on course as one MultiMesh of a single scanned
+## or a trench, laid course on course as one MultiMesh of a single
 ## bag, each sack in its side's mix of cloth, dusty on top and earthy below.
 
 ## (one mesh for every wall, made the first time one is laid)
 static var _bag_mesh: ArrayMesh
 
 
-## A filled sandbag in a unit box (its length along x, the tied neck at +x): a
-## scanned one, for the "scan_sack" surface.
+## A filled sandbag in a unit box (its length along x, the tied neck at +x), hessian
+## blown full and pressed flat (tools/sandbag.py), for the "scan_sack" surface.
 static func pillow() -> ArrayMesh:
-	return BakedParts.of("res://assets/scans/field.res")["sandbag"]
+	return BakedParts.of("res://assets/scans/sandbag.res")["sandbag"]
 
 
 ## The bags each side fills, as [colour (against the bag cloth), share]: the
@@ -129,7 +129,9 @@ static func bag(owner: Structure, xf: Array[Transform3D], cols: Array[Color], p:
 	lp += Vector3(rng.randf_range(-0.03, 0.03), rng.randf_range(-0.012, 0.012), rng.randf_range(-0.025, 0.025))
 	var q := lp if along_x else Vector3(lp.z, lp.y, lp.x)
 	var yaw_v := (0.0 if along_x else PI / 2) + turn + rng.randf_range(-0.09, 0.09) + (PI if rng.randf() < 0.5 else 0.0)
-	var b := pb * Basis(Vector3.UP, yaw_v) * Basis(Vector3.RIGHT, rng.randf_range(-0.05, 0.05)) * Basis(Vector3.FORWARD, rng.randf_range(-0.04, 0.04))
+	# (every other one the other way up, by where it lies: two bags for one)
+	var over := PI if fposmod(lp.x * 977.0, 1.0) < 0.5 else 0.0
+	var b := pb * Basis(Vector3.UP, yaw_v) * Basis(Vector3.RIGHT, over + rng.randf_range(-0.05, 0.05)) * Basis(Vector3.FORWARD, rng.randf_range(-0.04, 0.04))
 	xf.append(Transform3D(b.scaled_local(sz), p.p + pb * q))
 	# the colour: mostly the wall's lot, bleached a little on top
 	var pick := lot
