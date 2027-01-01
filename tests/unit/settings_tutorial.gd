@@ -62,3 +62,10 @@ func test_a_saved_cinematic_filters_8x() -> void:
 	eq(int(_read("custom_16x.cfg").v.aniso), 4, "a custom setup keeps its 16x")
 	_write("cinematic_v5.cfg", {"preset": "cinematic", "aniso": 4, "cfg_version": 5})
 	eq(int(_read("cinematic_v5.cfg").v.aniso), 4, "a setup saved since is left alone")
+	for p: String in ["ultra", "cinematic"]:
+		_write("%s_v5.cfg" % p, {"preset": p, "ao_q": 3, "cfg_version": 5})
+		eq(int(_read("%s_v5.cfg" % p).v.ao_q), 2, "%s saved with ultra occlusion takes high" % p)
+	_write("custom_ao.cfg", {"preset": "custom", "ao_q": 3, "cfg_version": 5})
+	eq(int(_read("custom_ao.cfg").v.ao_q), 3, "a custom setup keeps its ultra occlusion")
+	_write("cinematic_v6.cfg", {"preset": "cinematic", "ao_q": 3, "cfg_version": 6})
+	eq(int(_read("cinematic_v6.cfg").v.ao_q), 3, "a setup saved since is left alone")
