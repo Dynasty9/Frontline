@@ -37,7 +37,7 @@ var _ms_t := 0.0
 var _trace_t := 0.0
 var _tf_t := 0.0
 var _trace_f: FileAccess = null
-var _book: ShaderBook = null  # (--shader-book: the materials found so far)
+var _book: Variant = null  # (--shader-book: the ShaderBook, which names game classes)
 var _book_next := 0.0
 
 
@@ -67,7 +67,7 @@ func _shader_book() -> void:
 	if _book_next < 0.0 or not lit or (_book != null and world.time < _book_next):
 		return
 	if _book == null:
-		_book = ShaderBook.new()
+		_book = load("res://scripts/test/shader_book.gd").new()
 		_book.named()
 		if world.atmo != null:
 			for shader: Shader in world.atmo.cached_ground_shaders():
