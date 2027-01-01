@@ -559,10 +559,14 @@ var _path_pending := false:
 		body.pending = v
 var _path_revision := 0
 ## where he last asked for a route from ground a building stands on (see
-## _plan_again), and the ground and danger as they were then
+## _plan_again), the ground and danger as they were then, and when
 var _walled_in_at := Vector3.INF
 var _walled_in_ground := -1
 var _walled_in_danger := -1
+var _walled_in_t := -INF
+## (walled in, the ground unchanged) How long he waits before asking again
+## only because his side's picture of the danger has moved on.
+const WALLED_IN_DANGER_WAIT := 10.0
 ## Marching in formation, his squad nudges his pace to keep his place: a
 ## little quicker when he's dropped behind it, a little slower when he's
 ## got ahead (see SquadMarch.follow_tick). It lapses unless renewed.
@@ -2528,17 +2532,25 @@ func _walked(r: int, dt: float, speed: float, look_for_door: bool) -> bool:
 ## can't take, and asking again each tick had the whole map searched for
 ## him several times a second, 5 to 15 ms each time for a route across it.
 ## Then he keeps the route he has and tries its first step again.
+## The danger alone moves on about once a second while there's fighting
+## anywhere, and what walls him in is the ground, not the danger, so for
+## that he asks again only every WALLED_IN_DANGER_WAIT s: three men caught
+## in a building at their base, asking again every second, were a 2 km
+## route searched in the tick itself each second (6 to 7 ms) and two more
+## beside it, for the rest of the battle.
 func _plan_again(held_up := true) -> void:
 	var nav: Nav = world.nav
 	var h: HNav = nav.hnav_i
 	if nav.inf.is_point_solid(nav.cell_of(position)) and not h.has_work():
 		var ground: int = h.terrain_revision
 		var danger: int = h.danger_revision[team] if team == 0 or team == 1 else 0
-		if ground == _walled_in_ground and danger == _walled_in_danger and position == _walled_in_at:
+		if ground == _walled_in_ground and position == _walled_in_at \
+				and (danger == _walled_in_danger or world.time < _walled_in_t + WALLED_IN_DANGER_WAIT):
 			return
 		_walled_in_ground = ground
 		_walled_in_danger = danger
 		_walled_in_at = position
+		_walled_in_t = world.time
 	if held_up:
 		world.stat("repath")
 	var g := path[path.size() - 1]
