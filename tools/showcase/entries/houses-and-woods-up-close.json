@@ -1,10 +1,25 @@
 {
   "entry": "changelog/unreleased/houses-and-woods-up-close.md",
-  "summary": "On foot, houses keep their roof and ceiling, leaves are crisp, and friends no longer shine through walls.",
-  "medium": "text",
-  "stage": "Text draft. A clip from the MacBook Pro is still to come.",
-  "rationale": "No verified footage is attached yet. Planned: one Cinematic take in a house and a wood.",
-  "source_ref": "HEAD",
-  "sources": [],
-  "output": null
+  "summary": "Walk through a house and a wood in first person without the roof, the leaves or the light giving the game away.",
+  "medium": "motion",
+  "stage": "Off-screen game render on the MacBook Pro: --scenario=hidden --seed=4 --play, from a house out to the wood beside it, in golden light",
+  "rationale": "One continuous take shows the ceiling over the room, the light holding as he goes out of the door, and the leaves and bark close up.",
+  "source_ref": "dines/project-thread-0w0h3t-close at a9a88d1",
+  "sources": [
+    {
+      "file": "changelog/unreleased/houses-and-woods-up-close/close.webm",
+      "sha256": "d00f38d6d561c69fd9dd2ce38b014e49f5a9652c17066c0d8b13031703eba5b0"
+    },
+    {
+      "file": "changelog/unreleased/houses-and-woods-up-close/close.jpg",
+      "sha256": "17ca01c2adb726a3a4ad36174d887d69e053457451d41493646402a4518b4e41"
+    }
+  ],
+  "output": null,
+  "rendered_on": "Apple M4 Pro, Forward+, Cinematic",
+  "capture": {
+    "renderer": "Godot 4.8 Forward+ (Metal), Cinematic preset, 1600x900 at 60 fps",
+    "command": "python3 tools/launch.py film --timeout 1800 --engine=--write-movie --engine=build/fp/final.avi --engine=--fixed-fps --engine=60 -- --scenario=hidden --mood=golden --static --play --team=0 --seed=4 --drop-after=0.2 --drop=-15.5,-12.3 --nohud --pilot-view=Eyes \"--set=edge_pan:false\" \"--pilot-track=at:1,aim:0,pitch:0,throttle:0/at:17.5,aim:0,pitch:0,throttle:0/at:17.8,aim:0,pitch:0,throttle:0.8/at:20.85,aim:0,pitch:0,throttle:0.8/at:21.15,aim:0,pitch:0,throttle:0/at:22,aim:2.2,pitch:0,throttle:0/at:22.6,aim:2.2,pitch:0,throttle:0/at:24.4,aim:3.5,pitch:0.02,throttle:0/at:25.3,aim:3.9,pitch:0.45,throttle:0/at:25.9,aim:4.1,pitch:0.45,throttle:0/at:26.9,aim:4.71,pitch:0,throttle:0/at:27.1,aim:4.71,pitch:0,throttle:0/at:27.4,aim:4.71,pitch:0,throttle:0.8/at:28.75,aim:4.71,pitch:0,throttle:0.8/at:29.05,aim:4.71,pitch:0,throttle:0.2/at:29.35,aim:4.71,pitch:0,throttle:0.2/at:29.55,aim:4.71,pitch:0,throttle:-0.6/at:29.95,aim:4.71,pitch:0,throttle:-0.6/at:30.15,aim:4.71,pitch:0,throttle:0/at:30.4,aim:4.71,pitch:0,throttle:0/at:30.7,aim:4.71,pitch:0,throttle:0.8/at:31.5,aim:4.71,pitch:0,throttle:0.85/at:32.1,aim:4.173,pitch:0,throttle:1/at:35.25,aim:4.173,pitch:0,throttle:1/at:35.65,aim:4.173,pitch:0.03,throttle:0/at:37.5,aim:4.173,pitch:0.12,throttle:0/at:40,aim:4.173,pitch:0.12,throttle:0\" --quit-after=37.9",
+    "clip": "22.5 to 37.8 s, VP9 with sound; poster is a frame of it in the doorway"
+  }
 }
