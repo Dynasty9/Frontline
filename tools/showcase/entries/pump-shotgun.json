@@ -1,0 +1,25 @@
+{
+  "entry": "changelog/unreleased/pump-shotgun.md",
+  "summary": "Rack a pump shotgun after every shot and load it a shell at a time.",
+  "medium": "motion",
+  "stage": "Off-screen game render on the MacBook Pro: --scenario=hidden --seed=3 --play, out of the barracks with the shotgun, in golden light",
+  "rationale": "The point is what his hands do: one continuous take shows the slide racked after each shot, the first shell dropped in over the top and six more thumbed in below.",
+  "source_ref": "dines/project-thread-0w0h3t-shotgun at 948c133",
+  "sources": [
+    {
+      "file": "changelog/unreleased/pump-shotgun/shotgun.webm",
+      "sha256": "36eeae4c8312df623855cc2974f01b5d93e12cd73de56b14e79936ab612aa7a9"
+    },
+    {
+      "file": "changelog/unreleased/pump-shotgun/shotgun.jpg",
+      "sha256": "2a3d4a26398f2245f9945f8471fcdb49153a09f0b1eb113e70b52faf6056ab49"
+    }
+  ],
+  "output": null,
+  "rendered_on": "Apple M4 Pro, Forward+, Cinematic",
+  "capture": {
+    "renderer": "Godot 4.8 Forward+ (Metal), Cinematic preset, 1600x900 at 60 fps",
+    "command": "python3 tools/launch.py film --timeout 1800 --engine=--write-movie --engine=build/fp/sgD.avi --engine=--fixed-fps --engine=60 -- --scenario=hidden --play --team=0 --seed=3 --barracks=24,-79 --barracks-at=0.6 --pilot-aim=20.4-26.2/30.8-34.4 --pilot-swing=5 --mood=golden --static \"--barracks-track=1.3:weapon=1/1.6:go\" --pilot-view=Eyes \"--pilot-track=at:1.00,aim:3.14/at:17.90,aim:3.14,fire:1/at:18.10,aim:3.14/at:18.75,aim:3.14,fire:1/at:18.95,aim:3.14/at:19.60,aim:3.14,fire:1/at:19.80,aim:3.14/at:21.00,aim:3.14,fire:1/at:21.45,aim:3.14/at:22.00,aim:3.14,fire:1/at:22.45,aim:3.14/at:23.00,aim:3.14,fire:1/at:23.45,aim:3.14/at:23.70,aim:3.14,ads:1/at:24.70,aim:3.14,ads:1,fire:1/at:25.15,aim:3.14,ads:1/at:25.70,aim:3.14,ads:1,fire:1/at:26.15,aim:3.14,ads:1/at:26.50,aim:3.14/at:31.30,aim:3.14,fire:1/at:31.90,aim:3.14/at:32.00,aim:3.14,ads:1/at:32.80,aim:3.14,ads:1,fire:1/at:33.25,aim:3.14,ads:1/at:36.00,aim:3.14,ads:1\" --quit-after=34.4",
+    "clip": "20.2 to 34.0 s, VP9 with sound; poster is a frame of it as a shell goes in"
+  }
+}
