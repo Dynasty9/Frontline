@@ -812,6 +812,11 @@ func _find_ladder(dt: float) -> void:
 		c.aim_pitch = lerpf(c.aim_pitch, 0.3, k)
 
 
+## Are his hands on a ladder, and his weapon slung?
+func on_ladder() -> bool:
+	return _ladder != null
+
+
 ## His hands on its rungs, once his eyes are where they'll be this frame.
 func _climb_rungs(dt: float) -> void:
 	if _ladder == null:

@@ -339,6 +339,8 @@ func _draw_cross(ci: CanvasItem, size: Vector2) -> void:
 		if p.is_finite():
 			c = p
 	var a := clampf(1.0 - cv.ads * 1.8, 0.0, 1.0) if eyes else 1.0
+	if cv.on_ladder():
+		a = 0.0  # (his weapon's slung)
 	if a > 0.01:
 		# (the cone itself, as it looks through this lens: a round goes nowhere outside it)
 		var gap := maxf(4.0 * k, tan(cv.spread) / tan(deg_to_rad(cv.world.cam.cam.fov) * 0.5) * size.y * 0.5)
