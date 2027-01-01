@@ -40,6 +40,7 @@ def film(run, scene, mood, keys, lift, end):
     cmd = ["python3", "tools/launch.py", "film", "--res", "1600x900", "--engine=--write-movie", f"--engine={avi}",
            "--engine=--fixed-fps", "--engine=60", "--", "--nohud", "--seed=3", "--set=edge_pan:false",
            f"--scenario={scene}", f"--mood={mood}", "--cam-path=" + ";".join(keys), f"--quit-after={end:.2f}"]
+    cmd += os.environ.get("FL_EXTRA", "").split()  # further game settings, e.g. --set=vol_fog:false
     with open(log, "w") as f:
         r = subprocess.run(cmd, stdout=f, stderr=subprocess.STDOUT, env={**os.environ, "FL_CAM_LIFT": ";".join(lift)})
     text = open(log, errors="replace").read()
