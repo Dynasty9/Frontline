@@ -19,3 +19,4 @@ caption = "A sprint with the M4 up across the chest, down into a slide, and up t
 - **See the shotgun racked.** It swings across you as you haul the pump, and the red shell tumbles out whole.
 - **Load an empty shotgun in plain sight.** You lay it over, drop the first shell in at the open port, and slam the pump on it.
 - **Climb hand over hand.** Your gloves take hold of each rung on the way up a water tower, a radar mast or a roof ladder.
+- **A clearer shotgun sight.** Only the orange post stands up in the ring, so you can see the man behind it.
