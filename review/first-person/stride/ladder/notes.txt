@@ -1,0 +1,7 @@
+Ladder, commit 0e8e94d0e, Cinematic, 1600x900. ladder.webm is seconds 18.5 to 30 of the take; ladder-NN.jpg is the frame at second NN. grab-every-frame starts at 20.0 s; climb-sheet is every 7th frame from 19.9 s.
+
+[ladder]
+python3 tools/launch.py film --timeout 1800 --engine=--write-movie --engine=build/fp/ladder.avi --engine=--fixed-fps --engine=60 -- --scenario=towers --seed=1 --play --drop=-11.6,50 --nohud --pilot-view=Eyes "--pilot-track=at:0,aim:0/at:20,use:0/at:20.1,use:1/at:40,use:1" --quit-after=30.4
+
+sha256
+e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  -
