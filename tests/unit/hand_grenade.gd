@@ -78,6 +78,9 @@ func test_his_hands_on_it() -> void:
 			if last != Vector3.INF:
 				most = maxf(most, at.distance_to(last))
 			last = at
+			check(h.body.visible or it.step == HandGrenade.Step.AFTER, "in his hand till he throws it")
+			if it.step == HandGrenade.Step.AFTER and it.t < 0.1:
+				check(h._flies.visible and not h.body.visible, "and in the air from then on, not a frame without it")
 			if h.pin.visible:
 				drawn = maxf(drawn, h.pin.position.length())
 		check(most < 0.09, "the grenade never jumps (%.3f m in a frame)" % most)
@@ -85,3 +88,50 @@ func test_his_hands_on_it() -> void:
 		eq(heard, ["own_frag_up", "own_pin", "own_spoon", "own_throw"] as Array[String], "heard in their turn")
 		check(not h.visible, "and he has both hands back")
 		h.queue_free()
+
+
+## The battle's own grenade carries on from where the one he saw leave his hand had got to.
+func test_the_real_one_takes_over() -> void:
+	if not GrenadeHands.has():
+		return  # (not in this build)
+	var eye := Node3D.new()
+	add_child(eye)
+	eye.position = Vector3(3.0, 1.6, -2.0)
+	var h := GrenadeHands.make(0)
+	eye.add_child(h)
+	var it := HandGrenade.new()
+	it.begin()
+	while it.step != HandGrenade.Step.AFTER or it.t < 0.05:
+		it.run(DT, false)
+		h.pose(DT, it, 0.0, 0.0, Vector2.ZERO)
+	var at := h.handed_over() - eye.position
+	check(at.z < -0.9 and at.z > -2.0, "on its way, full size in the world (%s)" % at)
+	it.run(DT, false)
+	h.pose(DT, it, 0.0, 0.0, Vector2.ZERO)
+	check(not h._flies.visible and not h.body.visible, "and only the one of them is seen")
+	eye.queue_free()
+
+
+class Seen:
+	extends SoldierModel
+	var told: Array[bool] = []
+
+	func draw_sidearm(out: bool) -> void:
+		told.append(out)
+
+
+## A host's own picture of him changes guns with him: nothing is sent to it that would say so.
+func test_his_pistol_is_seen_on_the_host() -> void:
+	var s := Soldier.new()
+	s.utype = "rifleman"
+	s.udef = Defs.UNITS["rifleman"]
+	s.wdef = s.own_weapon()
+	var seen := Seen.new()
+	s.model = seen
+	Sidearm.put(s, true)
+	Sidearm.put(s, true)
+	Sidearm.put(s, false)
+	eq(seen.told, [true, false] as Array[bool], "drawn once and put by once")
+	s.model = null
+	seen.free()
+	s.free()

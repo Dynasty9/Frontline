@@ -37,9 +37,10 @@ const DRY_PISTOL := [
 	[0.28, Vector3(-0.05, 0.122, 0.045), Vector3(0.4, 0.15, -0.5), AWAY],
 	[0.49, Vector3(-0.05, 0.125, 0.045), Vector3(0.43, 0.14, -0.46), EASE],
 	[0.57, Vector3(-0.05, 0.11, 0.04), Vector3(0.38, 0.1, -0.36), EASE],
-	[0.68, Vector3(-0.05, 0.06, -0.02), Vector3(0.34, -0.08, 0.1), EASE],
-	[0.755, Vector3(-0.05, 0.062, 0.01), Vector3(0.4, -0.06, 0.06), BLOW],
-	[0.8, Vector3(-0.05, 0.045, -0.04), Vector3(0.18, -0.08, 0.1), AWAY],
+	# (its muzzle turned to his left, so that his hand comes over it straight from his elbow)
+	[0.68, Vector3(-0.02, 0.05, -0.06), Vector3(0.26, 0.32, -0.04), EASE],
+	[0.755, Vector3(-0.01, 0.054, -0.025), Vector3(0.3, 0.37, -0.08), BLOW],
+	[0.8, Vector3(-0.02, 0.04, -0.07), Vector3(0.14, 0.28, -0.02), AWAY],
 	[0.95, Vector3.ZERO, Vector3.ZERO, EASE],
 	[1.0, Vector3.ZERO, Vector3.ZERO, EASE],
 ]
