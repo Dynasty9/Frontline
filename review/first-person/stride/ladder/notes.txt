@@ -4,4 +4,14 @@ Ladder, commit 0e8e94d0e, Cinematic, 1600x900. ladder.webm is seconds 18.5 to 30
 python3 tools/launch.py film --timeout 1800 --engine=--write-movie --engine=build/fp/ladder.avi --engine=--fixed-fps --engine=60 -- --scenario=towers --seed=1 --play --drop=-11.6,50 --nohud --pilot-view=Eyes "--pilot-track=at:0,aim:0/at:20,use:0/at:20.1,use:1/at:40,use:1" --quit-after=30.4
 
 sha256
-e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  -
+d508998fb8e7b3c909b8a04e95afe153e64bdb390a7471b4802f23bfd7058d19  climb-sheet.jpg
+78e422ade255dd3e6645669e060a0619eb120204a3c0e1c434d4cc76ef1c49c3  grab-every-frame.jpg
+fdd0fdfbd960d2ff7814d2f717b5b39a2769ac4300dd74a122388dfd3791e606  ladder-19.jpg
+e69801e658b642d5dd15ce925e5fbf8e135d51c638ba6f7a06a2c73d04049fd9  ladder-20.jpg
+10c01403aa21584ddbe6bed89ffe739c0e6be122ef9e606517f5d3673649d2fc  ladder-21.jpg
+99d37025ced275e00b297d4b3c68c6319dbbe9c93dd616b73eb399134c01c764  ladder-22.jpg
+673c729a14d7d1a82e5e398634206b6245decb1cdee0d49ab19a562808c94f65  ladder-23.jpg
+4ff19228777bd3af76ee57ae8d6312c3619d5feebd1e6802f352d24ba076ea52  ladder-24.jpg
+3d81b224f27c9f25970959adad46f60ea083eff5b988fd0637f100e187d8ea0b  ladder-25.jpg
+7053d9a09d846eaedbeea014d258d35a9cf3c74e1c31505f6e53d3fcc5deb256  ladder.jpg
+a66d4260b6732cb6057819ebe23009cfdf7d33f32ebdca1b90828cdcfbb4d8f5  ladder.webm
