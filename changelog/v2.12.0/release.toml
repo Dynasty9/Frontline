@@ -1,0 +1,4 @@
+version = "2.12.0"
+name = "Kit out your soldier in the barracks"
+date = "2027-01-01"
+pull_requests = [1373, 1402, 1404, 1406, 1411, 1413, 1415, 1419]

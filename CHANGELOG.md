@@ -4,6 +4,178 @@ Every release of Frontline, newest first. The game updates itself; downloads, an
 are on [the website](https://web-production-5a4c1.up.railway.app/changelog/). Each change is written up in [`changelog/`](changelog/) as part of
 the pull request that makes it.
 
+## v2.12.0: Kit out your soldier in the barracks
+
+*1 January 2027* · [Release on GitHub](https://github.com/Dynasty9/Frontline/releases/tag/v2.12.0)
+
+### New
+
+#### Kit out your soldier in the barracks
+
+Pick the sight, muzzle, grip, magazine and light on your rifle, your armour and what's in your pouches, then walk out of your Barracks or parachute in with it.
+
+[Watch: A 4x scope, suppressor, grip, laser and heavy plates chosen in the barracks, then out of the door and into the fight.](https://web-production-5a4c1.up.railway.app/changelog/#v2.12.0) ([Direct WEBM](https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.12.0/kit-out-your-soldier-in-the-barracks/barracks.webm))
+
+<details>
+<summary>Explore this change</summary>
+
+- **The barracks.** Press **Shift+M** and your rifle lies on the bench in front of you, your soldier beside it. Pick with
+  the arrow keys or the mouse; the camera moves to each part, and bars show what you gain and give up. Your kit
+  is kept for next time.
+- **Sights.** The M4 takes a holographic sight, a micro red dot, a 4x scope or its iron sights. The AKM takes its irons, a red dot
+  or a 4x scope. You aim through every one of them.
+- **Muzzle, grip and magazine.** A suppressor hides your flash, so your shots don't give you away at night. A brake or a
+  grip holds a burst down. Magazines hold 20, 30 or 40 rounds.
+- **Torch or laser.** **L** switches it on and off. The laser puts a red dot where the rifle points and keeps rounds from the hip
+  closer together.
+- **Armour and pouches.** Light rig, standard vest or heavy plates; more grenades or more ammunition.
+- **Two ways in.** Walk out of the door of a Barracks you've built, or parachute in over the cursor. In Trench Assault you
+  drop into your own trench as before.
+
+</details>
+
+### Improved
+
+#### A clear view of your rifle, and some weight to it
+
+The dark band across the bottom of the screen is gone on foot, and the key hints step aside once you've found your feet. Your rifle now lags as you set off, swings as you sidestep, floats in a jump and sinks as you land.
+
+[Watch: A walk into a sprint, a jump, side-steps and aimed bursts, with nothing over the rifle.](https://web-production-5a4c1.up.railway.app/changelog/#v2.12.0) ([Direct WEBM](https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.12.0/a-clear-view-of-your-rifle/clear-view.webm))
+
+<details>
+<summary>Explore this change</summary>
+
+- **Nothing over your rifle.** Health and ammunition sit in soft corners of their own. The key hints leave after a quarter
+  of a minute; F1 brings up every control.
+- **A rifle with weight.** It trails you as you set off and carries on as you stop. Landing from a jump dips your
+  head and the muzzle. Aimed, it stays steady against your cheek.
+- **A steady view on the move.** Your eyes used to shudder slightly as you walked, jumped or came down under a parachute.
+  They now glide, in your own battles and in online ones.
+
+</details>
+
+#### Explosions roll and smoke towers
+
+Fireballs now climb, roll over and leave a column of black smoke drifting off on the wind, and everything that burns sends up one thick, continuous column instead of a string of puffs.
+
+[Watch: A burning tank blows up: the fireball rolls into smoke, and the fire left behind sends up a black column that leans off on the wind.](https://web-production-5a4c1.up.railway.app/changelog/#v2.12.0) ([Direct WEBM](https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.12.0/explosions-and-smoke/strikes.webm))
+
+<details>
+<summary>Explore this change</summary>
+
+- Burning vehicles, houses and trees send up one body of smoke. It boils off the flames, broadens as it climbs and leans over with the wind, lit by the sun on one side and glowing over the fire.
+- A fuel fireball lifts off the ground, darkens from the outside in and turns into smoke that goes up whole and drifts away.
+- No two fireballs have the same shape.
+- A missile striking a tank shows its flash, sparks and fire. It no longer leaves a grey ball sitting on the hull.
+- Fireballs over a wreck are no longer cut off square above it.
+- The jet of flame out of a burning tank's turret has fire moving in it, orange at its torn edges, instead of being plain white.
+- A tank gun's fireball is threads of burning gas up close, not flat orange patches, and sparks close to the camera taper to a point.
+
+</details>
+
+#### Fire burns and leaves ash like the real thing
+
+Flames creep along the edge of a grass fire, wrap burning trees and stand up out of wrecks, no two alike. Grey ash drifts down and settles, embers cool as they rise, and burnt timber cracks into glowing char.
+
+[Watch: A hedge and dry grass burning at dusk, with ash lying where the fire has passed.](https://web-production-5a4c1.up.railway.app/changelog/#v2.12.0) ([Direct WEBM](https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.12.0/fire-and-ash/fire.webm))
+
+<details>
+<summary>Explore this change</summary>
+
+- **No two fires alike.** Every flame is its own piece of filmed fire, in grass, hedges, trees, crates, wrecks and buildings.
+- **Grass fires creep.** They burn tall where the grass is thick and are small licks where it is thin, along the ragged edge
+  of the burnt ground.
+- **Burnt ground.** It burns in ragged, uneven patches. Grass and fuel fires used to leave a black star of spikes, cut off
+  along a clean line on the downwind side.
+- **Ash.** It falls in flakes round big fires near you, and lies in grey drifts where a fire has burnt out.
+- **Embers and char.** Embers go from yellow to dark red as they rise, and charred timber glows only in its cracks.
+- Far-off fires are drawn with fewer, broader flames, so a burning battlefield stays quick to draw. Low effects and the
+  browser keep their old flames.
+
+</details>
+
+#### Firing the rifle looks and feels real
+
+In first person each round now has a hot flash of burning gas, a puff of smoke left hanging in the air, brass spinning past, and a kick you can see.
+
+[Watch: An M4 fired from the hip and over its sight.](https://web-production-5a4c1.up.railway.app/changelog/#v2.12.0) ([Direct WEBM](https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.12.0/firing-the-rifle/firing.webm))
+
+<details>
+<summary>Explore this change</summary>
+
+- **Muzzle flash.** Burning gas thrown out by the flash hider for a blink, no two rounds alike. An AKM's is broader. It never lights up the
+  whole view, so a long burst doesn't flicker.
+- **Smoke.** Each round leaves a puff that stays where it was as you turn and walk. There's less of it when you aim, so you can still see the man
+  you're shooting at.
+- **Empty cases.** They fly out to the right as quick streaks of brass and no longer drift across the view when you aim.
+- **Kick.** The rifle jumps harder from the hip than with your cheek to the stock.
+- **A clear sight.** "Enemy down" is written above the sight, not across its window.
+- **Helicopters.** The pilot's left hand now holds a proper lever.
+
+</details>
+
+#### New hands, gloves and sleeves
+
+On foot you now see modelled gloves with stitched seams and moulded knuckles, and fingers that close on whatever they hold: grip, trigger, magazine or the bolt of an AKM.
+
+[Watch: An M4 fired, reloaded and aimed in the new gloves.](https://web-production-5a4c1.up.railway.app/changelog/#v2.12.0) ([Direct WEBM](https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.12.0/hands-that-hold-the-rifle/hands.webm))
+
+<details>
+<summary>Explore this change</summary>
+
+- **Two pairs of gloves.** The Coalition wears fabric and leather with rubber knuckle guards and a wrist strap; the Rebels
+  wear worn brown leather. You can make out the stitching, the creases and the weave.
+- **Fingers that move.** Your first finger lies along the rifle until you aim or fire, then pulls the trigger. When you reload, the other hand opens, lets go of the
+  handguard and closes round the magazine, and it holds a vertical or an angled grip the way that grip is meant to be held.
+- **Racking the AKM.** After an empty magazine your soldier rolls the rifle over, reaches round it and draws the bolt where you can see it.
+- **Sleeves with real folds.** They're printed in your uniform's camouflage, sharp up close, with a stitched cuff and tab.
+- **In vehicles too.** The same hands close round the wheel, the tiller and the stick.
+
+</details>
+
+#### Ride along with the rounds at 73 Easting
+
+When your troop comes over the rise, the film now goes with the shots: behind two tank rounds and a missile, all the way into the tanks they hit. The battle's fires, smoke and light are reworked too, and tank guns hold steady.
+
+[Watch: The first volley over the rise: behind two tank rounds and a missile, from the gun to the dug-in T-72s they hit](https://web-production-5a4c1.up.railway.app/changelog/#v2.12.0) ([Direct WEBM](https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.12.0/ride-along-with-the-rounds/crest.webm))
+
+<details>
+<summary>Explore this change</summary>
+
+- The first volley opens above the troop, follows a tank's dart as it sheds its sabot, then another, then a Bradley's missile, and pulls back over the burning line. If you're already at a tank's controls, you keep your own view.
+- No two oil wells burn alike: thin roaring jets, broad rolling plumes, split wellheads, lakes of burning crude and a few nearly out.
+- Smoke, dust and fire in a sandstorm take the storm's own light, and tanks no longer show through thick black smoke.
+- An Abrams' gun stays steady on its target while the hull pitches over the ground, in every battle.
+- A tank that is hurt but not burning trails a thin haze, no longer a string of grey balls.
+- The flame shooting out of a wreck on a hill stands on the wreck, no longer in the air above it.
+- A missile that hits armour no longer throws up a cloud of earth.
+
+</details>
+
+#### Real grass at your feet in first person
+
+On foot, the ground around you now has short grass, clover patches and dead stems growing in it instead of a smooth green carpet.
+
+[Watch: A walk through the meadow, seen through your soldier's eyes.](https://web-production-5a4c1.up.railway.app/changelog/#v2.12.0) ([Direct WEBM](https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.12.0/short-grass-at-your-feet/turf.webm))
+
+<details>
+<summary>Explore this change</summary>
+
+- **Short grass.** Fine blades up to a hand tall cover the ground around you, thick where the meadow is lush and thin on dry or bare soil.
+- **Clover and straw.** Clover grows in patches, and last year's dead stems lie in between.
+- **It belongs to the ground.** It burns, gets buried and is flattened like the tall grass, and keeps off roads, floors and trenches.
+- **Finer blades.** Tall grass right by your eyes is drawn slimmer, so it no longer looks like broad strips.
+
+It shows with Grass on High, and only when the camera is near the ground, so the commander's view looks and runs as before.
+
+</details>
+
+### Fixed
+
+#### Soldiers at the edge of the picture no longer turn plain grey
+
+A soldier lying half out of the picture was drawn as the plain grey figure meant for men far off. He now keeps his uniform and gear until he is wholly out of view.
+
 ## v2.11.0: Fight the Battle of 73 Easting
 
 *31 December 2026* · [Release on GitHub](https://github.com/Dynasty9/Frontline/releases/tag/v2.11.0)
