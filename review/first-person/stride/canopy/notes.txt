@@ -1,0 +1,11 @@
+Parachute cloth on the ground, commit 0e8e94d0e, Cinematic, 1600x900. Frames at 17.5, 19 and 22 s.
+GPU ms a frame: 24.40 (a9a84ac: 23.89).
+
+[canopy]
+python3 tools/launch.py film --timeout 1800 --engine=--write-movie --engine=build/fp/canopy.avi --engine=--fixed-fps --engine=60 -- --scenario=towers --seed=1 --play --drop=20,50 --nohud --pilot-view=Eyes "--pilot-track=at:0,aim:0/at:15.4,aim:0,pitch:0/at:16.6,aim:-1.95,pitch:-0.25/at:22,aim:-1.95,pitch:-0.25" --quit-after=22.6
+
+[gpucanopy]
+python3 tools/launch.py film --timeout 900 -- --scenario=towers --seed=1 --play --drop=20\,50 --pilot-view=Eyes --nohud --pilot-track=at:0\,aim:0/at:15.4\,aim:0\,pitch:0/at:16.6\,aim:-1.95\,pitch:-0.25/at:22\,aim:-1.95\,pitch:-0.25 --gpu-bench=r2-stride2/gpucanopy.json --gpu-bench-at=19 --gpu-bench-only=ssao
+
+sha256
+e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  -
