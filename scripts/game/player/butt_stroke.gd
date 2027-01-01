@@ -19,9 +19,9 @@ const AWAY := RifleReload.AWAY
 const RIFLE := [
 	[0.0, Vector3.ZERO, Vector3.ZERO, EASE],
 	[0.1, Vector3(0.03, 0.07, 0.13), Vector3(0.42, 0.4, -0.3), AWAY],
-	[LANDS, Vector3(-0.27, 0.19, -0.1), Vector3(0.36, 1.56, -0.3), BLOW],
-	[0.25, Vector3(-0.3, 0.18, -0.09), Vector3(0.32, 1.62, -0.34), AWAY],
-	[0.38, Vector3(-0.17, 0.09, -0.06), Vector3(0.4, 0.95, -0.3), EASE],
+	[LANDS, Vector3(-0.22, 0.155, -0.165), Vector3(0.32, 1.45, -0.28), BLOW],
+	[0.25, Vector3(-0.245, 0.145, -0.155), Vector3(0.28, 1.47, -0.32), AWAY],
+	[0.38, Vector3(-0.15, 0.08, -0.13), Vector3(0.36, 0.95, -0.28), EASE],
 	[0.54, Vector3(0.0, 0.01, 0.01), Vector3(0.03, -0.02, 0.02), EASE],
 	[LASTS, Vector3.ZERO, Vector3.ZERO, EASE],
 ]

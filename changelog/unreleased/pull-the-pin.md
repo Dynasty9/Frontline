@@ -10,6 +10,7 @@ caption = "Both sides' grenades: the pin, a throw at once, and one held back so 
 +++
 
 - **Both sides' own.** The Coalition carries the round M67 with its yellow lettering, the Rebels the ribbed F1.
+- **The same one all the way.** The grenade you held is the one you see turning through the air.
 - **Hold it back.** Keep G down and the fuze burns in your hand, with a ring round your crosshair to show how much is
   left. Let go late and it bursts as it lands. Hold on too long and it goes off where you stand.
 - **It goes where you look.** Straight through a window, up over a wall or down at your feet, not to a spot on the ground.

@@ -209,15 +209,18 @@ const M4_LIP := Vector3(0.0, 0.085, -0.135)
 const AKM_LIP := Vector3(0.0, 0.055, -0.15)
 
 const M4_SLAP := 0.665
+const DROPPED := 0.16  # how long it takes him to leave off in the middle of it for something else (s)
 
 var hands: CommanderHands
 var akm := false
 var dry := false  # this change: the rifle was empty
 var at := -1.0  # how far through it he is
 var hooked := 0.0  # how far his trigger hand is closed on the bolt's handle
+var much := 0.0  # how much of him is at it: less and less of it once he's left off
 var let_go := 0.0  # and how open it is on the way
 var drawn := 0.0  # how far back he holds the bolt (0 to 1)
 var old: Node3D  # the magazine on its way to the ground
+var _got := 0.0  # how far he'd got when he left off
 var _from := Transform3D.IDENTITY
 var _spin := Vector3.ZERO
 var _heard := false
@@ -245,16 +248,23 @@ func bolt_waits() -> bool:
 
 
 ## How the rifle is moved and turned for it, `reload` of the way through (-1:
-## he isn't).
-func turn(reload: float) -> Array:
+## he isn't), `dt` on from the frame before. Broken off, it's eased down from
+## wherever he'd got to.
+func turn(reload: float, dt: float) -> Array:
 	if reload >= 0.0 and at < 0.0:
 		dry = hands.empty
-	if reload < 0.0:
+	if reload >= 0.0:
+		_got = reload
+		much = 1.0
+	else:
+		much = move_toward(much, 0.0, dt / DROPPED)
+	if much <= 0.0:
 		return [Vector3.ZERO, Vector3.ZERO]
 	var way := _rifle_way()
-	var i := step_of(way, reload)
-	var u := along(way, i, reload)
-	return [(way[i - 1][1] as Vector3).lerp(way[i][1], u), (way[i - 1][2] as Vector3).lerp(way[i][2], u)]
+	var i := step_of(way, _got)
+	var u := along(way, i, _got)
+	var eased := smoothstep(0.0, 1.0, much)
+	return [(way[i - 1][1] as Vector3).lerp(way[i][1], u) * eased, (way[i - 1][2] as Vector3).lerp(way[i][2], u) * eased]
 
 
 ## Both hands, the magazines and the bolt, and what's heard of them. `length`:
@@ -270,7 +280,17 @@ func work(reload: float, length: float) -> void:
 	_rounds_in(hands.magazine, not hands.empty)
 	if reload < 0.0:
 		old.visible = false
-		hands.support.take(hands.holds)
+		if much <= 0.0:
+			hands.magazine.visible = true
+			hands.support.take(hands.holds)
+			return
+		# (his hands come back to it from where they were)
+		var had := _magazine_when()
+		_both(_got, _got > float(had[0]) and _got < float(had[1]))
+		if dry and akm:
+			_rack(_got)
+		elif dry:
+			_slap(_got)
 		return
 	_beats(was)
 	var when := _magazine_when()
@@ -307,7 +327,7 @@ func _heard_when() -> Array:
 
 ## His other hand, and the magazine that's `his` till it's home.
 func _both(reload: float, his: bool) -> void:
-	other_hand((AKM_DRY_HAND if dry else AKM_KEPT_HAND) if akm else (M4_DRY_HAND if dry else M4_KEPT_HAND), reload, 1.0, his)
+	other_hand((AKM_DRY_HAND if dry else AKM_KEPT_HAND) if akm else (M4_DRY_HAND if dry else M4_KEPT_HAND), reload, smoothstep(0.0, 1.0, much), his)
 
 
 func _beats(was: float) -> void:
@@ -325,18 +345,18 @@ func other_hand(way: Array, reload: float, eased: float, his: bool) -> void:
 	var a: Array = way[i - 1]
 	var b: Array = way[i]
 	var there := hands.magazine_hand()
-	var much := lerpf(a[2], b[2], u) * eased
+	var on := lerpf(a[2], b[2], u) * eased
 	var lip := AKM_LIP if akm else M4_LIP
 	var tilt := Basis(Vector3.RIGHT, lerpf(a[4], b[4], u) * eased)
 	var tip := Transform3D(tilt, lip - tilt * lip)
 	var arm := hands.support
 	var off := (a[1] as Vector3).lerp(b[1], u) * eased
-	arm.transform = CommanderHands.between(hands.holds.at, tip * there, much, off)
-	_bent = hands.holds.toward(hands.on_magazine, much).toward(FirstPersonArms.hold("open"), lerpf(a[3], b[3], u) * eased)
+	arm.transform = CommanderHands.between(hands.holds.at, tip * there, on, off)
+	_bent = hands.holds.toward(hands.on_magazine, on).toward(FirstPersonArms.hold("open"), lerpf(a[3], b[3], u) * eased)
 	arm.bend(_bent)
 	if his:
 		# (put down in a hurry, it slides home by itself as his hand leaves it)
-		hands.magazine.transform = arm.transform * there.affine_inverse() if much > 0.99 else Transform3D(Basis.IDENTITY, off)
+		hands.magazine.transform = arm.transform * there.affine_inverse() if on > 0.99 else Transform3D(Basis.IDENTITY, off)
 
 
 func _magazine_when() -> Array:
@@ -387,10 +407,11 @@ func _rack(reload: float) -> void:
 	var u := along(AKM_RACK, i, reload)
 	var a: Array = AKM_RACK[i - 1]
 	var b: Array = AKM_RACK[i]
-	drawn = lerpf(a[4], b[4], u)
-	hooked = lerpf(a[3], b[3], u)
-	let_go = lerpf(a[5], b[5], u)
-	hands.trigger_arm.transform = CommanderHands.between(hands.grip_at(), FirstPersonArms.hold("akm bolt").at, lerpf(a[2], b[2], u), (a[1] as Vector3).lerp(b[1], u))
+	var eased := smoothstep(0.0, 1.0, much)
+	drawn = lerpf(a[4], b[4], u) * eased
+	hooked = lerpf(a[3], b[3], u) * eased
+	let_go = lerpf(a[5], b[5], u) * eased
+	hands.trigger_arm.transform = CommanderHands.between(hands.grip_at(), FirstPersonArms.hold("akm bolt").at, lerpf(a[2], b[2], u) * eased, (a[1] as Vector3).lerp(b[1], u) * eased)
 
 
 ## The M4's bolt goes home at a slap of his palm on its catch.
@@ -401,12 +422,13 @@ func _slap(reload: float) -> void:
 	var u := along(M4_SLAP_HAND, i, reload)
 	var a: Array = M4_SLAP_HAND[i - 1]
 	var b: Array = M4_SLAP_HAND[i]
-	var much := lerpf(a[2], b[2], u)
+	var eased := smoothstep(0.0, 1.0, much)
+	var on := lerpf(a[2], b[2], u) * eased
 	var arm := hands.support
 	var flat := FirstPersonArms.hold("m4 slap")
-	arm.transform = CommanderHands.between(arm.transform, flat.at, much, (a[1] as Vector3).lerp(b[1], u))
+	arm.transform = CommanderHands.between(arm.transform, flat.at, on, (a[1] as Vector3).lerp(b[1], u) * eased)
 	# (from however they are bent for what he's doing otherwise, or they'd jump as he leaves it)
-	arm.bend(_bent.toward(flat, much))
+	arm.bend(_bent.toward(flat, on))
 
 
 ## The step of `way` he's on the way to at `u`.

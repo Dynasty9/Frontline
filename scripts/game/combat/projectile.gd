@@ -186,6 +186,7 @@ func on_spawned() -> void:
 				var hands := world.pilot.cview.grenade_hands
 				if hands.visible:
 					_hand_off = (hands.handed_over() - position).limit_length(2.0)
+					ProjectileModels.as_thrown(self, hands.likeness())
 			else:
 				_spoon_off()
 
@@ -1069,6 +1070,8 @@ func _build_model() -> void:
 const GRENADE_DRAWN := 1.7
 var _tumbler: Node3D  # the grenade itself, turning inside `model`
 var _tumble_axis := Vector3.RIGHT
+var _from_hand := -1.0  # (view) how long since it left the player's own hand (s; -1: it didn't), where it's drawn life size at first
+const GROWS := 0.7  # and how long till it's drawn as large as any other (s)
 var _seen_at := Vector3.INF  # (view) where it was drawn last frame,
 var _seen_vel := Vector3.ZERO  # how fast it was seen to be going,
 var _bounce_wait := 0.0  # and how long since it was last heard to land
@@ -1105,6 +1108,15 @@ func _grenade_view(dt: float) -> void:
 	if _hand_off != Vector3.ZERO:
 		model.position += _hand_off
 		_hand_off = _hand_off.move_toward(Vector3.ZERO, dt * 3.0)
+	if _from_hand >= 0.0:
+		if _from_hand == 0.0:
+			# (new here: nothing to smear it across the picture from)
+			for part: MeshInstance3D in _tumbler.find_children("*", "MeshInstance3D", true, false):
+				RenderingServer.instance_teleport(part.get_instance())
+		_from_hand += dt
+		_tumbler.basis = _tumbler.basis.orthonormalized().scaled(Vector3.ONE * lerpf(1.0, GRENADE_DRAWN, smoothstep(0.0, GROWS, _from_hand)))
+		if _from_hand > GROWS:
+			_from_hand = -1.0
 	var at := model.global_position
 	var gy := world.ground_y(at)
 	var seen := Vector3.ZERO

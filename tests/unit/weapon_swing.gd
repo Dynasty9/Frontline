@@ -9,8 +9,8 @@ func test_it_moves_without_a_jump() -> void:
 		var most := 0.0
 		var last: Array[Vector3] = way.call(0.0, 1.0)
 		for i in range(1, 200):
-			# (a sprint turns his stride at about 14 rad/s: this is 60 frames a second of it)
-			var now: Array[Vector3] = way.call(fmod(i * 14.0 / 60.0, TAU * 2.0) if way != ways[2] else i / 60.0, 1.0)
+			# (a sprint turns his stride at about 14 rad/s, a crawl at under 4: this is 60 frames a second of it)
+			var now: Array[Vector3] = way.call(fmod(i * (4.0 if way == ways[1] else 14.0) / 60.0, TAU * 2.0) if way != ways[2] else i / 60.0, 1.0)
 			most = maxf(most, now[0].distance_to(last[0]))
 			last = now
 		check(most < 0.03, "%s: no jump, the wrap of his stride included (%.3f m in a frame)" % [way.get_method(), most])

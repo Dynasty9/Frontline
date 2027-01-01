@@ -21,11 +21,9 @@ const RUN_TURN := Vector3(0.07, 0.12, 0.15)
 const UP_AT := Vector3(0.008, -0.022, 0.018)
 const UP_TURN := Vector3(0.055, 0.03, -0.15)
 
-## Crawling: how he drags it, laid over by his forearms, and what each reach
-## of an elbow adds.
-const CRAWL := [Vector3(-0.03, -0.035, 0.03), Vector3(0.1, 0.32, 0.42)]
-const REACH_AT := Vector3(0.035, 0.02, -0.05)
-const REACH_TURN := Vector3(0.05, 0.1, 0.13)
+## Crawling: how he drags it in the one hand, laid over on that forearm
+## (CrawlReach has what each reach adds).
+const CRAWL := [Vector3(0.0, -0.03, 0.02), Vector3(0.12, 0.2, 0.3)]
 
 ## On his hip in a slide: leaned over to the left and drawn in to him, shaking
 ## over the ground.
@@ -47,11 +45,8 @@ static func shouldered(aim: float) -> Array[Vector3]:
 
 
 static func crawl(step: float, much: float) -> Array[Vector3]:
-	# (a reach is quick and the haul after it slow, so the wave leans)
-	var s := sin(step + 0.4 * sin(step))
-	var at: Vector3 = CRAWL[0] + Vector3(s * REACH_AT.x, absf(s) * REACH_AT.y, s * REACH_AT.z)
-	var turn: Vector3 = CRAWL[1] + Vector3(absf(s) * REACH_TURN.x, s * REACH_TURN.y, s * REACH_TURN.z)
-	return [at * much, turn * much]
+	var reach := CrawlReach.turn(step)
+	return [(CRAWL[0] + reach[0]) * much, (CRAWL[1] + reach[1]) * much]
 
 
 ## `clock`: any clock that runs (s); the shake is made of it.

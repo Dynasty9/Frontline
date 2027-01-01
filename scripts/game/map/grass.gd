@@ -2078,6 +2078,13 @@ void vertex() {
 		}
 		// stand on the ground as it is now (shell holes, rims)
 		VERTEX.y += here / max(0.05, length(MODEL_MATRIX[1].xyz));
+		// (a blade against his eye, when he's down in it, drawn in to a thread and
+		// gone: that close it was a flat green plank across the picture)
+		if (eye_far < 2.5) {
+			vec3 off = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz - CAMERA_POSITION_WORLD;
+			VERTEX.xz -= UV2 * 0.5 * (1.0 - smoothstep(0.3, 1.0, length(off)));
+			VERTEX.y *= smoothstep(0.1, 0.3, length(off));
+		}
 		// each tuft laid over its own way and as far as it was (trodden, rained
 		// on, grown towards the light), so the one clump never stands twice alike
 		float lay = rnd * 43.7;

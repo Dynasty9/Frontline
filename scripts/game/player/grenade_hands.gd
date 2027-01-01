@@ -72,6 +72,7 @@ var _flies_from := Transform3D.IDENTITY
 var _flies_t := -1.0  # and since when (s)
 var _handed := false  # the battle's own one has it from here
 var _flown := -1.0  # how long the lever's been gone (s)
+var _flew_from := Transform3D.IDENTITY  # and where the grenade was as it went
 var _clock := 0.0
 var _sway := Vector2.ZERO
 
@@ -172,6 +173,7 @@ func pose(dt: float, it: HandGrenade, step: float, stride: float, turn: Vector2)
 	elif it.step == HandGrenade.Step.AFTER and _was == HandGrenade.Step.ARM and not _handed:
 		_flies_t = 0.0
 		_flies_from = thing.transform * body.transform
+		_fresh = true
 	thing.transform = Transform3D(Basis.from_euler(rot), at)
 	_fingers(dt, it)
 	_fly(dt)
@@ -181,6 +183,9 @@ func pose(dt: float, it: HandGrenade, step: float, stride: float, turn: Vector2)
 var _from: Array = [READY[0], READY[1]]
 
 
+var _fresh := false  # just let go of
+
+
 ## The grenade on its way from his open hand, this frame.
 func _fly(dt: float) -> void:
 	if _flies_t >= 0.0:
@@ -188,6 +193,10 @@ func _fly(dt: float) -> void:
 	_flies.visible = _flies_t >= 0.0 and not _handed
 	if _flies.visible:
 		_flies.transform = Transform3D(Basis(Vector3.RIGHT, -_flies_t * 14.0) * _flies_from.basis, _flies_from.origin + HandGrenade.thrown(Vector3.FORWARD) * _flies_t)
+		if _fresh:
+			# (it didn't come here from wherever the last one went: no smear across the picture)
+			_fresh = false
+			RenderingServer.instance_teleport(_flies.get_instance())
 
 
 ## The battle's own grenade is there: it's that one he sees from now on. Where
@@ -230,7 +239,13 @@ func _fingers(dt: float, it: HandGrenade) -> void:
 	else:
 		var spin := Basis(Vector3(0.9, 0.2, 0.35).normalized(), _flown * 19.0)
 		var way := Vector3(-0.55, 1.5, 0.35) * _flown + Vector3.DOWN * 4.9 * _flown * _flown
-		lever.transform = Transform3D(Basis.IDENTITY, way) * _about(Vector3(0.0, 0.03, 0.025), spin)
+		# (it's on its own from there, whatever his arm does next)
+		lever.transform = thing.transform.affine_inverse() * _flew_from * Transform3D(Basis.IDENTITY, way) * _about(Vector3(0.0, 0.03, 0.025), spin)
+
+
+## The grenade itself, for the battle's own one to look the same as it leaves him.
+func likeness() -> MeshInstance3D:
+	return _flies.duplicate() as MeshInstance3D
 
 
 ## Where the ring hangs on it.
@@ -250,6 +265,7 @@ func _tell(it: HandGrenade) -> void:
 		_was_t = it.t
 	elif it.live() and _flown < 0.0:
 		_flown = 0.0
+		_flew_from = thing.transform
 		sounded.emit("own_spoon")
 	if it.step == HandGrenade.Step.ARM and it.t >= HandGrenade.ARM * 0.45 and _was_t >= 0.0:
 		_was_t = -1.0

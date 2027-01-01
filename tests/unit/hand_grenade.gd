@@ -109,6 +109,15 @@ func test_the_real_one_takes_over() -> void:
 	it.run(DT, false)
 	h.pose(DT, it, 0.0, 0.0, Vector2.ZERO)
 	check(not h._flies.visible and not h.body.visible, "and only the one of them is seen")
+	# (and that one is the very grenade he held, no larger)
+	var pr := Projectile.new()
+	pr._tumbler = Node3D.new()
+	pr._tumbler.add_child(MeshInstance3D.new())
+	ProjectileModels.as_thrown(pr, h.likeness())
+	var like := pr._tumbler.get_child(0) as MeshInstance3D
+	check(pr._tumbler.get_child_count() == 1 and like.mesh == h.body.mesh and like.visible, "the same grenade goes on through the air")
+	pr._tumbler.free()
+	pr.free()
 	eye.queue_free()
 
 

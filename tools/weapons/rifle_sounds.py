@@ -57,7 +57,7 @@ def main() -> None:
     # kit: dull and heavy, no ring to it; and a glove slapped down on stone with his weight coming on after it
     write("own_swing", lay(0.34, (rush(0.24, 350, 2600), 0, 1.0), (slowed(click, 0.8), 0.03, 0.12), (slowed(click, 0.65), 0.21, 0.1)), 0.5)
     blow = np.sin(2 * np.pi * (62 * t + 70 * 0.016 * (1 - np.exp(-t / 0.016)))) * np.exp(-t / 0.035)
-    write("own_butt", lay(0.34, (blow, 0, 1.0), (low(land, 1100), 0, 0.8), (slowed(clack, 0.7), 0, 0.3), (rush(0.16, 300, 2200), 0.01, 0.25)), 0.9)
+    write("own_butt", lay(0.34, (blow, 0, 1.0), (low(land, 1100), 0, 0.8), (slowed(clack, 0.7), 0, 0.3), (rush(0.16, 300, 2200), 0.01, 0.25)), 0.98)
     write("own_plant", lay(0.4, (rush(0.14, 300, 2400), 0, 0.35), (low(land, 2200), 0.11, 1.0), (scrape(0.12, 0.8), 0.16, 0.12)), 0.55)
     # his canopy filling: the silk running out of the pack, the crack as it snaps full, and it shivering after
     shiver = rush(0.5, 200, 1400) * (0.6 + 0.4 * np.sin(2 * np.pi * 17 * np.arange(int(0.5 * RATE)) / RATE))
@@ -66,6 +66,12 @@ def main() -> None:
     # buckle let go and the silk sighing down behind him
     write("own_touchdown", lay(1.3, (blow, 0, 0.9), (low(land, 1500), 0, 1.0), (low(slowed(land, 0.86), 1900), 0.075, 0.9), (slowed(clack, 0.75), 0.1, 0.22), (rush(0.2, 300, 2400), 0.08, 0.4),
         (slowed(click, 0.85), 0.34, 0.4), (slowed(clack, 1.5), 0.37, 0.16), (rush(0.75, 350, 3200), 0.45, 0.3)), 0.85)
+
+    # crawling: one haul of his sleeves and his kit through the grass, a swivel knocking; and his hip and his boot sliding
+    # over the ground, hard at first and slowing
+    write("own_crawl", lay(0.6, (rush(0.5, 250, 3000), 0, 0.9), (low(land, 420), 0.02, 0.35), (rush(0.22, 900, 5200), 0.16, 0.3), (slowed(click, 0.7), 0.27, 0.07)), 0.3)
+    slid = rush(0.95, 180, 3600) * (0.75 + 0.25 * np.random.default_rng(5).normal(size=int(0.95 * RATE)))
+    write("own_ground", lay(1.0, (slid[int(0.2 * RATE) :], 0, 1.0), (scrape(0.5, 0.55), 0.03, 0.14), (slowed(clack, 0.9), 0.05, 0.1)), 0.5)
 
 
 def rush(seconds: float, lowest: float, highest: float) -> np.ndarray:

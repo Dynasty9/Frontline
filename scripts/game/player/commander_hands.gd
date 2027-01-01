@@ -551,7 +551,7 @@ func pose(dt: float, aim: float, sprint: float, reload: float, step: float, stri
 		at += turned[0] * (1.0 - aim * 0.7)
 		rot += turned[1] * (1.0 - aim * 0.7)
 	elif change != null:
-		var turned := change.turn(reload)
+		var turned := change.turn(reload, dt)
 		at += turned[0]
 		rot += turned[1]
 	if first != null:
@@ -636,10 +636,11 @@ func pose(dt: float, aim: float, sprint: float, reload: float, step: float, stri
 		look_over.work()
 	if first != null and reload < 0.0:
 		first.work()
-	if pistol != null and reload < 0.0 and look_over.much <= 0.0:
+	if pistol != null and reload < 0.0 and look_over.much <= 0.0 and change.much <= 0.0:
 		pistol.join(maxf(lowered, blow))  # (a blow with it is struck one-handed)
 	_work(dt, reload, aim)
 	WallHand.work(self, over)
+	CrawlReach.work(self, step, crawling * free * (1.0 - aim))
 	signals.work(self)
 	flash.going = eye().basis * _going if _going != Vector3.INF else Vector3.ZERO
 	flash.step(dt, eye(), gun.transform)

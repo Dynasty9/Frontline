@@ -979,6 +979,7 @@ func _hear(dt: float, post: int, dropped: float) -> void:
 	var sliding := s.act == Soldier.Act.SLIDE
 	if sliding and not _was_slide:
 		Sfx.play("land", feet, -12.0, 1.15)
+		Sfx.own_works("own_ground")
 	_was_slide = sliding
 	# a footfall each half of the stride's turn (one foot, then the other)
 	var foot := int(step / PI)
@@ -989,12 +990,13 @@ func _hear(dt: float, post: int, dropped: float) -> void:
 			var vol := -15.0 + sprint * 4.0 + clampf(stride - 1.0, 0.0, 0.6) * 4.0
 			if post == Soldier.Post.CROUCH:
 				vol -= 5.0
-			elif post == Soldier.Post.PRONE:
-				vol -= 9.0
 			if wading:
 				Sfx.play("splash", feet, vol - 4.0, 1.4)
+			elif post == Soldier.Post.PRONE:
+				# (his sleeves and his kit dragged through the grass, no boot in it)
+				Sfx.own_works("own_crawl")
 			else:
-				Sfx.play("step" if foot & 1 == 0 else "step2", feet, vol, 0.95 if post == Soldier.Post.PRONE else 1.0)
+				Sfx.play("step" if foot & 1 == 0 else "step2", feet, vol)
 	# the grenade's lever springing off as it leaves his hand (GrenadeHands says so for itself)
 	var throwing := s.act == Soldier.Act.THROW
 	if grenade_hands == null and throwing and not _was_throw:
@@ -1211,13 +1213,15 @@ func _place(_dt: float) -> void:
 		var right := Defs.flat(aim).normalized().cross(Vector3.UP)
 		var bob := stride * (1.0 - ads * 0.8)
 		eye += Vector3.DOWN * (_knees + _sunk()) + Vector3.UP * (sin(step * 2.0) * 0.028 * bob) + right * (sin(step) * 0.018 * bob)
+		if hands != null:
+			eye.y += CrawlReach.rise(step) * hands.crawling
 		if _ladder != null:
 			eye += (Vantage.rungs(_ladder)[0] as Transform3D).basis.z * LADDER_BACK * smoothstep(0.0, LADDER_TURN, _ladder_t)
 	if not inside:
 		eye.y = maxf(eye.y, world.ground_y(eye) + 0.25)
 	var basis := Basis.looking_at(aim, Vector3.UP)
 	if inside:
-		basis = basis * Basis(Vector3.BACK, sin(step) * 0.006 * stride * (1.0 - ads)) * Basis.from_euler(_punch + Vector3(-_knees * 0.45, 0.0, WallHand.tip(_over)))
+		basis = basis * Basis(Vector3.BACK, sin(step) * 0.006 * stride * (1.0 - ads)) * Basis.from_euler(_punch + Vector3(-_knees * 0.45, 0.0, WallHand.tip(_over) + (CrawlReach.tip(step) * hands.crawling if hands else 0.0)))
 	cam.global_transform = Transform3D(basis, eye)
 	cam.fov = fov
 	cam.near = CommanderHands.NEAR if inside else 0.1

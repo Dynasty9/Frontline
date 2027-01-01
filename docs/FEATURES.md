@@ -3757,12 +3757,14 @@ paratroopers', `paradrop.gd`).
   left of the fuze, and past the end it goes off in his hand. It leaves him along his look and a little up
   (`HandGrenade.thrown`), so it can go through a window or over a wall. The host runs one for each soldier in a player's
   hands and his player's computer runs its own, a moment ahead, for the picture. `GrenadeHands` draws it: an M67 for the
-  Coalition, a ribbed F1 for the Rebels (`tools/weapons/grenades.py`). He can walk and run while he's at it, and starts
+  Coalition, a ribbed F1 for the Rebels (`tools/weapons/grenades.py`), and the battle's own
+  grenade takes its shape and its place as it flies (`ProjectileModels.as_thrown`). He can walk and run while he's at it, and starts
   a magazine change again if he was in the middle of one.
 - **How he carries it.** `WeaponSwing` moves what's in his hands with the rest of him: up across his chest in a sprint
   and thrown from side to side by his shoulders, down onto each foot (his strides lengthen as he runs); low and canted
   on its way to his eye, with a small jolt as the stock comes home; laid over and hauled along a reach at a time when he
-  crawls; leaned over in a slide. Crouching and getting up throw its weight about as a step does. Only this computer's
+  crawls, his free hand reaching out ahead and hauling him after it (`CrawlReach`); leaned over in a slide. A magazine
+  change he breaks off is eased down from wherever he'd got to. Crouching and getting up throw its weight about as a step does. Only this computer's
   picture: where his rounds go is the host's and doesn't change.
 - **Walls.** The map's squares are too coarse for a man seen from inside his own head, so the walls themselves stop him
   0.46 m off and he slides along them (`CommanderBody.beside_walls`, his player's man only). So does what stands in a room: wardrobes, settees, tables, a
