@@ -1,0 +1,32 @@
+Pistol, commit 6defaac0b, Cinematic, 1600x900. pistol.webm is 20.7 s from second 18.6. draw-every-frame starts at 19.40 s, put-away-every-frame at 37.78 s, slide-every-frame at 31.28 s.
+GPU ms a frame on the same spot: pistol in hand 24.76, M4 in hand 24.85.
+
+[pistol2]
+python3 tools/launch.py film --timeout 1800 --engine=--write-movie --engine=build/fp/pistol2.avi --engine=--fixed-fps --engine=60 -- --scenario=hidden --static --mood=golden --play --team=0 --seed=3 --drop-after=0.2 --drop=24,-79 --nohud --pilot-view=Eyes "--pilot-track=at:1,aim:3.14/at:17,aim:3.14,fire:1/at:19.45,aim:3.14,side:1/at:20.8,aim:3.14,side:1,fire:1/at:20.92,aim:3.14,side:1/at:21.2,aim:3.14,side:1,fire:1/at:21.32,aim:3.14,side:1/at:21.6,aim:3.14,side:1,fire:1/at:21.72,aim:3.14,side:1/at:22,aim:3.14,side:1,fire:1/at:22.12,aim:3.14,side:1/at:22.4,aim:3.14,side:1,fire:1/at:22.52,aim:3.14,side:1/at:22.8,aim:3.14,side:1,fire:1/at:22.92,aim:3.14,side:1/at:23.2,aim:3.14,side:1,fire:1/at:23.32,aim:3.14,side:1/at:24,aim:3.14,side:1,missile:1/at:24.2,aim:3.14,side:1/at:26.6,aim:3.14,side:1,fire:1/at:26.72,aim:3.14,side:1/at:26.85,aim:3.14,side:1,fire:1/at:26.97,aim:3.14,side:1/at:27.1,aim:3.14,side:1,fire:1/at:27.22,aim:3.14,side:1/at:27.35,aim:3.14,side:1,fire:1/at:27.47,aim:3.14,side:1/at:27.6,aim:3.14,side:1,fire:1/at:27.72,aim:3.14,side:1/at:27.85,aim:3.14,side:1,fire:1/at:27.97,aim:3.14,side:1/at:28.1,aim:3.14,side:1,fire:1/at:28.22,aim:3.14,side:1/at:28.35,aim:3.14,side:1,fire:1/at:28.47,aim:3.14,side:1/at:28.6,aim:3.14,side:1,fire:1/at:28.72,aim:3.14,side:1/at:28.85,aim:3.14,side:1,fire:1/at:28.97,aim:3.14,side:1/at:29.1,aim:3.14,side:1,fire:1/at:29.22,aim:3.14,side:1/at:29.35,aim:3.14,side:1,fire:1/at:29.47,aim:3.14,side:1/at:29.6,aim:3.14,side:1,fire:1/at:29.72,aim:3.14,side:1/at:29.85,aim:3.14,side:1,fire:1/at:29.97,aim:3.14,side:1/at:30.1,aim:3.14,side:1,fire:1/at:30.22,aim:3.14,side:1/at:30.35,aim:3.14,side:1,fire:1/at:30.47,aim:3.14,side:1/at:30.6,aim:3.14,side:1,fire:1/at:30.72,aim:3.14,side:1/at:33.6,aim:3.14,side:1,look:1/at:33.8,aim:3.14,side:1/at:37.8,aim:3.14/at:45,aim:3.14" --quit-after=39.6
+
+[sh_hud]
+python3 tools/launch.py film --timeout 900 -- --scenario=hidden --static --mood=golden --play --team=0 --seed=3 --drop-after=0.2 --drop=24\,-79 --pilot-view=Shoulder --pilot-track=at:1\,aim:3.14/at:17\,aim:3.14\,side:1/at:45\,aim:3.14\,side:1 --screenshot=r2-stride/sh_hud.png --shot-at=19.5 --shots=2 --shot-every=0.5 --quit-after=21
+
+[sh_pistol]
+python3 tools/launch.py film --timeout 900 -- --scenario=hidden --static --mood=golden --play --team=0 --seed=3 --drop-after=0.2 --drop=24\,-79 --pilot-view=Shoulder --nohud --pilot-track=at:1\,aim:3.14/at:17\,aim:3.14\,side:1/at:18.5\,aim:3.14\,side:1\,ads:1/at:20\,aim:3.14\,side:1\,ads:1/at:20.3\,aim:1.57\,side:1\,ads:1/at:45\,aim:1.57\,side:1\,ads:1 --screenshot=r2-stride/sh_pistol.png --shot-at=19.5 --shots=14 --shot-every=0.1 --quit-after=22
+
+[gpupistol]
+python3 tools/launch.py film --timeout 900 -- --scenario=hidden --static --mood=golden --play --team=0 --seed=3 --drop-after=0.2 --drop=24\,-79 --pilot-view=Eyes --nohud --pilot-track=at:1\,aim:3.14/at:17.5\,aim:3.14\,side:1/at:45\,aim:3.14\,side:1 --gpu-bench=r2-stride/gpupistol.json --gpu-bench-at=20 --gpu-bench-only=ssao
+
+[gpum4]
+python3 tools/launch.py film --timeout 900 -- --scenario=hidden --static --mood=golden --play --team=0 --seed=3 --drop-after=0.2 --drop=24\,-79 --pilot-view=Eyes --nohud --pilot-track=at:1\,aim:3.14/at:45\,aim:3.14 --gpu-bench=r2-stride/gpum4.json --gpu-bench-at=20 --gpu-bench-only=ssao
+
+sha256
+3279b80dd6b631f7fb07fa52a793a12e436e505e3f16933381b921666f89cfbe  draw-every-frame.jpg
+915d1c759106d64f5ed1cf2c31b8abafd1109eddd12757818ef5d4a4c297d008  grip-close.jpg
+fee40802e8433a799ff8cae171f521dcd3677a9298c70bfcdbf12e6f49cc17ba  look-over-sheet.jpg
+f2cd3ef50f535e6839b4dd46773cd08792c484a66bc4f2c4b14c576e5f38c7b2  look-over.jpg
+43faf32af03c0dc44353ce6a9a428aa26b71b0b811232a1844ade8ee8acf4637  magazine-in.jpg
+a9ff0fdbfd26539815d4c49198dd1b5e84497635a51b4ea5e2c710d5b44a1316  outside-ammo-count.jpg
+ddcc17779e5a56a269180c2dc5a426d98fbec0cc55d9b2cbdbf39b78ff5386c6  outside-old-left-new-right.jpg
+9754310a72104e231b8e497670d904fe89653d5263fd769c68307a872bb5a7c1  pistol.jpg
+cdd9c99a0a02f67114b83da70d6aa26d0a1150bfe14c567d5cdca165058ff191  pistol.webm
+1968c8dab88b9b7882ef0b8247573fedc12cdb41409eb601656d37fc2049439d  put-away-every-frame.jpg
+c092d858ce9450534aad599d9b9f0484f53026c073e9ae6f8519a7e72fbe9ede  reload-rounds-left-sheet.jpg
+97f5b6e8996323cee4e72fb7053d0a1acc6392db7458e4c5812cd80e9dba6e90  slide-every-frame.jpg
+52275889265a7c8944e11f5f70fd288595c45d64f90169738d867749ca881d76  slide-pulled.jpg
