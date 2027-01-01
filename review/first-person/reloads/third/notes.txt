@@ -1,0 +1,12 @@
+M4 and AKM reloads, branch dines/project-thread-0w0h3t-reloads at e019a2bf2. Cinematic, 1600x900, 60 fps, no HUD. 0 script or shader errors.
+The clips start 18.6 s into the battle and run 12.8 s: last rounds, reload from empty, short burst, reload with rounds left, inspect.
+Stills NN are, in seconds of battle time: m4 19.35 19.62 20.15 20.38 20.74 24.75 25.0 25.6 28.4 29.9; akm 20.20 20.72 20.82 21.10 21.63 21.80 24.98 25.6 28.4 29.9
+Sheets read left to right: empty every 0.1 s (m4 from 19.2, akm from 19.9), quick every 1/12 s from 24.4, look every 1/6.3 s from 27.2.
+Close sheets: akm-knock from 20.60 and akm-in from 20.95, every third frame; akm-bolt from 21.50 and m4-slap from 20.50, every second; m4-drop from 19.52, every frame; m4-seat from 20.12, every third; m4-after-slap from 20.88, every frame (the single-frame jump of the second take is gone); m4-slap-wide from 20.50, every second. akm-before-after: rows 1 and 2 are the second and third take from 20.55, every third frame; rows 3 and 4 the same from 20.80, every second.
+GPU ms a frame at one spot, rifle held / halfway through a reload / held again: M4 24.93 / 24.21 / 24.93, AKM 25.43 / 25.26 / 25.41.
+reloads.webm: M4 18.6 to 26.25 s, then AKM 19.3 to 26.95 s. reloads.jpg is the AKM bolt haul at 21.63 s.
+
+python3 tools/launch.py film --timeout 1800 --engine=--write-movie --engine=build/fp/reload3-m4.avi --engine=--fixed-fps --engine=60 -- --scenario=hidden --static --mood=golden --play --team=0 --seed=3 --drop-after=0.2 --drop=24,-79 --nohud --pilot-view=Eyes "--pilot-track=at:1,aim:3.14/at:17,aim:3.14,fire:1/at:20.25,aim:3.14/at:23.3,aim:3.14,fire:1/at:23.6,aim:3.14/at:24.4,aim:3.14,missile:1/at:24.6,aim:3.14/at:27.2,aim:3.14,look:1/at:27.4,aim:3.14/at:33,aim:3.14" --quit-after=31.6
+
+python3 tools/launch.py film --timeout 1800 --engine=--write-movie --engine=build/fp/reload3-akm.avi --engine=--fixed-fps --engine=60 -- --scenario=hidden --static --mood=golden --play --team=1 --seed=3 --drop-after=0.2 --drop=-14,-45 --nohud --pilot-view=Eyes "--pilot-track=at:1,aim:3.14/at:17,aim:3.14,fire:1/at:20.25,aim:3.14/at:23.3,aim:3.14,fire:1/at:23.6,aim:3.14/at:24.4,aim:3.14,missile:1/at:24.6,aim:3.14/at:27.2,aim:3.14,look:1/at:27.4,aim:3.14/at:33,aim:3.14" --quit-after=31.6
+
