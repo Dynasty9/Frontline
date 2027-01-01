@@ -7,6 +7,9 @@ extends RefCounted
 ##   FL_BLACK_PROBE=1: instead, takes the mountains' reflection probe away and
 ##     takes it afresh, TRIES times each of several ways, and counts how often
 ##     each puts the picture out.
+##   FL_BLACK_FACES=1: instead, looks the six ways the mountains' reflection
+##     probe looks, again and again through the change, and says which pixels'
+##     light isn't a number and where on the ground they are.
 ##   FL_BLACK_ANYWAY=1: tries the switches though the picture stayed lit.
 ## Loaded only when a run asks for it: it follows game classes.
 
@@ -32,6 +35,15 @@ func start(world: Node, vp: Viewport) -> void:
 	_say("before %.2f" % _luma())
 	_state()
 	var mood := OS.get_environment("FL_BLACK_MOOD") if OS.has_environment("FL_BLACK_MOOD") else "overcast"
+	if OS.has_environment("FL_BLACK_FACES"):
+		await _faces("day, settled")
+		_atmo.set_battle_mood(mood)
+		for i in 4:
+			await _faces("%s, look %d" % [mood, i])
+		await _secs(20.0)
+		await _faces(mood + ", settled")
+		_say("HUNT DONE")
+		return
 	_atmo.set_battle_mood(mood)
 	var black := false
 	var was := -100.0
@@ -160,6 +172,63 @@ func _own_boxes() -> void:
 	_shot("boxes")
 	for n in made:
 		n.queue_free()
+
+
+const WAYS := {
+	"east": Vector3.RIGHT, "west": Vector3.LEFT, "up": Vector3.UP,
+	"down": Vector3.DOWN, "south": Vector3.BACK, "north": Vector3.FORWARD,
+}
+
+
+## The six views of the probe, at its size, with its layer alone.
+func _faces(when: String) -> void:
+	for y: float in [4.0, 150.0]:
+		for way: String in WAYS:
+			await _face(when, way, y)
+
+
+func _face(when: String, way: String, y: float) -> void:
+	var view := SubViewport.new()
+	view.size = Vector2i(256, 256)
+	view.world_3d = _vp.find_world_3d()
+	view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	var cam := Camera3D.new()
+	cam.fov = 90.0
+	cam.near = 0.05
+	cam.far = MapDims.SIZE + 1800.0
+	cam.cull_mask = 4
+	var env := _atmo.env.duplicate() as Environment
+	for p: String in ["sdfgi_enabled", "ssao_enabled", "ssil_enabled", "ssr_enabled", "volumetric_fog_enabled", "glow_enabled"]:
+		env.set(p, false)
+	cam.environment = env
+	var fx: CompositorEffect = (load("res://scripts/test/bad_pixels_fx.gd") as GDScript).new()
+	cam.compositor = Compositor.new()
+	cam.compositor.compositor_effects = [fx]
+	view.add_child(cam)
+	_world.add_child(view)
+	var look: Vector3 = WAYS[way]
+	cam.global_transform = Transform3D(Basis.looking_at(look, Vector3.BACK if absf(look.y) > 0.5 else Vector3.DOWN), Vector3(0.0, y, 0.0))
+	cam.current = true
+	await _frames(8)
+	var b: PackedByteArray = fx.get("result")
+	if b.size() < 16:
+		_say("FACE %s, %s from %.0f m: no answer" % [when, way, y])
+	else:
+		var nans := b.decode_u32(0)
+		var infs := b.decode_u32(4)
+		_say("FACE %s, %s from %.0f m: %d not a number, %d infinite, brightest %.1f" % [when, way, y, nans, infs, b.decode_float(8)])
+		if nans + infs > 0:
+			view.get_texture().get_image().save_png(_dir.path_join(("face %s %s %.0f.png" % [when, way, y]).replace(" ", "_").replace(",", "")))
+		for i in 12:
+			var at := 16 + i * 16
+			if b.decode_float(at + 12) > 0.0:
+				var px := Vector2(b.decode_float(at), b.decode_float(at + 4))
+				var d := b.decode_float(at + 8)
+				# (the renderer keeps depth the other way round, 1 near and 0 far)
+				var p := cam.get_camera_projection().inverse() * Vector4((px.x + 0.5) / 128.0 - 1.0, 1.0 - (px.y + 0.5) / 128.0, 1.0 - d * 2.0, 1.0)
+				var w := cam.global_transform * (Vector3(p.x, p.y, p.z) / p.w)
+				_say("  %s at pixel %s depth %.6f world %s ground %.2f" % ["nan" if b.decode_float(at + 12) < 1.5 else "inf", px, d, w, float(_world.call("ground_y", w))])
+	view.queue_free()
 
 
 ## The ground's colour is worked out anew for each mood, and the probe waits for it.
