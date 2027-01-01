@@ -4,10 +4,14 @@ extends RefCounted
 ##     watches how bright the picture is. Once it has gone black, switches one
 ##     thing at a time off and on again and writes DIR/hunt.log: a line each
 ##     with the brightness before, without it, and with it back.
+##   FL_BLACK_PROBE=1: instead, takes the mountains' reflection probe away and
+##     takes it afresh, TRIES times each of several ways, and counts how often
+##     each puts the picture out.
 ##   FL_BLACK_ANYWAY=1: tries the switches though the picture stayed lit.
 ## Loaded only when a run asks for it: it follows game classes.
 
 const BLACK := 3.0  # mean brightness (0..255) below which the picture counts as out
+const TRIES := 8
 const SETTLE := 24  # frames a switch is given to show
 
 var _world: Node
@@ -41,6 +45,10 @@ func start(world: Node, vp: Viewport) -> void:
 			black = true
 			break
 	_state()
+	if OS.has_environment("FL_BLACK_PROBE"):
+		await _probe_trials()
+		_say("HUNT DONE")
+		return
 	if not black:
 		_say("NEVER BLACK")
 		_shot("lit")
@@ -154,6 +162,66 @@ func _own_boxes() -> void:
 		n.queue_free()
 
 
+## The ground's colour is worked out anew for each mood, and the probe waits for it.
+func _baked() -> void:
+	await _secs(2.0)
+	for i in 240:
+		if bool(_atmo.get("_surface_baked")):
+			return
+		await _secs(0.5)
+
+
+func _free_probe() -> void:
+	var p: Variant = _atmo.get("_terrain_probe")
+	if is_instance_valid(p):
+		(p as Node).queue_free()
+	_atmo.set("_terrain_probe", null)
+
+
+## The probe taken afresh each way, by the game's own call and then changed
+## before it is drawn: as it is, with the sky alone, with the land alone, with
+## no lamps, from higher up, and a frame after the old one has gone.
+func _probe_trials() -> void:
+	await _baked()
+	_free_probe()
+	await _frames(SETTLE)
+	_say("PROBE none: %.2f" % _luma())
+	for mood: String in ["", "overcast", "day"]:
+		if mood != "":
+			_atmo.set_battle_mood(mood)
+			await _baked()
+		for way: String in ["as it is", "sky alone", "land alone", "no lamps", "high up", "a frame later", "no sun disc"]:
+			var out := 0
+			var seen := PackedStringArray()
+			for i in TRIES:
+				if way == "a frame later":
+					_free_probe()
+					await _frames(3)
+				if way == "no sun disc":
+					_atmo.sky_mat.set_shader_parameter("sun_disc", 0.0)
+				_atmo.call("_update_terrain_probe", true)
+				var p: ReflectionProbe = _atmo.get("_terrain_probe")
+				if p == null:
+					_say("PROBE not made: wanted %s, baked %s" % [Settings.get_v("terrain_reflections"), _atmo.get("_surface_baked")])
+					return
+				match way:
+					"sky alone": p.cull_mask = 0
+					"land alone": p.interior = true
+					"high up": p.position.y = 150.0
+				var lamps: Array = _lights().filter(func(l: Light3D) -> bool: return not l is DirectionalLight3D) if way == "no lamps" else []
+				_cull(lamps, 0)
+				await _frames(SETTLE)
+				var l := _luma()
+				_cull(lamps, 0xFFFFFFFF)
+				seen.append("%.1f" % l)
+				if l < BLACK:
+					out += 1
+			_say("PROBE %s, %s: black %d of %d (%s)" % [_atmo.mood, way, out, TRIES, " ".join(seen)])
+	_free_probe()
+	await _frames(SETTLE)
+	_say("PROBE none again: %.2f" % _luma())
+
+
 ## One thing off at a time, then back.
 func _switches() -> void:
 	var env := _atmo.env
@@ -183,7 +251,10 @@ func _switches() -> void:
 		var n := _world.get_tree().root.find_child(sub, true, false)
 		if n != null and n is Node3D:
 			await _try("hide " + sub, n.set.bind("visible", false), n.set.bind("visible", true))
-	for c: Node in _world.get_children():
+	for v: Variant in _world.get_children():
+		if not is_instance_valid(v) or (v as Node).is_in_group(&"unit"):
+			continue
+		var c := v as Node
 		if c is Node3D and (c as Node3D).visible and not c is Camera3D and not c.is_ancestor_of(_vp.get_camera_3d()):
 			await _try("hide world/%s" % c.name, c.set.bind("visible", false), c.set.bind("visible", true))
 	for c: Node in _atmo.get_children():
