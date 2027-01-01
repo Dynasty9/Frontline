@@ -20,12 +20,27 @@ func _through(h: CommanderHands, w: Dictionary) -> Array[String]:
 	var frames := ceili(h.reload_time * 60.0)
 	var before := h.support.transform.origin
 	var fastest := 0.0
+	var bent := _bent(h)
+	var snapped_by := 0.0
 	for i in frames:
 		h.pose(1.0 / 60.0, 0.0, 0.0, float(i) / frames, 0.0, 0.0, Vector2.ZERO)
 		fastest = maxf(fastest, before.distance_to(h.support.transform.origin))
 		before = h.support.transform.origin
+		var now := _bent(h)
+		for n in now.size():
+			snapped_by = maxf(snapped_by, bent[n].angle_to(now[n]))
+		bent = now
+	check(snapped_by < 0.6, "nor do his arm and fingers (%.2f rad in a frame)" % snapped_by)
 	check(fastest < 0.14, "his hand never jumps (%.3f m in a frame)" % fastest)
 	return heard
+
+
+## How his other hand's forearm and fingers are turned.
+func _bent(h: CommanderHands) -> Array[Quaternion]:
+	var out: Array[Quaternion] = []
+	for bone in h.support.skeleton.get_bone_count():
+		out.append(h.support.skeleton.get_bone_pose_rotation(bone))
+	return out
 
 
 func test_each_blow_is_heard_once_and_in_order() -> void:
