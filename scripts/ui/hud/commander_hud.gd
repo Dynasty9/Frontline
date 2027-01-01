@@ -21,6 +21,7 @@ const HIT_MARK := 0.24  # how long the mark of a hit stays (s)
 const KILL_MARK := 0.55  # and of a man put down
 const KEYS_FOR := 14.0  # how long the keys along the foot stay once he's down (s), and how long they take to go
 const KEYS_GO := 1.5
+const POINTS := {0: "N", 45: "NE", 90: "E", 135: "SE", 180: "S", 225: "SW", 270: "W", 315: "NW"}
 const RING := 0.019  # the reflex sight's ring, the angle from its dot (rad)
 const SIGHT_RED := Color(1.0, 0.2, 0.12)
 
@@ -159,6 +160,47 @@ func draw_hud(ci: CanvasItem, size: Vector2) -> void:
 		HudTrench.front(ci, Vector2(roundf(size.x * 0.5), 62.0 * k), front, cv.world.local_team)
 		if cv.buying:
 			HudTrench.strip(ci, Vector2(size.x * 0.5, size.y - 128.0 * k), cv.world, front)
+
+
+## The compass he steers by: the eight points in letters he can read at a
+## glance, the degrees between them small, a soft strip of shade behind and
+## all of it fading out to the sides, so nothing ends in a hard line.
+func draw_heading_tape(ci: CanvasItem, at: Vector2, width: float) -> void:
+	var hdg := heading()
+	width *= 1.3
+	var px := width / 110.0
+	var line := at.y + 2.0 * k
+	var ink := UiKit.panel_shade(0.42)
+	var none := UiKit.fa(ink, 0.0)
+	for side: float in [-1.0, 1.0]:
+		var top := Vector2(at.x, 0.0)
+		var far := Vector2(at.x + side * width * 0.56, 0.0)
+		var deep := Vector2(0.0, line + 30.0 * k)
+		ci.draw_primitive(PackedVector2Array([top, far, far + deep, top + deep]), PackedColorArray([ink, none, none, none]), PackedVector2Array())
+	var first := int(floor((hdg - 55.0) / 5.0)) * 5
+	for deg in range(first, first + 120, 5):
+		var off := (deg - hdg) * px
+		var a := tape_fade(absf(off) / (width * 0.5))
+		if a <= 0.0:
+			continue
+		var x := at.x + off
+		var point: String = POINTS.get(posmod(deg, 360), "")
+		if point != "":
+			var big := fs(20 if point.length() == 1 else 15)
+			caps_c(ci, Vector2(x, line - 2.0 * k), point, big, UiKit.fa(UiKit.TEXT, a))
+		elif posmod(deg, 15) == 0:
+			mono_c(ci, Vector2(x, line - 3.0 * k), str(posmod(deg, 360)), fs(12), UiKit.fa(UiKit.TEXT, 0.72 * a))
+		# (a thin shade beside each: a full outline would be wider than the mark)
+		var foot := line + (10.0 if posmod(deg, 15) == 0 else 7.0) * k
+		ci.draw_line(Vector2(x + 1.0, line + 3.0 * k), Vector2(x + 1.0, foot + 1.0), UiKit.fa(SHADE, 0.5 * a), 2.0 * k)
+		ci.draw_line(Vector2(x, line + 3.0 * k), Vector2(x, foot), UiKit.fa(UiKit.TEXT, 0.9 * a), 2.0 * k)
+	var tip := Vector2(at.x, line + 13.0 * k)
+	ci.draw_colored_polygon(PackedVector2Array([tip, tip + Vector2(-5.0, 7.0) * k, tip + Vector2(5.0, 7.0) * k]), UiKit.ACCENT)
+
+
+## How much of a mark on the compass is seen, `out` of the way to its end.
+static func tape_fade(out: float) -> float:
+	return 1.0 - smoothstep(0.55, 1.0, out)
 
 
 ## How much of the keys along the foot is seen `afoot` seconds after he came

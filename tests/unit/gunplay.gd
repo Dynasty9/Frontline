@@ -268,6 +268,8 @@ func test_his_eyes_dont_shiver_with_the_hosts_words() -> void:
 ## once he's found his feet.
 func test_the_keys_make_way_for_the_rifle() -> void:
 	eq(CommanderHud.keys_shown(0.0), 1.0, "there as he lands")
+	eq(CommanderHud.tape_fade(0.3), 1.0, "the compass is clear in the middle")
+	eq(CommanderHud.tape_fade(1.0), 0.0, "and fades out at its ends")
 	eq(CommanderHud.keys_shown(CommanderHud.KEYS_FOR), 1.0, "for a while")
 	eq(CommanderHud.keys_shown(CommanderHud.KEYS_FOR + CommanderHud.KEYS_GO), 0.0, "then gone")
 

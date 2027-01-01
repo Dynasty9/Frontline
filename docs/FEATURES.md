@@ -3839,7 +3839,8 @@ paratroopers', `paradrop.gd`).
   stays on the line of his eye while the rifle jumps round it (`CommanderHud._draw_reflex`). Over his right shoulder is the other view (V);
   aiming brings it in close. Under the canopy the camera sits behind and above him, far enough back to have the whole canopy on the
   glass, looking down the descent.
-- **Instruments.** `CommanderHud` is a `PilotHud`, built from the same parts: the heading tape, his name, stance
+- **Instruments.** `CommanderHud` is a `PilotHud`, built from the same parts: the heading tape
+  (here a compass: the eight points in large letters, fading out to the sides), his name, stance
   and health as steps bottom left, the magazine large bottom right with his reserve, a reload bar and grenade
   pips, a crosshair that opens with his spread and fades as he aims, a hit marker with a tick of sound
   (heavier for the head, red with its own sound for a kill, from `hits`, `heads` and `kills` in his telemetry, sent
