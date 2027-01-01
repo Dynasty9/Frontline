@@ -89,6 +89,15 @@ func test_eyes_open_in_a_room() -> void:
 	roof.free()
 
 
+## From inside, a lit window hasn't the street's lamp glaring on its wall.
+func test_no_street_lamp_in_his_room() -> void:
+	# (a window a metre and a half up, looking out to the south)
+	var window := [Transform3D(Basis.IDENTITY, Vector3(5, 0, 5)), [Vector3(0, 1.5, 0), Vector3.BACK, Vector2(1, 1)]]
+	check(WindowLights.behind(window, Vector3(6, 1.7, 2)), "in the room behind it")
+	check(not WindowLights.behind(window, Vector3(6, 1.7, 8)), "out in the street before it")
+	check(not WindowLights.behind(window, Vector3(5, 1.7, -20)), "in another house")
+
+
 ## Every house a man can stand in has something over his head: a ceiling, the
 ## floor above or a barn's trusses, clear of a standing man's helmet.
 func test_a_ceiling_over_every_kind_of_room() -> void:

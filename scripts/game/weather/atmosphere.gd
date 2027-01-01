@@ -1978,12 +1978,15 @@ var ground_lift := 1.0:
 ## ROOM_EASE seconds to it, and ROOM_LEAVE back in the daylight, which was
 ## glaring white till they had.
 const ROOM_LIFT := {"night": 1.15, "rain_night": 1.15, "dusk": 1.7, "rain_dusk": 1.7, "sand_dusk": 1.7}
-const ROOM_LIFT_ELSE := 2.3  # (by day)
+const ROOM_LIFT_ELSE := 2.7  # (by day)
 const ROOM_EASE := 0.9
 const ROOM_LEAVE := 0.3
+const ROOM_AHEAD := 0.3  # (they close for the daylight this long before he's out in it: he sees the door coming)
 var _in_room := 0.0  # 0 outside, 1 used to the room
 var _room_t := 0.0  # the next look at what's over him
 var _roofed := false
+var _eye_was := Vector3.ZERO  # where his eyes were at the last look, and how long ago
+var _eye_age := 0.0
 
 
 ## Whether `p` is in a room: inside a house's walls, under its roof.
@@ -2001,14 +2004,27 @@ func _ease_room(dt: float) -> void:
 	if world == null or (world.photo != null and world.photo.active):
 		return
 	_room_t -= dt
+	_eye_age += dt
 	if _room_t <= 0.0:
 		_room_t = 0.05 if _in_room > 0.0 else 0.15
 		var cam := get_viewport().get_camera_3d()
 		_roofed = cam != null and FogView.in_person(world) and in_room(world, cam.global_position)
+		if cam != null:
+			var at := cam.global_position
+			var going := (at - _eye_was) / maxf(_eye_age, 0.001)
+			if _roofed and _in_room > 0.0 and going.length() < 12.0:
+				_roofed = in_room(world, at + going * ROOM_AHEAD)
+			_eye_was = at
+			_eye_age = 0.0
 	var to := move_toward(_in_room, 1.0 if _roofed else 0.0, dt / (ROOM_EASE if _roofed else ROOM_LEAVE))
 	if to != _in_room:
 		_in_room = to
 		env.tonemap_exposure = base_exposure()
+
+
+## Is he looking out from a room, his eyes used to it?
+func eyes_in_room() -> bool:
+	return _in_room > 0.5
 
 
 ## How much further his eyes are open for the room he's in.

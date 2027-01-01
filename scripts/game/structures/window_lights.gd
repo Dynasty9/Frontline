@@ -101,6 +101,11 @@ func tick(dt: float) -> void:
 	var picked := {}
 	if want > 0:
 		picked = pick(atmo.world.structures_near(atmo.world.cam.focus_pos, REACH), atmo.world.cam.focus_pos, want)
+		var eye := atmo.get_viewport().get_camera_3d()
+		if atmo.eyes_in_room() and eye != null:
+			for key: String in picked.keys():
+				if behind(picked[key], eye.global_position):
+					picked.erase(key)
 	if OS.has_environment("FL_DEBUG_WINDOW_LIGHTS"):
 		print("WINDOW_LIGHTS t=%.1f glow=%.2f want=%d shadowed=%d picked=%d rooms=%d" % [atmo.world.time, glow, want, shadowed, picked.size(), _rooms.filter(func(r: OmniLight3D) -> bool: return r.visible).size()])
 	_light_rooms(glow if shadowed > 0 else 0.0)
@@ -252,6 +257,16 @@ static func pick(structures: Array, focus: Vector3, n: int) -> Dictionary:
 	for i in mini(n, scored.size()):
 		out[scored[i][1]] = [scored[i][2], scored[i][3]]
 	return out
+
+
+## Is `eye` in the room behind this window (of `pick`'s)? The lamp hung there
+## to light the street would put a hard bright ring on the wall round it: in
+## the room only the room's own lamp is seen (_light_rooms).
+static func behind(window: Array, eye: Vector3) -> bool:
+	var xf: Transform3D = window[0]
+	var lamp: Array = window[1]
+	var off := eye - xf * (lamp[0] as Vector3)
+	return off.length() < RANGE and off.dot(xf.basis * (lamp[1] as Vector3)) < 0.0
 
 
 func _grow(n: int) -> void:
