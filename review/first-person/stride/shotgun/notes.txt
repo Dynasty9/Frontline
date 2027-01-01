@@ -4,4 +4,8 @@ Shotgun, same script as the earlier final take, commit 0e8e94d0e, Cinematic, 160
 python3 tools/launch.py film --timeout 1800 --engine=--write-movie --engine=build/fp/sgE.avi --engine=--fixed-fps --engine=60 -- --scenario=hidden --play --team=0 --seed=3 --barracks=24,-79 --barracks-at=0.6 --pilot-aim=20.4-26.2/30.8-34.4 --pilot-swing=5 --mood=golden --static "--barracks-track=1.3:weapon=1/1.6:go" --pilot-view=Eyes "--pilot-track=at:1.00,aim:3.14/at:17.90,aim:3.14,fire:1/at:18.10,aim:3.14/at:18.75,aim:3.14,fire:1/at:18.95,aim:3.14/at:19.60,aim:3.14,fire:1/at:19.80,aim:3.14/at:21.00,aim:3.14,fire:1/at:21.45,aim:3.14/at:22.00,aim:3.14,fire:1/at:22.45,aim:3.14/at:23.00,aim:3.14,fire:1/at:23.45,aim:3.14/at:23.70,aim:3.14,ads:1/at:24.70,aim:3.14,ads:1,fire:1/at:25.15,aim:3.14,ads:1/at:25.70,aim:3.14,ads:1,fire:1/at:26.15,aim:3.14,ads:1/at:26.50,aim:3.14/at:31.30,aim:3.14,fire:1/at:31.90,aim:3.14/at:32.00,aim:3.14,ads:1/at:32.80,aim:3.14,ads:1,fire:1/at:33.25,aim:3.14,ads:1/at:36.00,aim:3.14,ads:1" --quit-after=34.4
 
 sha256
-e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  -
+f89b66a4ebc555223cbf8b4c6fc30066855a967877bea148d083d018f65c66f1  empty-shell-old-top-new-bottom.jpg
+ef4d6c073d8e151ca7f39194a5a3c12250699200125aefb288b45689b1fbdf6c  loading-old-top-new-bottom.jpg
+26eef6d0d6ff496513aa04fa68e9e06db85bcb0b491d14b731d3234902c75957  pump-old-top-new-bottom.jpg
+d554866728e04f641dd0d6acaee29a35c58b23ba37b012cea37e476799989848  shotgun.jpg
+2f08a21a0e91127efb318c8dd391cd90db49f3a3b48a4a859bbb5494bc23c808  shotgun.webm
