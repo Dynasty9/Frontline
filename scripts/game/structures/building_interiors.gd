@@ -161,6 +161,8 @@ static func dresser(k: BuildingKit, x: float, wood: Color, rng: RandomNumberGene
 static func settee(k: BuildingKit, x: float, w: float, cloth: Color, rng: RandomNumberGenerator) -> void:
 	var d := 0.62
 	var arm := 0.14
+	# (worn and sat on for years: none of it as bright as it was sold)
+	cloth = cloth.lerp(Color(0.4, 0.36, 0.31), 0.45)
 	k.box(Vector3(w, 0.26, d - 0.06), Vector3(x, FLOOR + 0.1 + 0.13, d * 0.5 + 0.03), "upholstery", cloth.darkened(0.12))
 	for s: float in [-1.0, 1.0]:
 		k.bar(Vector3(x + s * (w * 0.5 - 0.08), FLOOR, d - 0.08), Vector3(x + s * (w * 0.5 - 0.08), FLOOR + 0.1, d - 0.08), 0.04, 0.04, "furniture", Color(0.2, 0.14, 0.09), false)

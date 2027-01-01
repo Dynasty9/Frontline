@@ -68,12 +68,14 @@ const ROUND_USE := """
 		float near_a = min(near_k.x * near_k.x, exp2(-9.28 * near_v)) * near_k.x + near_k.y;
 		vec2 near_ab = vec2(-1.04, 1.04) * near_a + near_k.zw;
 		vec3 near_e = ALBEDO * (1.0 - METALLIC) * near_round((INV_VIEW_MATRIX * vec4(near_n, 0.0)).xyz, 1.0);
-		near_e += mix(1.0, 0.45, probe_room) * near_round(near_r, ROUGHNESS) * (near_f0 * near_ab.x + near_ab.y);
+		near_e += mix(1.0, 0.55, probe_room) * near_round(near_r, ROUGHNESS) * (near_f0 * near_ab.x + near_ab.y);
 		// (the probes' share of the sky is a wall's, flat and a metre off; what's
 		// in his hands turns every way and his eyes are on it, so it loses less:
 		// by a wall a third of the light and not two thirds, in a room most of
 		// it, and what it mirrors there is the room's walls, not the sky)
-		float near_k_sky = pow(max(probe_fill, 0.05), mix(0.35, 0.85, probe_room)) * 1.15;
+		float near_k_sky = pow(max(probe_fill, 0.05), mix(0.35, 1.0, probe_room)) * 1.15;
+		// (and it's come off plaster and floorboards, not down from a blue sky)
+		near_e *= mix(vec3(1.0), vec3(1.12, 0.98, 0.78), probe_room);
 		EMISSION += near_e * AO * near_k_sky / max(probe_fill, 0.05);
 		AO = 0.0;
 		AO_LIGHT_AFFECT = 0.0;

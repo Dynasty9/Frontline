@@ -223,14 +223,12 @@ bool in_house_wall(vec3 p, vec4 room, vec4 at) {
 	float o = max(over.x, over.y);
 	return room.z > 0.0 && o > -0.1 && o < 0.3 && p.y > at.z && p.y < at.w;
 }
-#ifdef PANE_FADE
-// How much of a pane's painted room is left, `off` metres from his eyes: all
-// of it where a house first counts as near (LightProbes.ROOMS_NEAR), none by
-// the time he can look in (GlassSheen has the same two distances).
+// How much of a near house's painted room is left, `off` metres from his eyes:
+// all of it where the house first counts as near (LightProbes.ROOMS_NEAR),
+// none by the time he can look in.
 float pane_painted(float off) {
 	return smoothstep(5.0, 11.0, off);
 }
-#endif
 #endif
 
 void vertex() {
@@ -267,19 +265,22 @@ void vertex() {
 	// sheet from within. Close to a house in person that hides the real room
 	// and whoever is in it, and the street from inside, so its panes fold up
 	// to a point. By night a lit one keeps its lamplight on the street side.
-	// The painted side goes a few pixels at a time as he walks up (PANE_FADE,
-	// in fragment()), all but its shadow: the daylight is in the room by then.
-	bool pane_gone = true;
-#ifdef PANE_FADE
-	pane_gone = UV.y < 16.0 || IN_SHADOW_PASS;
-#endif
-	if (pane_gone && interior_rooms && !vehicle_surface && (lit <= 0.0 || window_glow < 0.05 || UV.y < 16.0)) {
+	// (GlassSheen draws the painted side over the real room as he walks up,
+	// fading: the same shader see-through, PANE_BLEND, and only those panes.)
+#ifdef PANE_BLEND
+	if (UV.y < 16.0 || (lit > 0.0 && window_glow >= 0.05) || length(wpos - CAMERA_POSITION_WORLD) < 4.0
+			|| !(in_house_wall(wpos, probe_room_a, probe_room_a_at) || in_house_wall(wpos, probe_room_b, probe_room_b_at))) {
+		VERTEX = vec3(0.0);
+	}
+#else
+	if (interior_rooms && !vehicle_surface && (lit <= 0.0 || window_glow < 0.05 || UV.y < 16.0)) {
 		if (in_house_wall(wpos, probe_room_a, probe_room_a_at)) {
 			VERTEX = (inverse(MODEL_MATRIX) * vec4(probe_room_a.x, probe_room_a_at.z, probe_room_a.y, 1.0)).xyz;
 		} else if (in_house_wall(wpos, probe_room_b, probe_room_b_at)) {
 			VERTEX = (inverse(MODEL_MATRIX) * vec4(probe_room_b.x, probe_room_b_at.z, probe_room_b.y, 1.0)).xyz;
 		}
 	}
+#endif
 #endif
 }
 
@@ -288,13 +289,6 @@ void fragment() {
 	vec3 wpos = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	mat3 vehicle_normal_basis = vehicle_surface ? transpose(inverse(mat3(VIEW_MATRIX * MODEL_MATRIX))) : mat3(1.0);
 #endif
-	#if defined(PANE_FADE) && defined(PROBE_LIGHT)
-	if (!IN_SHADOW_PASS && UV.y >= 16.0 && (lit <= 0.0 || window_glow < 0.05) && (in_house_wall(wpos, probe_room_a, probe_room_a_at) || in_house_wall(wpos, probe_room_b, probe_room_b_at))) {
-		// (a pattern that moves on each frame, for the eye to blend)
-		vec2 pane_px = floor(FRAGCOORD.xy) + 5.588238 * floor(mod(TIME * 60.0, 64.0));
-		if (pane_painted(length(wpos - CAMERA_POSITION_WORLD)) <= fract(52.9829189 * fract(dot(pane_px, vec2(0.06711056, 0.00583715))))) { discard; }
-	}
-	#endif
 	#ifdef CRATER_CUT
 	// (paving only, Mats.cut_shader: the hole a crater or trench leaves in it)
 	if (crater_cut) {
@@ -1501,7 +1495,7 @@ void fragment() {
 				float bare = smoothstep(0.89, 0.93, nick) * close_by;
 				float scored = smoothstep(0.9, 0.96, tnoise(vec2(grain_uv.x * 2.2 + grain_uv.y * 0.5, grain_uv.y * 210.0 - grain_uv.x * 17.0) + 8.7))
 					* smoothstep(0.55, 0.75, tnoise(grain_uv * 1.9 + 21.0)) * close_by;
-				float mud = smoothstep(0.7, 0.8, tnoise(grain_uv * 74.0 + 17.0) * 0.55 + tnoise(grain_uv * 7.0 + 4.0) * 0.45 + (low - 0.7) * 0.25) * low * close_by;
+				float mud = smoothstep(0.66, 0.86, tnoise(grain_uv * 74.0 + 17.0) * 0.3 + tnoise(grain_uv * 190.0 + 5.0) * 0.25 + tnoise(grain_uv * 7.0 + 4.0) * 0.45 + (low - 0.7) * 0.25) * low * close_by;
 				col *= 1.0 + (grain - 0.5) * 0.14 * keep(0.004, pixel);
 				col = mix(col, col * 1.45 + vec3(0.03), max(lip * 0.6, scored * 0.5));
 				col = mix(col, vec3(0.05, 0.042, 0.036), bare * 0.8);
@@ -1779,6 +1773,9 @@ void fragment() {
 		col *= 1.0 - unit_shade(wpos, length(wpos - CAMERA_POSITION_WORLD));
 	}
 	ALBEDO = col;
+#if defined(PANE_BLEND) && defined(PROBE_LIGHT)
+	ALPHA = pane_painted(length(wpos - CAMERA_POSITION_WORLD));
+#endif
 	ROUGHNESS = clamp(r + (macro - 0.5) * (vehicle_surface ? 0.04 : 0.12), 0.05, 1.0);
 	if ((pattern >= 18 && pattern <= 20 || pattern == 22 || pattern == 26) && an.y > 0.5) {
 		vec2 puv = wpos.xz / 2.2;

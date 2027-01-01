@@ -454,7 +454,7 @@ static func of(kind: String) -> Dictionary:
 				"photo_color": Pictures.of("res://assets/town/wall_pictures.jpg")}
 		"upholstery":
 			# a settee's cloth: a close weave, kept indoors
-			return {"pattern": CANVAS, "col_a": Color(0.85, 0.85, 0.85), "col_b": Color(0.72, 0.72, 0.72), "scale": 4.0, "rough": 0.96, "bump": 0.35, "grime": 0.0, "snow_hold": 0.0}
+			return {"pattern": WEATHERED_PHOTO, "photo_mean": PHOTO_MEAN.get_meta("tent_canvas"), "col_a": Color(0.72, 0.72, 0.72), "col_b": Color(0.72, 0.72, 0.72), "rough": 0.97, "grime": 0.0, "bump": 0.0, "scale": 1.7, "weathering": 0.0, "snow_hold": 0.0, "photo_color": Pictures.of("res://assets/town/tent_canvas_color.jpg"), "photo_surface": Pictures.of("res://assets/town/tent_canvas_surface.png")}
 		"scan_bag", "scan_sack":
 			# a filled sandbag (tools/sandbag.py), its hessian brought to the cloth's own colour
 			# (scan_bag: drawn as instances, each its own shade: SandbagWalls)

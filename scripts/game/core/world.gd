@@ -2079,6 +2079,11 @@ func _view_warm_up() -> void:
 				under.scale = Vector3.ONE
 				under.age = ChuteHands.OPENS + ChuteHands.REACH
 				under.pose(0.0, 0.0, 0.0, 50.0)
+		var pane: MeshInstance3D = null
+		if cam and cam.cam and LightProbes.level() > 0:
+			pane = GlassSheen.stand_in()
+			cam.cam.add_child(pane)
+			pane.position = Vector3(0, 0, -6.0)
 		var f0 := Engine.get_frames_drawn()
 		while is_instance_valid(warm) and Engine.get_frames_drawn() - f0 < WARM_DRAWN_FRAMES:
 			if not await _warm_frame():
@@ -2087,6 +2092,8 @@ func _view_warm_up() -> void:
 			warm.queue_free()
 		if is_instance_valid(under):
 			under.queue_free()
+		if is_instance_valid(pane):
+			pane.queue_free()
 		if hud != null and not settings.get("replay", false) and ViewmodelRifle.has("m4"):
 			var room_started := Time.get_ticks_usec()
 			await hud.warm_barracks()

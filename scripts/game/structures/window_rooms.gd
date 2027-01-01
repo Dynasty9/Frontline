@@ -81,12 +81,18 @@ static func glass(outlines: Array, cell: Vector2, off: Vector2, size: Vector2, d
 			c += p
 		c /= pts.size()
 		var count := pts.size()
+		# a shard's break slopes, so its edge catches the light seen from the
+		# street too: its outside is that much smaller than its inside
+		var slope := 0.0 if outline == UNIT_PANE else 0.005
+		var front: Array[Vector2] = []
+		for p in pts:
+			front.append(p + (c - p).normalized() * slope)
 		var p0 := pts[0]
 		for i in range(1, count - 1):
 			var a := pts[i]
 			var b := pts[i + 1]
 			# outside (the room on its UVs) and inside, fanned from a corner
-			_tri(v, n, uv, [Vector3(p0.x, p0.y, hz), Vector3(a.x, a.y, hz), Vector3(b.x, b.y, hz)], Vector3.BACK, off, size, depth)
+			_tri(v, n, uv, [Vector3(front[0].x, front[0].y, hz), Vector3(front[i].x, front[i].y, hz), Vector3(front[i + 1].x, front[i + 1].y, hz)], Vector3.BACK, off, size, depth)
 			_tri(v, n, uv, [Vector3(p0.x, p0.y, -hz), Vector3(a.x, a.y, -hz), Vector3(b.x, b.y, -hz)], Vector3.FORWARD)
 		for i in count:
 			var a := pts[i]
@@ -96,8 +102,11 @@ static func glass(outlines: Array, cell: Vector2, off: Vector2, size: Vector2, d
 			var side := Vector3(e.y, -e.x, 0.0).normalized()
 			if side.dot(Vector3(a.x - c.x, a.y - c.y, 0.0)) < 0.0:
 				side = -side
-			_tri(v, n, uv, [Vector3(a.x, a.y, hz), Vector3(b.x, b.y, hz), Vector3(b.x, b.y, -hz)], side)
-			_tri(v, n, uv, [Vector3(a.x, a.y, hz), Vector3(b.x, b.y, -hz), Vector3(a.x, a.y, -hz)], side)
+			var fa := front[i]
+			var fb := front[(i + 1) % count]
+			var out := (side + Vector3.BACK * (slope / (hz * 2.0))).normalized()
+			_tri(v, n, uv, [Vector3(fa.x, fa.y, hz), Vector3(fb.x, fb.y, hz), Vector3(b.x, b.y, -hz)], out)
+			_tri(v, n, uv, [Vector3(fa.x, fa.y, hz), Vector3(b.x, b.y, -hz), Vector3(a.x, a.y, -hz)], out)
 	return _commit(key, v, n, uv)
 
 

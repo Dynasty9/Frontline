@@ -35,17 +35,17 @@ const BOOKS := [Color(0.36, 0.15, 0.12), Color(0.17, 0.22, 0.32), Color(0.19, 0.
 static func curtains(k: BuildingKit, fp: Vector3, size: Vector2, style: String, col: Color) -> void:
 	var w := size.x - 0.14
 	var h := size.y - 0.14
-	var z := fp.z + 0.01
+	var z := fp.z + 0.0155  # (between the glass and the front of the bars)
 	match style:
 		"drapes":
 			var cw := w * 0.24
 			for sx: float in [-1.0, 1.0]:
 				k.part(drape_shape(Vector2(cw, h)), "canvas", Transform3D(Basis.IDENTITY, Vector3(fp.x + sx * (w - cw) * 0.5, fp.y, z)), col)
-			k.plate(Vector3(w + 0.06, 0.035, 0.03), Vector3(fp.x, fp.y + h * 0.5 - 0.02, z + 0.006), "wood_dark", Color(0.3, 0.22, 0.15))
+			k.plate(Vector3(w, 0.035, 0.012), Vector3(fp.x, fp.y + h * 0.5 - 0.02, z), "wood_dark", Color(0.3, 0.22, 0.15))
 		"blind":
 			var bh := h * 0.45
 			k.plate(Vector3(w, bh, 0.006), Vector3(fp.x, fp.y + (h - bh) * 0.5, z), "canvas_white", col.lightened(0.35))
-			k.plate(Vector3(w, 0.03, 0.016), Vector3(fp.x, fp.y + h * 0.5 - bh, z + 0.004), "wood", Color(0.5, 0.4, 0.28))
+			k.plate(Vector3(w, 0.03, 0.016), Vector3(fp.x, fp.y + h * 0.5 - bh, z), "wood", Color(0.5, 0.4, 0.28))
 		"nets":
 			var nh := h * 0.55
 			k.plate(Vector3(w, nh, 0.005), Vector3(fp.x, fp.y - (h - nh) * 0.5, z), "canvas_white", NETS)
@@ -55,10 +55,10 @@ static func curtains(k: BuildingKit, fp: Vector3, size: Vector2, style: String, 
 static func drape_shape(size: Vector2) -> ArrayMesh:
 	return BuildingKit.shape("drape|%.2f|%.2f" % [size.x, size.y], func() -> Array:
 		var out: Array = []
-		var folds := maxi(3, int(size.x / 0.09))
+		var folds := maxi(4, int(size.x / 0.045))
 		var fw := size.x / folds
 		for i in folds:
-			out.append(BuildingKit.piece(Vector3(fw * 1.08, size.y, 0.008), Vector3(-size.x * 0.5 + (i + 0.5) * fw, 0, 0.007 if i % 2 == 0 else -0.003), Vector3(0, 0.35 if i % 2 == 0 else -0.35, 0)))
+			out.append(BuildingKit.piece(Vector3(fw * 1.04, size.y, 0.003), Vector3(-size.x * 0.5 + (i + 0.5) * fw, 0, 0), Vector3(0, 0.28 if i % 2 == 0 else -0.28, 0)))
 		return out)
 
 
@@ -207,7 +207,7 @@ static func books(k: BuildingKit, size: Vector3, p: Vector3, col: Color, which: 
 	k.part(mesh, "room_paint", Mats.place(p - Vector3(0, 0, size.z * 0.5), Vector3.ZERO, size), col, false)
 
 
-## Something on a plain stretch of wall: a picture or two, a mirror, a clock,
+## Something on a plain stretch of wall: a picture or two, a tall one, a clock,
 ## or a shelf of books above head height; now and then nothing.
 static func wall_things(k: BuildingKit, length: float) -> void:
 	var r := k.rng.randf()
@@ -218,9 +218,8 @@ static func wall_things(k: BuildingKit, length: float) -> void:
 			var s := Vector2(k.rng.randf_range(0.35, 0.7), k.rng.randf_range(0.3, 0.55))
 			picture(k, Vector3(x, k.rng.randf_range(1.5, 1.75), 0), s, FABRICS[k.rng.randi() % FABRICS.size()])
 	elif r < 0.45:
-		# a mirror in a frame
-		k.plate(Vector3(0.5, 0.75, 0.025), Vector3(0, 1.55, 0.012), "wood_dark", Color(0.35, 0.25, 0.15))
-		k.plate(Vector3(0.42, 0.67, 0.006), Vector3(0, 1.55, 0.027), "glass", Color(0.2, 0.24, 0.28))
+		# a tall one on its own (a mirror would have to show the room)
+		picture(k, Vector3(0, 1.55, 0), Vector2(0.5, 0.75), FABRICS[0])
 	elif r < 0.55:
 		# a clock
 		k.cyl(0.17, 0.17, 0.05, Vector3(0, 2.1, 0.025), "wood_dark", Color(0.35, 0.25, 0.15), Vector3(PI * 0.5, 0, 0), 10, false)
@@ -234,7 +233,7 @@ static func wall_things(k: BuildingKit, length: float) -> void:
 ## assets/town/wall_pictures.jpg, cut to the frame's shape. `col` picks which,
 ## so hanging one draws no random number the wall didn't draw before.
 static func picture(k: BuildingKit, c: Vector3, size: Vector2, col: Color) -> void:
-	var which := absi(hash(Vector3i(roundi(size.x * 1000.0), roundi(size.y * 1000.0), roundi(col.r * 1000.0)))) % 16
+	var which := absi(hash(Vector3i(roundi(size.x * 1000.0), roundi(size.y * 1000.0), roundi(col.r * 1000.0))) + roundi(c.x * 100.0) * 7 + roundi(c.y * 100.0) * 3) % 16
 	k.plate(Vector3(size.x - 0.02, size.y - 0.02, 0.012), c + Vector3(0, 0, 0.006), "wood_dark", Color(0.3, 0.21, 0.12))
 	for s: float in [-1.0, 1.0]:
 		k.box(Vector3(size.x, 0.035, 0.03), c + Vector3(0, s * (size.y * 0.5 - 0.0175), 0.015), "furniture", FRAMES[which % FRAMES.size()], Vector3.ZERO, false)

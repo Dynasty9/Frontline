@@ -63,24 +63,25 @@ static func cut_shader() -> Shader:
 
 static var _pane_shader: Shader
 
-## The surface shader for a house's window panes: the same, but able to let
-## the real room through as he walks up to one (surface_tail's PANE_FADE).
-## Theirs alone, for the reason paving has its own.
+## The surface shader for a near house's painted rooms, see-through: drawn over
+## the real room and fading as he walks up to the window (GlassSheen).
 static func pane_shader() -> Shader:
 	if _pane_shader == null:
-		_pane_shader = CloudShadow.make("#define PANE_FADE\n" + surface_source(), SURFACE_FLAGS)
+		_pane_shader = CloudShadow.make("#define PANE_BLEND\n" + surface_source(), SURFACE_FLAGS)
 	return _pane_shader
 
 
-## Whether a shader is the shared surface shader (any form).
+## A glass material's painted room alone, in that shader.
+static func pane_blend(glass: ShaderMaterial) -> ShaderMaterial:
+	var m := _copy_material(glass)
+	m.shader = pane_shader()
+	m.next_pass = null
+	return m
+
+
+## Whether a shader is the shared surface shader (either form).
 static func is_surface(sh: Shader) -> bool:
-	return sh != null and (is_solid(sh) or sh == _cut_shader)
-
-
-## Whether a shader is the surface shader with no holes in it from afar, where
-## things are joined and made lighter: a pane only lets go of its room up close.
-static func is_solid(sh: Shader) -> bool:
-	return sh != null and (sh == shader() or sh == _pane_shader)
+	return sh != null and (sh == shader() or sh == _cut_shader)
 
 
 ## Every material made so far that `want` picks, merged ones with them.
@@ -326,7 +327,6 @@ static func get_mat(kind: String) -> ShaderMaterial:
 	var p := MaterialPresets.of(kind)
 	if p.get("interior_rooms", false) and RenderingServer.get_current_rendering_method() != "gl_compatibility":
 		m.set_shader_parameter("room_atlas", load(WindowRooms.ATLAS))
-		m.shader = pane_shader()
 	for k: Variant in p:
 		m.set_shader_parameter(k, p[k])
 	if _crater_tex:
@@ -461,7 +461,7 @@ static func set_ground_maps(crater: Texture2DArray, trench: Texture2D) -> void:
 		_trench_tex = trench
 	var mats: Array = _cache.values() + _paving.values()
 	for v: Variant in _vc_cache.values():
-		if is_solid(v.shader) or v.get_shader_parameter("crater_cut") == true:
+		if v.shader == shader() or v.get_shader_parameter("crater_cut") == true:
 			mats.append(v)
 	for m: Variant in mats:
 		set_shared(m, &"crater_half", MapDims.HALF)
@@ -1318,7 +1318,7 @@ static func _append_lod(g: Dictionary, fa: Array, sm: ShaderMaterial, mesh: Mesh
 			fa[5] = [[0, verts.size(), cards, 1.0]] if not cards.is_empty() else []
 		lod = fa[5]
 	mark("cards")
-	if lod == null and is_solid(sm.shader):
+	if lod == null and sm.shader == shader():
 		lod = MergeLods.small_part(mesh, cx, verts.size())
 		mark("small part")
 		if lod != null:
