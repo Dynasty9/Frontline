@@ -118,6 +118,11 @@ func warming() -> bool:
 	return Engine.get_frames_drawn() - _warm_drawn < WARM_DRAWN and Engine.get_process_frames() - _warm_frame < WARM_FRAMES
 
 
+## Whether every effect has been lit once by now.
+func lit() -> bool:
+	return _warm_drawn >= 0
+
+
 func _prewarm() -> void:
 	await get_tree().process_frame
 	# (once the view is built: lit while the battle was still being built, the

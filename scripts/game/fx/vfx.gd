@@ -163,6 +163,10 @@ func prewarm(at: Vector3) -> void:
 	Vfx.when_drawn(get_tree(), flare.queue_free)
 
 
+## On the root: the warm-up's effects stay (--shader-book looks through them).
+const KEEP_LIT := &"keep_lit"
+
+
 ## Calls `then` once the effects lit out of sight have been drawn: some
 ## frames drawn and some time gone, whichever is later (a timer alone ran out
 ## in the long frames of a battle being built, before any frame drew them).
@@ -171,7 +175,7 @@ static func when_drawn(tree: SceneTree, then: Callable, frames := 8, ms := 600) 
 	var t0 := Time.get_ticks_msec()
 	while Engine.get_frames_drawn() - f0 < frames or Time.get_ticks_msec() - t0 < ms:
 		await tree.process_frame
-	if then.is_valid():
+	if then.is_valid() and not tree.root.has_meta(KEEP_LIT):
 		then.call()
 
 

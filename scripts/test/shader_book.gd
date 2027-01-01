@@ -1,7 +1,7 @@
 class_name ShaderBook
 extends RefCounted
 ## Writes down every material a running battle holds (`--shader-book=DIR`,
-## at `--shader-book-at=SECONDS` of battle), one saved material for each
+## up to `--shader-book-at=SECONDS` of battle), one saved material for each
 ## different shader. The export's shader baker compiles only the shaders of
 ## materials saved as files, and this game makes most of its own in code. A
 ## compiled shader is found again by its text, so a saved copy serves the one
@@ -13,12 +13,12 @@ var _todo: Array[Object] = []
 var _names: Dictionary[String, PackedStringArray] = {}  # class or script -> what may hold a material
 
 
-static func take(root: Node) -> ShaderBook:
-	var book := ShaderBook.new()
-	book._tree(root)
-	book._statics("res://scripts")
-	book._drain()
-	return book
+## Adds the materials held just now.
+func look(root: Node) -> void:
+	_seen.clear()
+	_tree(root)
+	_statics("res://scripts")
+	_drain()
 
 
 ## Saves the materials found, without their pictures and values.
@@ -51,9 +51,12 @@ func _drain() -> void:
 		if not is_instance_valid(o) or o is Script or o is Image:
 			continue
 		if o is Material:
-			_note(o as Material)
+			add(o as Material)
 		for v in _holders(o):
 			_value(o.get(v), 0)
+		if o is Node:  # (one kept out of the scene, to be copied or used later: its parts too)
+			for k in (o as Node).get_children(true):
+				_object(k)
 		if o is Mesh:
 			for i in (o as Mesh).get_surface_count():
 				_value((o as Mesh).surface_get_material(i), 0)
@@ -62,7 +65,8 @@ func _drain() -> void:
 				_value((o as MeshInstance3D).get_surface_override_material(i), 0)
 
 
-func _note(m: Material) -> void:
+## Adds one material, if its shader is a new one.
+func add(m: Material) -> void:
 	var key := _key(m)
 	if key != "" and not materials.has(key):
 		materials[key] = m
@@ -78,8 +82,12 @@ func _key(m: Material) -> String:
 	for p in m.get_property_list():
 		if int(p.usage) & PROPERTY_USAGE_STORAGE and int(p.type) in [TYPE_BOOL, TYPE_INT] and p.name != "render_priority":
 			parts.append("%s=%s" % [p.name, m.get(p.name)])
-		elif int(p.type) == TYPE_OBJECT and m is ParticleProcessMaterial:
-			parts.append("%s=%s" % [p.name, m.get(p.name) != null])  # (its curves are part of its shader's text)
+		elif m is ParticleProcessMaterial and int(p.usage) & PROPERTY_USAGE_STORAGE:
+			# (which curves it has, of what kind, and which numbers aren't 0
+			# are part of its shader's text)
+			var v: Variant = m.get(p.name)
+			var held: Object = v if v is Object else null
+			parts.append("%s=%s" % [p.name, held.get_class() if held != null else str(v != null and v != type_convert(0, typeof(v)))])
 	return ",".join(parts)
 
 
@@ -145,6 +153,12 @@ func _statics(folder: String) -> void:
 		if not file.ends_with(".gd") or not ResourceLoader.has_cached(path):
 			continue
 		var script: Script = load(path)
+		var classes: Array[Script] = [script]
+		for inner: Variant in script.get_script_constant_map().values():
+			if inner is Script and (inner as Script).resource_path == "":
+				classes.append(inner)
 		for line in FileAccess.get_file_as_string(path).split("\n"):
-			if line.begins_with("static var "):
-				_value(script.get(line.substr(11).get_slice(":", 0).get_slice("=", 0).get_slice(" ", 0).strip_edges()), 0)
+			if line.strip_edges().begins_with("static var "):
+				var called := line.strip_edges().substr(11).get_slice(":", 0).get_slice("=", 0).get_slice(" ", 0)
+				for c in classes:
+					_value(c.get(called), 0)

@@ -3,9 +3,9 @@
 
 Godot's shader baker compiles the shaders of materials saved as files, and the
 game makes most of its own in code. So before an export this plays a few short
-battles without drawing them, which between them cover the
-countries, the weather and the map sizes, and saves one material for each different shader
-(scripts/test/shader_book.gd). Import the project again afterwards.
+battles without drawing them, which between them cover the countries, the
+weather, the map sizes and the graphics presets, and saves one material for
+each different shader (scripts/test/shader_book.gd). Import the project again afterwards.
 
     python3 tools/shader_book.py [--godot PATH] [--jobs N]
 """
@@ -21,11 +21,11 @@ import tempfile
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 BOOK = ROOT / "assets" / "shader_book"
 BATTLES = [
-    ["--map-size=1024", "--seed=3", "--biome=valley", "--mood=day"],
-    ["--map-size=2048", "--seed=3", "--biome=marsh", "--mood=rain"],
-    ["--map-size=3072", "--seed=3", "--biome=desert", "--mood=sandstorm"],
-    ["--map-size=1024", "--seed=7", "--biome=steppe", "--mood=snow"],
-    ["--map-size=2048", "--seed=7", "--biome=forest", "--mood=rain_night"],
+    ["--map-size=1024", "--seed=3", "--biome=valley", "--mood=day", "--preset=cinematic"],
+    ["--map-size=2048", "--seed=3", "--biome=marsh", "--mood=rain", "--preset=high"],
+    ["--map-size=3072", "--seed=3", "--biome=desert", "--mood=sandstorm", "--preset=medium"],
+    ["--map-size=1024", "--seed=7", "--biome=steppe", "--mood=snow", "--preset=low"],
+    ["--map-size=2048", "--seed=7", "--biome=forest", "--mood=rain_night", "--preset=ultra"],
 ]
 TIMEOUT = 420
 

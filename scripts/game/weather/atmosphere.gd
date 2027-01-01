@@ -919,11 +919,29 @@ func ground_shadow_trial(on: bool) -> void:
 			(n as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if on else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
+## The ground's shader, with a colour cache (GroundCache) or without one (null).
+func _ground_shader(cache: GDScript) -> Shader:
+	return CloudShadow.make(cache.with_defines(ground_source(), cache.defines()) if cache else ground_source(), _ground_draw_flags)
+
+
+static func _bakery_source(cache: GDScript) -> String:
+	return cache.bake_source(CloudShadow.shader(ground_source(), GROUND_FLAGS, false))
+
+
+## The shaders of a ground with a cache, for the export's list (ShaderBook:
+## it's made without a graphics card, and a battle without one has no cache).
+func cached_ground_shaders() -> Array[Shader]:
+	var cache: GDScript = load(GpuPasses.GROUND_CACHE)
+	var bakery := Shader.new()
+	bakery.code = _bakery_source(cache)
+	return [_ground_shader(cache), bakery]
+
+
 func _build_ground(staged := false) -> void:
 	_blank_mask = ImageTexture.create_from_image(Image.create(4, 4, false, Image.FORMAT_R8))
 	ground_mat = ShaderMaterial.new()
 	var cache := GpuPasses.ground_cache()
-	ground_mat.shader = CloudShadow.make(cache.with_defines(ground_source(), cache.defines()) if cache else ground_source(), _ground_draw_flags)
+	ground_mat.shader = _ground_shader(cache)
 	ground_mat.set_shader_parameter("vertex_lit", ProjectSettings.get_setting_with_override("rendering/shading/overrides/force_vertex_shading"))
 	ground_mat.set_shader_parameter("biome_tex", biome_tex)
 	ground_mat.set_shader_parameter("detail_tex", detail_tex)
@@ -958,7 +976,7 @@ func _build_ground(staged := false) -> void:
 		ground_cache = cache.new()
 		ground_cache.name = "GroundCache"
 		add_child(ground_cache)
-		ground_cache.setup(ground_mat, cache.bake_source(CloudShadow.shader(ground_source(), GROUND_FLAGS, false)))
+		ground_cache.setup(ground_mat, _bakery_source(cache))
 	Mats.set_ground_maps(deform_tex, null)
 	_lod_min = 0 if int(Settings.get_v("lod")) >= 1 else 1
 	var cs := GROUND_HALF * 2.0 / GROUND_CHUNKS
