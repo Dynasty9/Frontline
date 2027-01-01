@@ -118,6 +118,8 @@ void vertex() {
 	float pixels = girth(top * 0.4) * abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y * 0.5 / max(away, 1.0);
 	v_soft = min(25.0 / pixels, 0.6);
 	v_steps = vec2(mix(0.6, 0.44, smoothstep(20.0, 90.0, pixels)), mix(24.0, 34.0, smoothstep(20.0, 90.0, pixels)));
+	// (filling the picture, each step showed as a contour line across the smoke)
+	v_steps = mix(v_steps, vec2(0.25, 60.0), smoothstep(140.0, 420.0, pixels));
 	v_near = smoothstep(150.0, 90.0, away);
 	v_lamp = vec4(0.0, 0.0, 0.0, 1.0);
 	v_lamp_col = vec3(0.0);
@@ -152,6 +154,10 @@ void fragment() {
 	// dropped before then.)
 	ivec2 corner = ivec2(FRAGCOORD.xy) & ivec2(1);
 	float turn = corner.y == 0 ? float(corner.x) * 0.5 : 0.75 - float(corner.x) * 0.5;
+	// (and each four begin a little off the next four, or the ends of the steps
+	// line up into contours)
+	vec2 four = floor(FRAGCOORD.xy * 0.5);
+	turn += 0.25 * fract(52.9829189 * fract(dot(four, vec2(0.06711056, 0.00583715))));
 	int count = int(v_steps.y);
 	float through = 1.0;
 	vec3 color = vec3(0.0);
@@ -214,7 +220,10 @@ void fragment() {
 		}
 		// (what is still flame isn't smoke yet, and nothing of it reaches the end
 		// of what is searched, which would cut it off)
-		float d = smoothstep(0.0, edge, body) * smoothstep(1.82, 1.1, far2) * smoothstep(form.y * 0.1, form.y * 1.3 + 0.4, h);
+		// (it comes off the middle of its fire first, and raggedly: beginning at one
+		// height all across, it hung over the fire with a flat underside)
+		float risen = h - form.y * (0.8 * far2 * (1.0 - smoothstep(0.0, form.y * 4.0, h)) + 0.35 * billows(q, k));
+		float d = smoothstep(0.0, edge, body) * smoothstep(1.82, 1.1, far2) * smoothstep(0.0, form.y * 1.1 + 0.3, risen);
 		if (d > 0.01) {
 			// (the same soot in more and more air)
 			float thick = young.a * mix(1.0, old.a, sqrt(u)) * 5.0 / r;

@@ -374,7 +374,9 @@ func _her_wreck(d: MissionDirector) -> Dictionary:
 func _wrecked(d: MissionDirector) -> void:
 	var crash := MogadishuMap.CRASH
 	if d.world.fires:
-		d.world.fires.start_patch(crash + Vector3(3.2, 0, 2.0), 0.7, 220.0, NO_SPREAD, 0.9)
+		# (fuel alight against her near side, and a little more behind her)
+		d.world.fires.start_patch(crash + Vector3(2.0, 0, 1.5), 0.7, 220.0, NO_SPREAD, 0.9)
+		d.world.fires.start_patch(crash + Vector3(0.4, 0, -2.0), 0.45, 220.0, NO_SPREAD, 0.7)
 	var sq := d.squad("mg_team", crash + Vector3(9, 0, 0))  # (not a "crew": those walk home for another aircraft)
 	sq.order_defend(crash + Vector3(9, 0, 0), Vector3.RIGHT)
 	_rescue = _flown(d, "mh60l", Vector3(246, 27, -120), crash)
@@ -688,23 +690,32 @@ func _finish(d: MissionDirector) -> void:
 	var tail: Array[Squad] = []
 	for i: int in 3:
 		var sq := d.squad(["para_section", "rifle_squad", "para_section"][i], _walk(d, _on_hawlwadig(end.z - 34.0 - i * 8.0, i)))
-		sq.order_move(_walk(d, end + (Vector3(16, 0, -2) if i == 0 else Vector3(6.0 - i * 3.0, 0, -i * 5.0))), Vector3.BACK)
+		sq.order_move(_walk(d, end + (Vector3(16, 0, -2) if i == 0 else Vector3(-i * 4.0, 0, -4.0 - i * 5.0))), Vector3.BACK)
 		tail.append(sq)
-	var carrier := d.vehicle("condor", _walk(d, end + Vector3(9, 0, 3)), Defs.yaw_of(Vector3.LEFT), d.side, d.ai_owner(d.side))
+	# (headed out along National Street, with a team at its back waiting to climb in)
+	var carrier := d.vehicle("condor", _walk(d, end + Vector3(4, 0, -3)), Defs.yaw_of(Vector3.RIGHT), d.side, d.ai_owner(d.side))
+	carrier.keep_aboard = true  # (standing still, it would let them straight out again)
+	var mounting := d.squad("mech_team", _walk(d, end + Vector3(-5, 0, -4)))
 	# (time for them to be on their way, and seen as they are, before the camera's on them)
 	d.after(3.5, func() -> void:
 		scene(d, [
 			# from the crossing, looking back up the road as they come down it
 			{"at": Vector3(end.x + 1.6, 0, end.z - 25.0), "secs": 5.4, "up": 1.5, "fov": 27.0, "path": "-1,0,0,28,-1,0;5.4,-0.6,0,26,-1,0.03"},
 			# and from National Street, where the carrier's waiting
-			{"at": end, "secs": 6.4, "up": 2.2, "fov": 46.0, "path": "0,0,-2,25,-4,1.45;6.4,0,-1,20,-4,1.3"},
+			{"at": end, "secs": 8.4, "up": 2.2, "fov": 46.0, "path": "0,0,-2,25,-4,1.45;8.4,0,-1,21,-4,1.3"},
 		])
 		d.radio("Command bird: Last man is on National Street. Mount up. They'll have you at the stadium by half past six.", end))
-	# (the first of them climb in, once it's them and the carrier on the screen)
-	d.after(11.0, func() -> void:
+	# (they climb in once it's them and the carrier on the screen, and it pulls
+	# away past the camera as the last shot ends. Told more than once: their own
+	# commander may send them off to guard a corner meanwhile)
+	for again: int in 5:
+		d.after(9.8 + again * 0.7, func() -> void:
+			if _live(carrier) and mounting.has_alive_members():
+				mounting.order_board(carrier))
+	d.after(12.9, func() -> void:
 		if _live(carrier):
-			tail[0].order_board(carrier))
-	d.after(15.5, func() -> void:
+			carrier.order_move(_walk(d, end + Vector3(60, 0, -2))))
+	d.after(17.3, func() -> void:
 		d.win("They're out. %d of the %d men you had in the city came home. In the real battle about a hundred were cut off round the wreck all night, and nobody would leave until the last body could be carried out. 18 Americans and one Malaysian soldier were killed and 73 Americans wounded. Several hundred Somalis died, many of them people who only lived there." % [home, int(lost[1])]))
 
 
