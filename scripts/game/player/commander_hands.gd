@@ -37,6 +37,7 @@ var aim_z := AIM_Z
 var reload_dip: Array = RELOAD_DIP
 var jab_pose: Array = JAB
 var lowered_pose: Array = LOWERED
+var gone_at := 0.64  # how far down (`lowered`) the last of it leaves the picture
 ## A magnified optic (the M4's ACOG): looking through it the view is the
 ## scope's picture (`CommanderView.scoped`), not the back of its body.
 var optic := true
@@ -349,7 +350,9 @@ func _pistol_poses() -> void:
 	hip_pose = [Vector3(0.082, -0.182, -0.4), Vector3(0.03, 0.07, -0.04)]
 	sprint_pose = [Vector3(0.12, -0.23, -0.3), Vector3(0.75, 0.3, 0.12)]
 	jab_pose = [Vector3(-0.03, 0.0, -0.14), Vector3(0.1, 0.2, 0.25)]
-	lowered_pose = [Vector3(0.12, -0.33, -0.18), Vector3(-1.0, 0.1, 0.25)]
+	# (it comes out of its holster muzzle up and tipped over to his left, and levels off)
+	lowered_pose = [Vector3(0.15, -0.34, -0.25), Vector3(1.25, 0.45, 0.5)]
+	gone_at = 0.86
 
 
 ## And a plain one, for the build that leaves the modelled guns out.

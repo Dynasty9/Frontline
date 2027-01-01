@@ -106,16 +106,25 @@ const M4_DRY_HAND := [
 	[0.9, Vector3.ZERO, 0.0, 0.0, 0.0, EASE],
 	[1.0, Vector3.ZERO, 0.0, 0.0, 0.0, EASE],
 ]
+## And the flat of it on the M4's bolt catch: [when, how far off its place on
+## it, how much of the way there, how it gets there].
+const M4_SLAP_HAND := [
+	[0.545, Vector3.ZERO, 0.0, EASE],
+	[0.632, Vector3(-0.12, -0.02, 0.02), 1.0, EASE],
+	[0.665, Vector3.ZERO, 1.0, BLOW],
+	[0.7, Vector3(-0.06, -0.012, 0.004), 1.0, AWAY],
+	[0.8, Vector3.ZERO, 0.0, EASE],
+]
 const AKM_KEPT_HAND := [
 	[0.0, Vector3.ZERO, 0.0, 0.0, 0.0, EASE],
 	[0.08, Vector3(-0.035, -0.015, 0.0), 0.55, 0.85, 0.0, EASE],
 	[0.14, Vector3.ZERO, 1.0, 0.0, 0.0, EASE],
 	[0.17, Vector3.ZERO, 1.0, 0.0, 0.0, EASE],
-	[0.23, Vector3(0.0, -0.025, -0.01), 1.0, 0.0, -0.5, BLOW],
-	[0.33, Vector3(-0.1, -0.42, 0.05), 1.0, 0.0, -0.3, AWAY],
-	[0.37, Vector3(-0.1, -0.44, 0.05), 1.0, 0.0, -0.3, EASE],
-	[0.55, Vector3(-0.002, -0.03, -0.012), 1.0, 0.0, -0.52, EASE],
-	[0.61, Vector3(0.0, 0.0, 0.0), 1.0, 0.0, -0.46, EASE],
+	[0.23, Vector3(0.0, -0.025, -0.01), 1.0, 0.0, 0.5, BLOW],
+	[0.33, Vector3(-0.1, -0.42, 0.05), 1.0, 0.0, 0.3, AWAY],
+	[0.37, Vector3(-0.1, -0.44, 0.05), 1.0, 0.0, 0.3, EASE],
+	[0.55, Vector3(-0.002, -0.03, -0.012), 1.0, 0.0, 0.45, EASE],
+	[0.61, Vector3(0.0, 0.0, 0.0), 1.0, 0.0, 0.42, EASE],
 	[0.67, Vector3.ZERO, 1.0, 0.0, 0.0, BLOW],
 	[0.72, Vector3.ZERO, 1.0, 0.1, 0.0, EASE],
 	[0.81, Vector3(-0.035, -0.02, 0.0), 0.6, 0.8, 0.0, EASE],
@@ -125,13 +134,13 @@ const AKM_KEPT_HAND := [
 const AKM_DRY_HAND := [
 	[0.0, Vector3.ZERO, 0.0, 0.0, 0.0, EASE],
 	[0.05, Vector3(-0.04, -0.04, 0.0), 0.3, 0.8, 0.0, EASE],
-	[0.15, Vector3(-0.1, -0.45, 0.05), 1.0, 0.0, -0.2, EASE],
-	[0.18, Vector3(-0.1, -0.45, 0.05), 1.0, 0.0, -0.2, EASE],
-	[0.27, Vector3(-0.012, -0.075, 0.095), 1.0, 0.0, -0.25, EASE],
-	[0.315, Vector3(-0.008, -0.07, 0.03), 1.0, 0.0, -0.3, BLOW],
-	[0.36, Vector3(-0.006, -0.085, -0.035), 1.0, 0.0, -0.55, AWAY],
-	[0.44, Vector3(-0.002, -0.028, -0.012), 1.0, 0.0, -0.52, EASE],
-	[0.47, Vector3.ZERO, 1.0, 0.0, -0.46, EASE],
+	[0.15, Vector3(-0.1, -0.45, 0.05), 1.0, 0.0, 0.2, EASE],
+	[0.18, Vector3(-0.1, -0.45, 0.05), 1.0, 0.0, 0.2, EASE],
+	[0.27, Vector3(-0.03, -0.075, 0.08), 1.0, 0.0, 0.25, EASE],
+	[0.315, Vector3(-0.016, -0.07, 0.02), 1.0, 0.0, 0.3, BLOW],
+	[0.36, Vector3(-0.03, -0.085, -0.05), 1.0, 0.0, 0.42, AWAY],
+	[0.44, Vector3(-0.008, -0.03, -0.016), 1.0, 0.0, 0.47, EASE],
+	[0.47, Vector3.ZERO, 1.0, 0.0, 0.46, EASE],
 	[0.525, Vector3.ZERO, 1.0, 0.0, 0.0, BLOW],
 	[0.56, Vector3.ZERO, 1.0, 0.15, 0.0, EASE],
 	[0.6, Vector3(-0.03, -0.02, 0.0), 0.75, 0.85, 0.0, EASE],
@@ -185,9 +194,10 @@ const AKM_DRY_BEATS := [
 const M4_KEPT_MAG := [0.17, 0.65, -1.0, Vector3.ZERO]
 const M4_DRY_MAG := [0.23, 0.505, 0.145, Vector3(0.0, -1.1, 0.0)]
 const AKM_KEPT_MAG := [0.16, 0.67, -1.0, Vector3.ZERO]
-const AKM_DRY_MAG := [0.15, 0.525, 0.315, Vector3(0.0, -0.7, -1.5)]
+const AKM_DRY_MAG := [0.15, 0.525, 0.315, Vector3(0.75, -0.35, -2.1)]
 const FALLS := 9.8
 const LANDS := 0.5  # how long after it leaves the rifle the old one is heard on the ground (s)
+const AKM_LANDS := 0.72  # (knocked up and away, and clear of the new one going home)
 
 ## About where the front lip of each magazine is (the rifle's frame): it tips
 ## about that.
@@ -207,6 +217,7 @@ var old: Node3D  # the magazine on its way to the ground
 var _from := Transform3D.IDENTITY
 var _spin := Vector3.ZERO
 var _heard := false
+var _bent: FirstPersonArms.Hold  # how the fingers of his other hand are, as last put
 var _well := 0.0  # how far it slides down inside the grip before it can turn over (m)
 var _middle := Vector3(0.0, 0.02, -0.12)  # what a falling magazine turns over about
 
@@ -252,6 +263,7 @@ func work(reload: float, length: float) -> void:
 	let_go = 0.0
 	hands.trigger_arm.transform = hands.grip_at()
 	hands.magazine.transform = Transform3D.IDENTITY
+	_rounds_in(hands.magazine, not hands.empty)
 	if reload < 0.0:
 		old.visible = false
 		hands.support.take(hands.holds)
@@ -260,11 +272,24 @@ func work(reload: float, length: float) -> void:
 	var when := _magazine_when()
 	var his := reload > float(when[0]) and reload < float(when[1])
 	_both(reload, his)
+	_rounds_in(hands.magazine, not dry or his or reload >= float(when[1]))
+	_rounds_in(old, not dry)
 	# (while his hand is still down at the pouch the well stands open)
 	hands.magazine.visible = float(when[2]) < 0.0 or his or reload < float(when[2]) or reload >= float(when[1])
 	_falling(was, length)
-	if akm and dry:
+	if not dry:
+		return
+	if akm:
 		_rack(reload)
+	else:
+		_slap(reload)
+
+
+## Whether there are rounds to be seen at the lips of the magazine `box`.
+static func _rounds_in(box: Node3D, any: bool) -> void:
+	var rounds := box.get_node_or_null(^"Rounds") as Node3D
+	if rounds != null:
+		rounds.visible = any
 
 
 ## Which of the tables this change goes by.
@@ -303,7 +328,8 @@ func other_hand(way: Array, reload: float, eased: float, his: bool) -> void:
 	var arm := hands.support
 	var off := (a[1] as Vector3).lerp(b[1], u) * eased
 	arm.transform = CommanderHands.between(hands.holds.at, tip * there, much, off)
-	arm.bend(hands.holds.toward(hands.on_magazine, much).toward(FirstPersonArms.hold("open"), lerpf(a[3], b[3], u) * eased))
+	_bent = hands.holds.toward(hands.on_magazine, much).toward(FirstPersonArms.hold("open"), lerpf(a[3], b[3], u) * eased)
+	arm.bend(_bent)
 	if his:
 		# (put down in a hurry, it slides home by itself as his hand leaves it)
 		hands.magazine.transform = arm.transform * there.affine_inverse() if much > 0.99 else Transform3D(Basis.IDENTITY, off)
@@ -327,7 +353,7 @@ func _falling(was: float, length: float) -> void:
 	if was < goes:
 		_from = hands.gun.transform
 		_heard = false
-		_spin = Vector3(-7.0 if akm else 2.6, 0.8, 1.5)
+		_spin = Vector3(5.0 if akm else 2.6, 0.8, 1.5)
 	var t := (at - goes) * length
 	if _well > 0.0:
 		var out := _well / (when[3] as Vector3).length()
@@ -342,7 +368,7 @@ func _falling(was: float, length: float) -> void:
 	var off := _from.basis * (when[3] as Vector3) * t + down * 0.5 * FALLS * t * t
 	old.visible = t < 0.6
 	old.transform = Transform3D(Basis.IDENTITY, off) * _from * Transform3D(Basis.from_euler(_spin * t), middle) * Transform3D(Basis.IDENTITY, -middle)
-	if t > LANDS and not _heard:
+	if t > (AKM_LANDS if akm else LANDS) and not _heard:
 		_heard = true
 		sounded.emit("own_mag_drop")
 
@@ -361,6 +387,22 @@ func _rack(reload: float) -> void:
 	hooked = lerpf(a[3], b[3], u)
 	let_go = lerpf(a[5], b[5], u)
 	hands.trigger_arm.transform = CommanderHands.between(hands.grip_at(), FirstPersonArms.hold("akm bolt").at, lerpf(a[2], b[2], u), (a[1] as Vector3).lerp(b[1], u))
+
+
+## The M4's bolt goes home at a slap of his palm on its catch.
+func _slap(reload: float) -> void:
+	if reload <= float(M4_SLAP_HAND[0][0]) or reload >= float(M4_SLAP_HAND[-1][0]):
+		return
+	var i := step_of(M4_SLAP_HAND, reload)
+	var u := along(M4_SLAP_HAND, i, reload)
+	var a: Array = M4_SLAP_HAND[i - 1]
+	var b: Array = M4_SLAP_HAND[i]
+	var much := lerpf(a[2], b[2], u)
+	var arm := hands.support
+	var flat := FirstPersonArms.hold("m4 slap")
+	arm.transform = CommanderHands.between(arm.transform, flat.at, much, (a[1] as Vector3).lerp(b[1], u))
+	# (from however they are bent for what he's doing otherwise, or they'd jump as he leaves it)
+	arm.bend(_bent.toward(flat, much))
 
 
 ## The step of `way` he's on the way to at `u`.
