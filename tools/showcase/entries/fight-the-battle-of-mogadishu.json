@@ -3,7 +3,7 @@
   "summary": "Rope into a hostile city from Black Hawks and Little Birds, then fight street by street to a helicopter that never made it home. It's the second of the famous battles on the Missions panel.",
   "medium": "motion",
   "rendered_on": "MacBook Pro M4 Pro, Forward+ (Metal), Cinematic",
-  "stage": "python3 tools/launch.py film --timeout 5400 --res 1920x1080 --setting display/window/size/viewport_width=1920 --setting display/window/size/viewport_height=1080 --engine=--write-movie --engine=build/city4-opening.avi --engine=--fixed-fps --engine=30 -- --mission=mogadishu --seed=93 --nohud --set=edge_pan:false --stats=1 --quit-after=20, at 5c6e4b6fe; frames 50 to 542 of one take, the mission's own opening film, less the one black frame at each of its two cuts, scaled to 1600x900 at 30 fps, VP9 two-pass at 6 Mbit/s",
+  "stage": "python3 tools/launch.py film --timeout 5400 --res 1920x1080 --setting display/window/size/viewport_width=1920 --setting display/window/size/viewport_height=1080 --engine=--write-movie --engine=build/city11-opening.avi --engine=--fixed-fps --engine=30 -- --mission=mogadishu --seed=93 --nohud --set=edge_pan:false --stats=1 --quit-after=20, at 5d94da11f; frames 50 to 542 of one take, the mission's own opening film, less the one black frame at each of its two cuts, scaled to 1600x900 at 30 fps, VP9 two-pass at 6 Mbit/s",
   "rationale": "The raid going in over the rooftops and down the ropes is the picture everyone has of this battle, and it's all movement: men on the Little Birds' benches, Black Hawks in line behind them, the sand coming up and the real streets underneath. The reference PC was offline, so it was filmed on the Mac test machine at Cinematic.",
   "source_ref": "dines/project-thread-gorir3",
   "limitations": [
@@ -13,11 +13,11 @@
   "sources": [
     {
       "file": "changelog/unreleased/fight-the-battle-of-mogadishu/raid.jpg",
-      "sha256": "babb65d9161ec2c40c5a21e0cae5c8e48969bd3dbfe174009c65048cf3d76566"
+      "sha256": "d064dc779cb2b606cefa7cfcc01a34ff5ba64a5e60a79d0a93e4e106a477e331"
     },
     {
       "file": "changelog/unreleased/fight-the-battle-of-mogadishu/raid.webm",
-      "sha256": "b57354723ee30f2acf2269a8b771f90232d6a0cf510f22f014fc5b94f0fee252"
+      "sha256": "3b2193732ed7ccf32b56164ef5268db3b792bf9640730103a8258ee67217a576"
     }
   ],
   "output": null
