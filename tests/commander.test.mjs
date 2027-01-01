@@ -569,7 +569,7 @@ test("a wall stops him an arm's breadth from it, he slides along it, and a doorw
   await game.order(0, "drop", { pos: v3(16, 55) });
   await game.step(DESCENT + 1);
   const there = await walk(0, 4.2);
-  assert.ok(there[1] > 49.28 && there[1] < 49.45, `his face stays out of the wall (${there})`);
+  assert.ok(there[1] > 49.42 && there[1] < 49.6, `his face stays out of the wall (${there})`);
   const along = await walk(0.6, 0.6);
   assert.ok(along[0] < there[0] - 0.5 && Math.abs(along[1] - there[1]) < 0.05, `and he slides along it (${along})`);
 

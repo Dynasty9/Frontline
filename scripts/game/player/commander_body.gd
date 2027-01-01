@@ -115,7 +115,7 @@ static func step_along(pos: Vector3, step: Vector3, can_step: Callable) -> Vecto
 	return pos
 
 
-const ROOM := 0.32  # how near a wall the middle of him gets (m)
+const ROOM := 0.46  # how near a wall the middle of him gets (m): his eyes are 0.1 further on, and window frames stand out from it
 const CHEST := 1.35  # how high he meets it: what's lower he sees over, and the map says whether he climbs it
 
 

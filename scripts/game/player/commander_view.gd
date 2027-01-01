@@ -470,7 +470,7 @@ func mark() -> Dictionary:
 	return FieldMarks.mark(world, world.cam.cam, [s])
 
 
-const NOSE := 0.42  # a wall this near his eyes leaves no room for his weapon at all (m)
+const NOSE := 0.5  # a wall this near his eyes leaves no room for his weapon at all (m)
 
 
 ## How much of the room his weapon wants in front of him a wall (or a vehicle)
