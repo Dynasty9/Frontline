@@ -1,1 +1,3 @@
 What the soldiers wear: heads, helmets, hats, vests, rigs, packs and pouches, generated for Frontline with Higgsfield (Tripo image to 3D) from pictures made for the purpose; the faces are of nobody. `tools/generated/bake_gear.py` fits them to the character, cuts them down and paints them onto one picture, as `tools/generated/gear.json` says; `tools/generated/lighten_gear.py` makes their lighter versions; `tools/generated/pack_gear.gd` packs their shapes into `gear.res`.
+
+`parachute/`: a canopy down on the ground, modelled for Frontline: `tools/parachute_heap.py` lets it fall in Blender's cloth simulation, `tools/pack_parachute.gd` packs it with its lighter versions.

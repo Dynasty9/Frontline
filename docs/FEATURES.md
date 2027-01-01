@@ -2122,7 +2122,8 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
     and slipping up to 3 m/s toward a clear place to land near the spot, each man a few metres off the line (from
     the battle's seed). Under the canopy he can be shot and cannot shoot, take cover or be given a move; a man
     killed there falls, one wounded comes down where the wind takes him. On the ground he spends a moment getting
-    out of his harness, the canopy spills and lies a few seconds, and he goes to his place in the squad, which is
+    out of his harness, the canopy spills and lies in folds downwind of him with its cords strewn back to where he stood (about 24 s, then it
+    sinks into the grass), and he goes to his place in the squad, which is
     its commander's from the first man out (orders given while they hang are carried out as each lands). A man
     steers clear of deep water, roofs and woods if there is open ground in reach; one who comes down in the trees
     or on a roof or a wall anyway may be hurt (30% and 50%; 4% in the open), and one in deep water is put ashore.
