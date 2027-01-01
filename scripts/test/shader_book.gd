@@ -30,6 +30,19 @@ func named() -> void:
 					var shader := Shader.new()
 					shader.code = text
 					_add_shader(shader)
+	# ...and those their makers finish in code, which a short battle may not come
+	# to: whether a machine gunner, a shell or a helicopter is near enough to be
+	# made in its first seconds is down to chance.
+	for m: Material in [LightProbes.skin_material(StandardMaterial3D.new()), ProjectileModels.streak_material(),
+			ProjectileModels.flame_mat(0), VehicleModels._blur_mat(), VehiclePropellers.disc_material(2, 0.1),
+			Camo.sleeve_material("", Color.WHITE, null, null, null)]:
+		add(m)
+	for shader: Shader in [FlareViews.cloth_shader(), SnowDrift.make_shader()]:
+		_add_shader(shader)
+	for text: String in [BlowingSand.GRAIN, BlowingSand.SHEET, MuzzleBlast.FLASH_SHADER, MuzzleBlast.SMOKE_SHADER, MuzzleBlast.CASE_SHADER]:
+		var shader := Shader.new()
+		shader.code = text
+		_add_shader(shader)
 
 
 func _add_shader(shader: Shader) -> void:

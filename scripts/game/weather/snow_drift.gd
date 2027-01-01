@@ -59,6 +59,10 @@ var _mesh: PlaneMesh
 var _mat: ShaderMaterial
 
 
+static func make_shader() -> Shader:
+	return CloudShadow.make(MapDims.shader(DRIFT_SHADER), CloudShadow.NO_SPECULAR)
+
+
 func setup(a: Variant) -> void:
 	atmo = a
 	CELL = 1.0 if MapDims.SIZE <= 1100.0 else 2.0
@@ -72,7 +76,7 @@ func setup(a: Variant) -> void:
 	_mesh.subdivide_width = int(TILE) - 1
 	_mesh.subdivide_depth = int(TILE) - 1
 	_mat = ShaderMaterial.new()
-	_mat.shader = CloudShadow.make(MapDims.shader(DRIFT_SHADER), CloudShadow.NO_SPECULAR)
+	_mat.shader = make_shader()
 	_mat.set_shader_parameter("drift_tex", tex)
 	_mat.set_shader_parameter("deform_tex", atmo.deform_tex)
 	_mat.set_shader_parameter("detail_tex", atmo.ground_mat.get_shader_parameter("detail_tex"))

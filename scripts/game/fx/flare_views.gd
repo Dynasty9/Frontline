@@ -150,15 +150,19 @@ func _make_flare() -> Array:
 	return [root, hang, l, glow, pivot, charge, chute, smoke]
 
 
+static func cloth_shader() -> Shader:
+	if _flare_cloth_shader == null:
+		_flare_cloth_shader = Shader.new()
+		_flare_cloth_shader.code = Mats.code(FLARE_CLOTH_SHADER)
+	return _flare_cloth_shader
+
+
 ## The canopy, its cloth lit from under by the charge.
 func _flare_chute(hang: Node3D) -> MeshInstance3D:
 	var chute := MeshInstance3D.new()
 	chute.mesh = canopy()
-	if _flare_cloth_shader == null:
-		_flare_cloth_shader = Shader.new()
-		_flare_cloth_shader.code = Mats.code(FLARE_CLOTH_SHADER)
 	var cloth := ShaderMaterial.new()
-	cloth.shader = _flare_cloth_shader
+	cloth.shader = cloth_shader()
 	chute.material_override = cloth
 	Mats.set_inst(chute, &"glow", 0.0)
 	chute.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF  # (its own light is under it)

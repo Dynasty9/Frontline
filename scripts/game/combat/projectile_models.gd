@@ -122,20 +122,24 @@ static func grenade(pr: Projectile, smoke: bool) -> void:
 	pr._tumbler.basis = Basis(pr._tumble_axis, fposmod(h, TAU)).scaled(Vector3.ONE * Projectile.GRENADE_DRAWN)
 
 
-## The blur behind a falling shell (pointing down -Z): two crossed blades a
-## metre long, drawn out by its speed (see _streak_view).
-static func streak(pr: Projectile, width: float) -> void:
+static func streak_material() -> ShaderMaterial:
 	if streak_mat == null:
 		var sh := Shader.new()
 		sh.code = Mats.code(Projectile.STREAK_SHADER)
 		streak_mat = ShaderMaterial.new()
 		streak_mat.shader = sh
+	return streak_mat
+
+
+## The blur behind a falling shell (pointing down -Z): two crossed blades a
+## metre long, drawn out by its speed (see _streak_view).
+static func streak(pr: Projectile, width: float) -> void:
 	pr._streak = Node3D.new()
 	pr.model.add_child(pr._streak)
 	var blade := QuadMesh.new()
 	blade.size = Vector2(width, 1.0)
 	for i in 2:
-		var mi := Res.mi(pr._streak, blade, streak_mat, Vector3(0, 0, 0.5), Vector3(PI / 2, 0, 0), false)
+		var mi := Res.mi(pr._streak, blade, streak_material(), Vector3(0, 0, 0.5), Vector3(PI / 2, 0, 0), false)
 		mi.rotate_z(PI * 0.5 * i)
 	pr._streak.visible = false
 
