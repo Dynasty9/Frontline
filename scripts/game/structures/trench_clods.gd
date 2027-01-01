@@ -38,12 +38,13 @@ static func strew(patches: Dictionary, rings: Array[Array], across: Array[float]
 			var far_side: Vector3 = (rings[ring + 1][i] as Vector3).lerp(rings[ring + 1][i + 1], along)
 			var p := near_side.lerp(far_side, over)
 			var size := lerpf(SMALL, BIG, pow(_part(seed_at, n * 5 + 2), 7.0))
-			var turn := Basis.from_euler(Vector3(_part(seed_at, n * 5 + 3) * TAU, _part(seed_at, n * 5 + 4) * TAU, 0.0))
-			p.y -= size * 0.12  # (sunk in, as it fell on loose earth)
+			# (the same side up, more or less: its light is worked out for that, below)
+			var turn := Basis.from_euler(Vector3((_part(seed_at, n * 5 + 3) - 0.5) * 0.9, _part(seed_at, n * 5 + 4) * TAU, 0.0))
+			p.y -= size * 0.1  # (sunk in, as it fell on loose earth)
 			var patch := Vector2i(floori(p.x / PATCH), floori(p.z / PATCH))
 			if not patches.has(patch):
 				patches[patch] = []
-			(patches[patch] as Array).append(Transform3D(turn.scaled_local(Vector3(size, size * 0.72, size * 0.86)), p))
+			(patches[patch] as Array).append(Transform3D(turn.scaled_local(Vector3(size, size * 0.55, size * 0.86)), p))
 
 
 ## The patches put up as nodes, in the bank's own earth.
@@ -88,7 +89,16 @@ static func clod() -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.create_from_arrays(arrays)
 	st.generate_normals()
-	_clod = ModelLod.with_levels(st.commit())
+	# (lit mostly as the bank it lies on: crumbling earth passes light round, and
+	# with hard sides of its own each one was a black hole in a sunlit bank)
+	var lump := st.commit_to_arrays()
+	var facing: PackedVector3Array = lump[Mesh.ARRAY_NORMAL]
+	for i in facing.size():
+		facing[i] = (facing[i] + Vector3.UP * 3.0).normalized()
+	lump[Mesh.ARRAY_NORMAL] = facing
+	var made := ArrayMesh.new()
+	made.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, lump)
+	_clod = ModelLod.with_levels(made)
 	return _clod
 
 

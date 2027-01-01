@@ -18,7 +18,7 @@ extends RefCounted
 ## the surface shader, and is not ground cut away under a crater.
 static func _proxy_eligible(g: Dictionary) -> bool:
 	var m: ShaderMaterial = g.mat
-	return int(g.shadow) != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF and m.shader == Mats.shader() and m.get_shader_parameter("crater_cut") != true
+	return int(g.shadow) != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF and Mats.is_solid(m.shader) and m.get_shader_parameter("crater_cut") != true
 
 
 ## The groups that would cast through a proxy, by key.

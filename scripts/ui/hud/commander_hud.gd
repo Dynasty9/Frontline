@@ -170,7 +170,7 @@ func draw_heading_tape(ci: CanvasItem, at: Vector2, width: float) -> void:
 	width *= 1.3
 	var px := width / 110.0
 	var line := at.y + 2.0 * k
-	var ink := UiKit.panel_shade(0.42)
+	var ink := UiKit.panel_shade(0.16)
 	var none := UiKit.fa(ink, 0.0)
 	for side: float in [-1.0, 1.0]:
 		var top := Vector2(at.x, 0.0)
@@ -187,8 +187,10 @@ func draw_heading_tape(ci: CanvasItem, at: Vector2, width: float) -> void:
 		var point: String = POINTS.get(posmod(deg, 360), "")
 		if point != "":
 			var big := fs(20 if point.length() == 1 else 15)
+			caps_c(ci, Vector2(x + 1.0, line - 2.0 * k + 1.0), point, big, UiKit.fa(SHADE, 0.7 * a))
 			caps_c(ci, Vector2(x, line - 2.0 * k), point, big, UiKit.fa(UiKit.TEXT, a))
 		elif posmod(deg, 15) == 0:
+			mono_c(ci, Vector2(x + 1.0, line - 3.0 * k + 1.0), str(posmod(deg, 360)), fs(12), UiKit.fa(SHADE, 0.6 * a))
 			mono_c(ci, Vector2(x, line - 3.0 * k), str(posmod(deg, 360)), fs(12), UiKit.fa(UiKit.TEXT, 0.72 * a))
 		# (a thin shade beside each: a full outline would be wider than the mark)
 		var foot := line + (10.0 if posmod(deg, 15) == 0 else 7.0) * k
@@ -200,7 +202,7 @@ func draw_heading_tape(ci: CanvasItem, at: Vector2, width: float) -> void:
 
 ## How much of a mark on the compass is seen, `out` of the way to its end.
 static func tape_fade(out: float) -> float:
-	return 1.0 - smoothstep(0.55, 1.0, out)
+	return 1.0 - smoothstep(0.72, 1.0, out)
 
 
 ## How much of the keys along the foot is seen `afoot` seconds after he came

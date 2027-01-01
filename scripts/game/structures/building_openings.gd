@@ -314,6 +314,8 @@ static func shutter_shape(size: Vector2, style: String) -> ArrayMesh:
 			for i in boards:
 				var bw := size.x / boards
 				out.append(BuildingKit.piece(Vector3(bw - 0.012, size.y, 0.025), Vector3(-size.x * 0.5 + (i + 0.5) * bw, 0, 0)))
+			# (tongued into one another: the wall doesn't show in the joints)
+			out.append(BuildingKit.piece(Vector3(size.x - 0.014, size.y - 0.01, 0.01), Vector3(0, 0, -0.006)))
 			for sy: float in [-0.3, 0.3]:
 				out.append(BuildingKit.piece(Vector3(size.x - 0.08, 0.09, 0.022), Vector3(0, sy * size.y, 0.022)))
 			var a := Vector3(-size.x * 0.4, -0.3 * size.y + 0.05, 0.022)

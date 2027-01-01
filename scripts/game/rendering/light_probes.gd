@@ -1345,6 +1345,7 @@ static func light_rooms(w: World, at: Vector3, person: bool) -> void:
 			if st.skind == StructureKind.ROOF:
 				var q := Basis(Vector3.UP, st.yaw).inverse() * (at - st.position)
 				near.append([Vector2(maxf(absf(q.x) - st.size.x * 0.5, 0.0), maxf(absf(q.z) - st.size.z * 0.5, 0.0)).length(), st.eid, room_of(st)])
+	GlassSheen.show(not near.is_empty())
 	near.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0] or (a[0] == b[0] and a[1] < b[1]))
 	for i in 2:
 		var room: Array = near[i][2] if i < near.size() else [Vector4.ZERO, Vector4.ZERO]
