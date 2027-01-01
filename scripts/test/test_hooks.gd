@@ -68,6 +68,7 @@ func _shader_book() -> void:
 		return
 	if _book == null:
 		_book = ShaderBook.new()
+		_book.named()
 		if world.atmo != null:
 			for shader: Shader in world.atmo.cached_ground_shaders():
 				var ground := ShaderMaterial.new()

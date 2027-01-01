@@ -13,6 +13,41 @@ var _todo: Array[Object] = []
 var _names: Dictionary[String, PackedStringArray] = {}  # class or script -> what may hold a material
 
 
+## Adds the shaders a battle may come to later (a nuclear strike, a fighter, the
+## dust behind a column): the files its scripts name, and the texts they take
+## as they stand.
+func named() -> void:
+	var files := RegEx.create_from_string('preload\\("(res://[^"]+\\.gdshader)"\\)')
+	var texts := RegEx.create_from_string("\\.code = ([A-Z_]+)\\n")
+	for path in _scripts("res://scripts/game"):
+		var source := FileAccess.get_file_as_string(path)
+		for found in files.search_all(source):
+			_add_shader(load(found.get_string(1)) as Shader)
+		for found in texts.search_all(source):
+			if ResourceLoader.has_cached(path):
+				var text: Variant = (load(path) as Script).get_script_constant_map().get(found.get_string(1))
+				if text is String:
+					var shader := Shader.new()
+					shader.code = text
+					_add_shader(shader)
+
+
+func _add_shader(shader: Shader) -> void:
+	var m := ShaderMaterial.new()
+	m.shader = shader
+	add(m)
+
+
+static func _scripts(folder: String) -> PackedStringArray:
+	var out := PackedStringArray()
+	for sub in DirAccess.get_directories_at(folder):
+		out.append_array(_scripts(folder.path_join(sub)))
+	for file in DirAccess.get_files_at(folder):
+		if file.ends_with(".gd"):
+			out.append(folder.path_join(file))
+	return out
+
+
 ## Adds the materials held just now.
 func look(root: Node) -> void:
 	_seen.clear()
