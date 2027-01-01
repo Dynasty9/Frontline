@@ -15,12 +15,12 @@ const TUBE := ViewmodelRifle.SHOTGUN_TUBE
 ## The gun rolled over to load it, off where he holds it: [how far it's moved,
 ## how it's turned]. Then the same tipped the other way, its port up.
 const ROLLED := [Vector3(-0.11, 0.17, 0.02), Vector3(0.38, 0.0, -1.8)]
-const PORT_UP := [Vector3(-0.09, 0.11, -0.05), Vector3(0.2, 0.26, 0.95)]
+const PORT_UP := [Vector3(-0.09, 0.15, -0.06), Vector3(0.25, 0.2, 1.5)]
 const POUCH := Vector3(-0.2, -0.4, -0.3)  # (in front of his eyes)
 ## How far round a shell his hand is as it goes in at the gate, to come at it
 ## from below and his left with the gun on its back.
 const GATE_ABOUT := 0.75
-const OVER_ABOUT := -1.8  # and as he drops one in over the top
+const OVER_ABOUT := -2.0  # and as he drops one in over the top
 const OUT := 0.036  # how far its nose sticks out of his fingers, more than he'd hold it at rest (m)
 const TIPPED := 0.55  # and how its nose is tipped up into it (rad)
 ## When in its step a shell has gone in, and lets go of his hand on the way.
@@ -99,7 +99,7 @@ func turn(dt: float, aim: float) -> Array:
 		ShellLoad.Step.LOWER:
 			over = 1.0 - smoothstep(0.1, 1.0, u)
 		ShellLoad.Step.PORT:
-			up = smoothstep(0.0, 0.3, u) * (1.0 - smoothstep(0.6, 0.86, u))
+			up = smoothstep(0.0, 0.3, u) * (1.0 - smoothstep(0.64, 0.86, u))
 	# (never in a jump, whatever the host has just said)
 	rolled = move_toward(rolled, over, dt / 0.16)
 	port_up = move_toward(port_up, up, dt / 0.2)
@@ -261,7 +261,9 @@ func _at_gate(arm: FirstPersonArms, on: Transform3D, step: ShellLoad.Step, u: fl
 func _at_port(arm: FirstPersonArms, on: Transform3D, u: float) -> void:
 	var pouch := _pouch(0.4, 0.0)
 	var port := ViewmodelRifle.SHOTGUN_PORT
-	# (the gun tipped to his left, its port is uppermost: he comes over the top of it)
+	# (the gun's on its left side, its port turned up to his eyes: he comes at it
+	# from his left and takes his hand away the same side, so the shell is seen
+	# going in and lying there)
 	var above := _round_shell(port + Vector3(-0.03, 0.09, 0.05), -0.2, OVER_ABOUT * 0.8)
 	var over := _round_shell(port + Vector3(0.026, 0.018, 0.0), 0.0, OVER_ABOUT)
 	_go(arm, [
@@ -270,8 +272,8 @@ func _at_port(arm: FirstPersonArms, on: Transform3D, u: float) -> void:
 		[0.24, pouch, _hold, 0.0],
 		[0.40, above, _hold, 0.0],
 		[DROPPED, over, _hold, 0.0],
-		[0.58, over.translated(Vector3(-0.03, 0.05, 0.03)), _hold, 0.6],
-		[0.72, on.translated(Vector3(-0.01, -0.03, 0.0)), hands.holds, 0.6],
+		[0.59, over.translated(Vector3(-0.005, 0.10, -0.03)), _hold, 0.6],
+		[0.72, on.translated(Vector3(-0.03, 0.03, 0.0)), hands.holds, 0.6],
 		[SLAM_FROM - 0.02, on, hands.holds, 0.0],
 		[1.0, on, hands.holds, 0.0],
 	], u)
