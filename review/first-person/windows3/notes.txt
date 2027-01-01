@@ -1,0 +1,27 @@
+Near house window and room, commit 6defaac0b, Cinematic, 1600x900.
+GPU ms a frame, windows2 -> now: 2 m from the window 22.67 -> 22.64, in the room 21.96 -> 22.03.
+
+[win2m]
+python3 tools/launch.py film --timeout 900 -- --scenario=town --mood=golden --static --play --team=0 --seed=3 --drop-after=0.2 --pilot-view=Eyes --nohud --set=edge_pan:false --drop=-10\,-7.27 --pilot-hold=aim:1.47\,pitch:0 --screenshot=r2-stride/win2m.png --shot-at=18 --shots=2 --shot-every=1 --quit-after=21
+
+[roomview]
+python3 tools/launch.py film --timeout 900 -- --scenario=town --mood=golden --static --play --team=0 --seed=3 --drop-after=0.2 --pilot-view=Eyes --nohud --set=edge_pan:false --drop=-13.3\,-18.5 --pilot-track=at:1\,aim:3.14\,pitch:0\,throttle:0/at:18.6\,aim:3.14\,pitch:0\,throttle:0/at:19\,aim:3.14\,pitch:0\,throttle:0.8/at:23.2\,aim:3.14\,pitch:0\,throttle:0.8/at:23.6\,aim:2.9\,pitch:0\,throttle:0/at:24.8\,aim:1.57\,pitch:0\,throttle:0/at:60\,aim:1.57\,pitch:0\,throttle:0 --screenshot=r2-stride/roomview.png --shot-at=27 --shots=1 --shot-every=1 --quit-after=29
+
+[roomclose]
+python3 tools/launch.py film --timeout 900 -- --scenario=town --mood=golden --static --play --team=0 --seed=3 --drop-after=0.2 --pilot-view=Eyes --nohud --set=edge_pan:false --drop=-13.3\,-18.5 --pilot-track=at:1\,aim:3.14\,pitch:0\,throttle:0/at:18.6\,aim:3.14\,pitch:0\,throttle:0/at:19\,aim:3.14\,pitch:0\,throttle:0.8/at:23.2\,aim:3.14\,pitch:0\,throttle:0.8/at:23.6\,aim:2.9\,pitch:0\,throttle:0/at:24.8\,aim:2.1\,pitch:-0.25\,throttle:0/at:27\,aim:2.1\,pitch:-0.25\,throttle:0/at:28.5\,aim:0.9\,pitch:0\,throttle:0/at:31\,aim:0.9\,pitch:0\,throttle:0/at:32.5\,aim:0.5\,pitch:0\,throttle:0/at:36\,aim:0.5\,pitch:0\,throttle:0 --screenshot=r2-stride/roomclose.png --shot-at=26.3 --shots=3 --shot-every=4 --quit-after=36
+
+[gpuwin2m]
+python3 tools/launch.py film --timeout 900 -- --scenario=town --mood=golden --static --play --team=0 --seed=3 --drop-after=0.2 --pilot-view=Eyes --nohud --set=edge_pan:false --drop=-10\,-7.27 --pilot-hold=aim:1.47\,pitch:0 --gpu-bench=r2-stride/gpuwin2m.json --gpu-bench-at=18 --gpu-bench-only=ssao
+
+[gpuroom2]
+python3 tools/launch.py film --timeout 900 -- --scenario=town --mood=golden --static --play --team=0 --seed=3 --drop-after=0.2 --pilot-view=Eyes --nohud --set=edge_pan:false --drop=-13.3\,-18.5 --pilot-track=at:1\,aim:3.14\,pitch:0\,throttle:0/at:18.6\,aim:3.14\,pitch:0\,throttle:0/at:19\,aim:3.14\,pitch:0\,throttle:0.8/at:23.2\,aim:3.14\,pitch:0\,throttle:0.8/at:23.6\,aim:2.9\,pitch:0\,throttle:0/at:24.8\,aim:1.57\,pitch:0\,throttle:0/at:60\,aim:1.57\,pitch:0\,throttle:0 --gpu-bench=r2-stride/gpuroom2.json --gpu-bench-at=27 --gpu-bench-only=ssao
+
+sha256
+0ef794ec40d480369e0daaf46ca78781594c0674b65ecc0ebf8f724b15cc7bc8  door.jpg
+046d94795fca6e794d2b9d9654b5b22c3fce4fb3411a53abeb03223e85cca905  far-wall.jpg
+4e1008d454d1e3b64b35ffeafca7ebfec667b6f1fbb65ed73895af8e4b7db026  panes-from-inside-close.jpg
+31cb09271bb01a654c57a58289f83b0a9190c22751ae4b5a6c26552219b25eca  room.jpg
+1dd7dcc6c1f8217fa7712afd57b5cc4c4f68e0a36079300b0312be95a9196b58  sofa-and-painting.jpg
+2e00c0f79fdb544299dbb345189a817b6614e46505779ff0950c47face5c4abc  sofa-close.jpg
+15a05a268ca255e956e7aae8ba89d2cb7635ae5d5b89b76d996ffe78e2590391  window-2m.jpg
+e5b99ea6f2dc72e2e684de9894b77ff6b533e3188d633f90000ff427f66ad87b  window-frame-close.jpg
