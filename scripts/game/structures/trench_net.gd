@@ -230,7 +230,7 @@ class System:
 	var key := ""  # its segments and how deep they are: the same key, the same meshes
 	var segs: Array = []
 	var tiles: Array[Vector2i] = []
-	var nodes: Array[MeshInstance3D] = []
+	var nodes: Array[GeometryInstance3D] = []
 
 
 var _raster: Raster = null
@@ -695,7 +695,8 @@ func _make(sys: System) -> void:
 
 ## The meshes' arrays worked out (from the mask, the ground and the sections
 ## as _prepare_depths noted them, nothing that changes meanwhile: so on a view
-## thread as the battle goes, see _step), by material: floor, wall, berm, board.
+## thread as the battle goes, see _step), by material: floor, wall, berm,
+## board (and the clods on the berm, by patch: TrenchClods).
 func _arrays_of(sys: System) -> Dictionary:
 	var out := {}
 	var fst := SurfaceTool.new()
@@ -745,7 +746,8 @@ func _arrays_of(sys: System) -> Dictionary:
 					_wall(wst, q0, q1, inside_c)
 					contour.append([q0, q1, inside_c])
 					nw += 1
-	_berms(bst, contour)
+	var clods := {}
+	_berms(bst, contour, clods)
 	# Shared corners retain the same shape and normals without duplicate vertex storage.
 	if floors > 0:
 		fst.index()
@@ -757,6 +759,7 @@ func _arrays_of(sys: System) -> Dictionary:
 	if nw > 0:
 		out.wall = wst.commit_to_arrays()
 		out.berm = bst.commit_to_arrays()
+		out.clods = clods
 	# Short slats follow the slope instead of bridging between segment endpoints.
 	var dst := SurfaceTool.new()
 	dst.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -810,6 +813,10 @@ func _place(sys: System, arrays: Dictionary) -> void:
 		if part == "floor":
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		sys.nodes.append(mi)
+	for clods in TrenchClods.nodes(arrays.get("clods", {}), berm_mat):
+		clods.visible = false
+		add_child(clods)
+		sys.nodes.append(clods)
 
 
 func _board(dst: SurfaceTool, q: Array, uv: Array, thickness: float) -> void:
@@ -923,7 +930,7 @@ static func _key(p: Vector3) -> Vector2i:
 ## The spoil heaped outside the lips: contour pieces are chained into outlines
 ## so the heap is one continuous strip (smooth normals, no gaps at bends), and
 ## it stops short of any neighbouring trench.
-func _berms(bst: SurfaceTool, contour: Array) -> void:
+func _berms(bst: SurfaceTool, contour: Array, clods: Dictionary) -> void:
 	var at := {}  # endpoint key -> [segment indices]
 	for i in contour.size():
 		for k in 2:
@@ -959,10 +966,10 @@ func _berms(bst: SurfaceTool, contour: Array) -> void:
 				else:
 					pts.push_front(other)
 					ins.push_front(n)
-		_berm_strip(bst, pts, ins)
+		_berm_strip(bst, pts, ins, clods)
 
 
-func _berm_strip(bst: SurfaceTool, pts: Array, ins: Array) -> void:
+func _berm_strip(bst: SurfaceTool, pts: Array, ins: Array, clods: Dictionary) -> void:
 	var m := pts.size()
 	if m < 2:
 		return
@@ -1009,6 +1016,7 @@ func _berm_strip(bst: SurfaceTool, pts: Array, ins: Array) -> void:
 		for r in rings.size():
 			rings[r].append(section[r])
 			heights[r].append(thick[r])
+	TrenchClods.strew(clods, rings, SPOIL_ACROSS)
 	var normals: Array[Array] = [[], [], [], [], [], []]
 	for r in rings.size():
 		var before: Array = rings[maxi(0, r - 1)]

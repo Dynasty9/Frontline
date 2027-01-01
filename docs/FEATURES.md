@@ -2213,7 +2213,8 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   bays stepped back and forth by short traverses, all square to the grid (hold Alt for a straight communication
   trench). Every finished segment is dug into the ground and joins whatever it touches,
   so lines, junctions and communication trenches become one network: plank-revetted walls, duckboards on a muddy
-  floor, spoil heaped along the lips. The AI digs a fire trench across each FOB's front with a communication
+  floor, spoil heaped along the lips. Loose clods lie on it for a man close by (`TrenchClods`,
+  drawn to 20 m). The AI digs a fire trench across each FOB's front with a communication
   trench back to it.
   - Inside, soldiers stand on the duckboards a metre down: crouched they're out of sight, standing they show head
     and shoulders over the parapet to fire. They prefer a trench to any other cover and move along trenches
