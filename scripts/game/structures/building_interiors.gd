@@ -17,6 +17,8 @@ const REACH := 0.65
 const FLOOR := 0.06
 const WOODS := [Color(0.42, 0.28, 0.17), Color(0.3, 0.2, 0.13), Color(0.55, 0.4, 0.26), Color(0.24, 0.17, 0.11)]
 const UNITS := [Color(0.88, 0.86, 0.8), Color(0.56, 0.64, 0.52), Color(0.44, 0.52, 0.62), Color(0.82, 0.74, 0.56)]
+const TABLE := Vector2(1.4, 0.85)
+const SHOP_TURN: Array[float] = [0.0, PI, PI * 0.5, -PI * 0.5]  # a shop's floor, by which wall its door is in (Structure.entry)
 const BRASS := Color(0.62, 0.5, 0.26)
 
 
@@ -24,33 +26,59 @@ const BRASS := Color(0.62, 0.5, 0.26)
 ## between its ends. True if it stands tall against the wall (a wardrobe, a
 ## bookcase, wall cupboards), so nothing else hangs there.
 static func against_wall(k: BuildingKit, length: float, rng: RandomNumberGenerator) -> bool:
+	var piece := choose(length, rng)
+	var x: float = piece.x
+	var wood: Color = piece.wood
+	match piece.kind:
+		&"wardrobe":
+			wardrobe(k, x, wood, rng)
+		&"dresser":
+			dresser(k, x, wood, rng)
+		&"settee":
+			settee(k, x, piece.w, BuildingFurnishings.FABRICS[rng.randi() % BuildingFurnishings.FABRICS.size()], rng)
+		&"kitchen":
+			kitchen(k, x, piece.w, UNITS[rng.randi() % UNITS.size()], rng)
+		&"desk":
+			desk(k, x, wood, rng)
+		_:
+			bookcase(k, x, wood, rng)
+	return piece.kind in [&"wardrobe", &"kitchen", &"bookcase"]
+
+
+## Which piece stands against a wall `length` long, and where: {kind, x along
+## the wall, w and d how wide and deep it is, wood}. Apart from the building of
+## it, for whoever only needs to know what's in the way (RoomStands).
+static func choose(length: float, rng: RandomNumberGenerator) -> Dictionary:
 	var room := length - REACH * 2.0
 	var pick := rng.randf()
 	var wood: Color = WOODS[rng.randi() % WOODS.size()]
 	var slide := rng.randf_range(-1.0, 1.0)
-	var at := func(w: float) -> float: return slide * maxf(0.0, room - w) * 0.5
+	var kind := &"bookcase"
+	var w := 0.9
+	var d := 0.3
 	if pick < 0.2 and room >= 1.05:
-		wardrobe(k, at.call(1.05), wood, rng)
-		return true
-	if pick < 0.36:
-		bookcase(k, at.call(0.9), wood, rng)
-		return true
-	if pick < 0.54 and room >= 1.2:
-		dresser(k, at.call(1.2), wood, rng)
-		return false
-	if pick < 0.72 and room >= 1.3:
-		var w := minf(1.9, room)
-		settee(k, at.call(w), w, BuildingFurnishings.FABRICS[rng.randi() % BuildingFurnishings.FABRICS.size()], rng)
-		return false
-	if pick < 0.9 and room >= 1.5:
-		var w := minf(2.4, room)
-		kitchen(k, at.call(w), w, UNITS[rng.randi() % UNITS.size()], rng)
-		return true
-	if room >= 1.0:
-		desk(k, at.call(1.0), wood, rng)
-		return false
-	bookcase(k, at.call(0.9), wood, rng)
-	return true
+		kind = &"wardrobe"
+		w = 1.05
+		d = 0.58
+	elif pick < 0.36:
+		pass
+	elif pick < 0.54 and room >= 1.2:
+		kind = &"dresser"
+		w = 1.2
+		d = 0.46
+	elif pick < 0.72 and room >= 1.3:
+		kind = &"settee"
+		w = minf(1.9, room)
+		d = 0.62
+	elif pick < 0.9 and room >= 1.5:
+		kind = &"kitchen"
+		w = minf(2.4, room)
+		d = 0.58
+	elif room >= 1.0:
+		kind = &"desk"
+		w = 1.0
+		d = 0.55
+	return {"kind": kind, "x": slide * maxf(0.0, room - w) * 0.5, "w": w, "d": d, "wood": wood}
 
 
 ## A wardrobe: its body on a plinth under a cornice, two doors with their
@@ -226,14 +254,20 @@ static func chair(k: BuildingKit, p: Vector3, yaw: float, col: Color, fallen := 
 		return pieces), "wood", Transform3D.IDENTITY, col, false)
 
 
+## Where the table stands in a room `size`, and how it's turned.
+static func table_at(size: Vector3, rng: RandomNumberGenerator) -> Transform3D:
+	var c := Vector3(rng.randf_range(-0.4, 0.4), FLOOR, rng.randf_range(-0.3, 0.3))
+	return Transform3D(Basis(Vector3.UP, rng.randf_range(-0.12, 0.12) + (PI * 0.5 if size.z > size.x else 0.0)), c)
+
+
 ## The table in the middle of a room `size` (the floor's), its chairs drawn
 ## up round it, one pushed back or knocked over now and then; a cloth on
 ## some, a jug and plates on it.
 static func table(k: BuildingKit, size: Vector3, wood: Color, rng: RandomNumberGenerator) -> void:
-	var c := Vector3(rng.randf_range(-0.4, 0.4), FLOOR, rng.randf_range(-0.3, 0.3))
-	var t := k.at_point(c, Vector3(0, rng.randf_range(-0.12, 0.12) + (PI * 0.5 if size.z > size.x else 0.0), 0))
-	var length := 1.4
-	var width := 0.85
+	var stood := table_at(size, rng)
+	var t := k.at_point(stood.origin, stood.basis.get_euler())
+	var length := TABLE.x
+	var width := TABLE.y
 	var h := 0.75
 	t.part(BuildingKit.shape("table", func() -> Array:
 		var pieces := [BuildingKit.piece(Vector3(length, 0.04, width), Vector3(0, h - 0.02, 0))]
@@ -262,19 +296,10 @@ const GOODS := [Color(0.75, 0.15, 0.1), Color(0.9, 0.75, 0.2), Color(0.2, 0.35, 
 	Color(0.55, 0.32, 0.18), Color(0.92, 0.5, 0.15), Color(0.4, 0.25, 0.45)]
 
 
-## A shop's floor `size` (the floor's own frame: its front, the street, to
-## -z): rows of shelving running back from the door (clear of the front, and
-## of what stands against the side walls), stocked or picked half empty; the
-## counter across the back with its till and scales, sacks and boxes of stock
-## stacked at its end.
-static func shop(k: BuildingKit, size: Vector3, rng: RandomNumberGenerator, entry: int = 0) -> void:
-	# Furnish from the actual entrance, including shops entered from an end.
-	# This keeps the arrival space clear wherever the generator puts the door.
-	var turn: float = [0.0, PI, PI * 0.5, -PI * 0.5][clampi(entry, 0, 3)]
-	k = k.at_point(Vector3.ZERO, Vector3(0, turn, 0))
-	if entry == 2 or entry == 3:
-		size = Vector3(size.z, size.y, size.x)
-	var wood: Color = WOODS[rng.randi() % WOODS.size()]
+## Where a shop's shelving and then its counter stand on its floor `size`
+## (its front to -z), for the shop `seed_of` picks.
+static func shop_plan(size: Vector3, seed_of: int) -> Array[Rect2]:
+	var out: Array[Rect2] = []
 	var hx := size.x * 0.5
 	var hz := size.z * 0.5
 	# the shelving, from 2 m in from the front to short of the counter
@@ -284,14 +309,39 @@ static func shop(k: BuildingKit, size: Vector3, rng: RandomNumberGenerator, entr
 		var rows: Array[float] = [0.0]
 		if hx >= 4.2:
 			rows = [-1.9, 1.9]
-		for x in rows:
-			gondola(k.at_point(Vector3(x, FLOOR, (z0 + z1) * 0.5), Vector3(0, PI * 0.5, 0)), z1 - z0, rng.randf() < 0.3, rng)
-	# the counter across the back (in front of what stands against the back
-	# wall), the till and scales on it
-	var cz := hz - 0.2 - REACH - 0.45
+		for x: float in rows:
+			out.append(Rect2(x - 0.45, z0, 0.9, z1 - z0))
+	# the counter across the back, in front of what stands against the back
+	# wall, to one side or the other
 	var cw := minf(size.x * 0.45, 3.2)
-	var side := 1.0 if rng.randf() < 0.5 else -1.0
-	var cx := side * maxf(0.0, hx - 0.2 - REACH - cw * 0.5)
+	var cx := maxf(0.0, hx - 0.2 - REACH - cw * 0.5) * (1.0 if (seed_of >> 3) & 1 else -1.0)
+	out.append(Rect2(cx - cw * 0.5, hz - 0.2 - REACH - 0.45 - 0.3, cw, 0.6))
+	return out
+
+
+## A shop's floor `size` (the floor's own frame: its front, the street, to
+## -z): rows of shelving running back from the door (clear of the front, and
+## of what stands against the side walls), stocked or picked half empty; the
+## counter across the back with its till and scales, sacks and boxes of stock
+## stacked at its end.
+static func shop(k: BuildingKit, size: Vector3, rng: RandomNumberGenerator, entry: int = 0) -> void:
+	# Furnish from the actual entrance, including shops entered from an end.
+	# This keeps the arrival space clear wherever the generator puts the door.
+	var turn: float = SHOP_TURN[clampi(entry, 0, 3)]
+	k = k.at_point(Vector3.ZERO, Vector3(0, turn, 0))
+	if entry == 2 or entry == 3:
+		size = Vector3(size.z, size.y, size.x)
+	var plan := shop_plan(size, rng.seed)
+	var wood: Color = WOODS[rng.randi() % WOODS.size()]
+	# the shelving, and last of the plan the counter across the back, the till
+	# and scales on it
+	var counter: Rect2 = plan.pop_back()
+	for row: Rect2 in plan:
+		gondola(k.at_point(Vector3(row.get_center().x, FLOOR, row.get_center().y), Vector3(0, PI * 0.5, 0)), row.size.y, rng.randf() < 0.3, rng)
+	var cz := counter.get_center().y
+	var cw := counter.size.x
+	var cx := counter.get_center().x
+	var side := 1.0 if cx >= 0.0 else -1.0
 	k.box(Vector3(cw, 0.95, 0.6), Vector3(cx, FLOOR + 0.475, cz), "wood", wood)
 	k.box(Vector3(cw + 0.06, 0.04, 0.68), Vector3(cx, FLOOR + 0.97, cz), "wood", wood.darkened(0.2))
 	k.box(Vector3(0.36, 0.22, 0.3), Vector3(cx - cw * 0.3, FLOOR + 1.1, cz), "metal_dark", Color(0.3, 0.3, 0.32))

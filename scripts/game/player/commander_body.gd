@@ -124,7 +124,9 @@ const CHEST := 1.35  # how high he meets it: what's lower he sees over, and the 
 ## own head: he'd put his face through a wall that stops short in the next one.
 ## So the wall itself stops him, and he slides along it. One he's already
 ## inside (he came down on it, it was put up round him) lets him out.
+## A room's furniture stops him in the same way (`RoomStands`).
 static func beside_walls(pos: Vector3, step: Vector3, world: World) -> Vector3:
+	step = RoomStands.beside(pos, step, world)
 	var at := pos + Vector3.UP * CHEST
 	# (twice: along one wall into the corner of the next)
 	for i in 2:

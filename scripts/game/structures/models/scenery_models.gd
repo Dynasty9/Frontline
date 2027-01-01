@@ -200,17 +200,17 @@ static func floor_slab(job: StructureModelJob) -> void:
 	# a barn: straw over its floor
 	if st.variant == 2:
 		BuildingWeathering.straw(st._kit(rng), st.size, 0.06, rng)
-	# a church: flagstones, pews, the altar
-	if st.variant == 3:
+	# a church: flagstones, pews, the altar (a shop's floor has the same
+	# number, but knows which wall its door is in)
+	if st.variant == 3 and st.entry < 0:
 		ChurchModel.nave_floor(st, rng)
 	# a lived-in room big enough for it: the table and its chairs (a
 	# stream of its own, so the rug lies where it did)
-	var home := RandomNumberGenerator.new()
-	home.seed = rng.seed ^ 0x7ab1e5
+	var home := RoomStands.floor_stream(st)
 	if st.variant == 0 and st.size.x > 4.5 and st.size.z > 4.5 and home.randf() < 0.75:
 		BuildingInteriors.table(st._kit(home), st.size, BuildingInteriors.WOODS[home.randi() % BuildingInteriors.WOODS.size()], home)
 	# a shop's: its shelving, its counter, its stock
-	if st.variant == 3:
+	if st.variant == 3 and st.entry >= 0:
 		BuildingInteriors.shop(st._kit(home), st.size, home, st.entry)
 	# a barn's: the hay, the stalls, the cart, the bench (clear of the
 	# wall its door is in)

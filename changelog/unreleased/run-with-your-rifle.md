@@ -16,6 +16,8 @@ caption = "A sprint with the M4 up across the chest, down into a slide, and up t
 - **Your free hand talks.** Mark a spot and you point at it. Call for supplies and your hand goes to your headset.
 - **Shove doors open.** Your hand goes out to a shut door as you walk into it. Sprint at it and you burst through, and everyone in there hears.
 - **Walls are solid.** You can't push your face through a wall any more, and up against one your weapon comes in, muzzle up.
+- **So is the furniture.** You walk round the wardrobe, the table and the shop counter, not through them.
+- **Shops and churches sorted out.** Shops no longer have pews in them, nor churches a grocer's shelves.
 - **See the shotgun racked.** It swings across you as you haul the pump, and the red shell tumbles out whole.
 - **Load an empty shotgun in plain sight.** You lay it over, drop the first shell in at the open port, and slam the pump on it.
 - **Climb hand over hand.** Your gloves take hold of each rung on the way up a water tower, a radar mast or a roof ladder.

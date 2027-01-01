@@ -141,8 +141,8 @@ static func walls(job: StructureModelJob) -> void:
 				# what stands against a wall with no window or door in it (a
 				# stream of its own, so the rest of the wall is as it was);
 				# pictures and a shelf over it, unless it's tall
-				var home := RandomNumberGenerator.new()
-				home.seed = rng.seed ^ 0x40e5c1
+				# (the host works out the same, see RoomStands)
+				var home := RoomStands.wall_stream(house)
 				if house.shop:
 					# (a shop's: its shelving, a cooler, a rack of fruit)
 					BuildingInteriors.shop_wall(room, wall_len, home)
