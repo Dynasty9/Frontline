@@ -387,7 +387,7 @@ static func _walk(s: Soldier, inp: PilotInput, dt: float) -> bool:
 			s._door_t = world.time + Soldier.DOOR_LOOK
 			var door: Structure = world.door_in_way(s.position, dir.normalized())
 			if door != null and not door.gone and door.door_shut:
-				door.open_door(s, false)
+				door.open_door(s, sprinting(inp))  # (at a run he bursts through it)
 		var ok := func(a: Vector3, b: Vector3) -> bool:
 			return world.nav.can_step(a, b) and (world.water == null or not world.water.too_deep(b))
 		s.position = foot_step(s.position, inp, foot_speed(inp) * mul * s.kit_pace, dt, ok, beside_walls.bind(world))

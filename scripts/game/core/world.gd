@@ -6,6 +6,7 @@ extends Node3D
 
 signal game_ended(winner: int)
 signal report_updated
+signal door_opened(at: Vector3)  # a house's doors swung open, wherever that is
 signal mood_changed  # the battle's weather turned (take_mood)
 ## How far build() has got: what the loading screen says, and its share of the way.
 signal build_stage(text: String, frac: float)
@@ -2614,6 +2615,11 @@ func add_door(st: Structure) -> void:
 		if not door_cells.has(k):
 			door_cells[k] = []
 		door_cells[k].append(st)
+
+
+## A door's leaves have swung, here as on every player's computer (`Structure.open_door`).
+func door_went(at: Vector3) -> void:
+	door_opened.emit(at)
 
 
 func remove_door(st: Structure) -> void:

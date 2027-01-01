@@ -3764,6 +3764,7 @@ paratroopers', `paradrop.gd`).
   weapon out he draws it in, muzzle up; firing or aiming he levels it and draws it straight back (`CommanderHands.cramped`).
 - **His free hand talks.** Marking a spot throws a finger out at it, and opening the supplies puts two fingers to his
   headset (`HandSignal`), when that hand isn't needed: not aiming, sprinting, firing or reloading, any of which ends it.
+  A shut door he comes to he shoves open with that hand, or bursts through at a run, as loud as one kicked in.
 - **The drop.** He walks out of the door of his own nearest finished Barracks (`Pilot.walk_out`), or drops by parachute over the ground that was under the cursor: anywhere on land,
   the enemy's ground included, but not off the map or into deep water. He comes down as the paratroopers do
   (`Paradrop.fall`, the same canopy over him; in first person his own fists on its steering toggles, `ChuteHands`): out at their 75 m, a second of free fall, then down at about 5 m/s

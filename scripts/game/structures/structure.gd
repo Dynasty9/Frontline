@@ -1051,6 +1051,8 @@ func open_door(by: Entity, kicked: bool) -> void:
 			parts.remove_at(i)
 	_probes_changed()  # (the doorway lets the sky in)
 	_swing_leaves(kicked)
+	if world:
+		world.door_went(position)
 	if srv:
 		world.remove_door(self)
 		world.fx_event([Fx.SOUND, "door_kick" if kicked else "door", position + Vector3(0, 1.0, 0)])

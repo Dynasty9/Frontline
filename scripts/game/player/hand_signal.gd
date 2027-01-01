@@ -1,8 +1,8 @@
 class_name HandSignal
 extends RefCounted
-## What his free hand does as he tells the others something: a finger thrown
-## out at the spot he marks, two fingers to his headset as he calls for
-## supplies. It leaves his weapon for that long and goes back to it. His own
+## What his free hand does for a moment as he tells the others something, a
+## finger thrown out at the spot he marks, two fingers to his headset as he
+## calls for supplies, or as he shoves open a door he comes to. It leaves his weapon for that long and goes back to it. His own
 ## view only, and dropped at once for anything he needs the hand for.
 
 const EASE := RifleReload.EASE
@@ -30,6 +30,14 @@ const SIGNALS := {
 		[0.34, Vector3(-0.3, -0.07, -0.2), Vector3(1.35, 0.1, 0.5), 1.0, EASE],
 		[1.0, Vector3(-0.3, -0.075, -0.2), Vector3(1.32, 0.1, 0.5), 1.0, EASE],
 		[1.3, Vector3(-0.15, -0.19, -0.33), Vector3(0.3, 0.05, 0.4), 0.0, EASE],
+	],
+	# flat on the door and straight through with it, his weight behind it
+	"shove": [
+		[0.0, Vector3(-0.13, -0.17, -0.32), Vector3(0.5, 0.05, 0.4), 0.0, EASE],
+		[0.1, Vector3(-0.11, -0.11, -0.3), Vector3(1.0, 0.0, 0.25), 1.0, AWAY],
+		[0.26, Vector3(-0.1, -0.085, -0.45), Vector3(0.95, -0.1, 0.15), 1.0, BLOW],
+		[0.42, Vector3(-0.16, -0.1, -0.42), Vector3(0.9, 0.2, 0.3), 1.0, EASE],
+		[0.66, Vector3(-0.16, -0.2, -0.33), Vector3(0.3, 0.1, 0.4), 0.0, EASE],
 	],
 }
 ## The weapon meanwhile, in one hand: its muzzle sinks a little to the left.
@@ -82,11 +90,17 @@ func _off(rows: Array) -> float:
 	return lerpf(rows[i - 1][3], rows[i][3], RifleReload.along(rows, i, at))
 
 
-## The first finger straight (two of them at his headset), the rest shut.
+## The first finger straight (two of them at his headset), the rest shut; flat
+## on a door.
 func _shape() -> FirstPersonArms.Hold:
 	if not _shapes.has(what):
 		var straight := FirstPersonArms.hold("open")
 		var made := FirstPersonArms.hold("m67 ring").toward(straight, 0.0)
+		if what == "shove":
+			made = straight.toward(straight, 0.0)
+			made.bones[0] = Quaternion(Vector3.RIGHT, 0.35)
+			_shapes[what] = made
+			return made
 		made.bones[0] = straight.bones[0]
 		for bone in range(1, 4 if what == "point" else 7):
 			made.bones[bone] = Quaternion.IDENTITY.slerp(straight.bones[bone], 0.3)

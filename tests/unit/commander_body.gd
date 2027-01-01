@@ -198,6 +198,7 @@ func test_his_arms_hold_the_rifle() -> void:
 			poses.append(["crawling", 0.0, 0.0, -1.0, (i + 0.25) * TAU / 8.0])
 		for i in 12:
 			poses.append(["pointing", 0.0, 0.0, -1.0, (i + 0.5) * 0.8 / 12.0])
+			poses.append(["shoving a door", 0.0, 0.0, -1.0, (i + 0.5) * 0.66 / 12.0])
 			poses.append(["calling", 0.0, 0.0, -1.0, (i + 0.5) * 1.3 / 12.0])
 		for close: float in [0.3, 0.6, 1.0]:
 			poses.append(["at a wall", 0.0, 0.0, -1.0, close])
@@ -214,9 +215,9 @@ func test_his_arms_hold_the_rifle() -> void:
 			h.sliding = 1.0 if pose[0] == "sliding" else 0.0
 			h.signals.stop()
 			h.cramped = pose[4] if pose[0] == "at a wall" else 0.0
-			var telling: bool = pose[0] in ["pointing", "calling"]
+			var telling: bool = pose[0] in ["pointing", "calling", "shoving a door"]
 			if telling:
-				h.signals.give("point" if pose[0] == "pointing" else "call")
+				h.signals.give({"pointing": "point", "calling": "call"}.get(pose[0], "shove"))
 				h.signals.at = pose[4]
 			var going: bool = pose[0] in ["running", "crawling"]
 			if h.change != null:

@@ -571,7 +571,7 @@ func pose(dt: float, aim: float, sprint: float, reload: float, step: float, stri
 		var in_close := cramped * free * (1.0 - sprint) * (1.0 - _levelled) * (1.0 - _dip(reload))
 		at += CRAMPED[0] * in_close + Vector3(0.0, 0.0, cramped * _levelled * lerpf(0.16, 0.05, aim))
 		rot += CRAMPED[1] * in_close
-	if not can_signal(aim, sprint, reload):
+	if not can_signal(aim, sprint if signals.what != "shove" else 0.0, reload):
 		signals.stop()
 	var told := signals.turn(dt)
 	at += told[0]

@@ -573,10 +573,29 @@ test("a wall stops him an arm's breadth from it, he slides along it, and a doorw
   const along = await walk(0.6, 0.6);
   assert.ok(along[0] < there[0] - 0.5 && Math.abs(along[1] - there[1]) < 0.05, `and he slides along it (${along})`);
 
-  // (west through the church's south door, at x = 4)
-  await game.load({ scenario: "church", seed: 3, static: true });
-  await game.order(0, "drop", { pos: v3(8, -34.5) });
-  await game.step(DESCENT + 1);
-  const inside = await walk(Math.PI / 2, 9.6);
-  assert.ok(inside[0] < 3, `through the doorway (${inside})`);
+  // (in at the shut door of an empty house: pushed open at a walk, burst open at a run)
+  for (const [lift, way] of [[0, "door_opened"], [1, "door_kicked"]]) {
+    await game.load({ scenario: "tactics", seed: 3, static: true });
+    const { structures: walls } = await game.query("structures", { kind: "house_wall" });
+    const house = [-6, -82];
+    const door = walls.filter((w) => w.variant === 2).sort((a, b) => far(a.pos, house) - far(b.pos, house))[0];
+    const away = far(door.pos, house);
+    const out = [(door.pos[0] - house[0]) / away, (door.pos[1] - house[1]) / away];
+    // (square on to the wall: along whichever axis it faces)
+    const face = Math.abs(Math.sin(door.yaw)) > 0.7 ? [Math.sign(out[0]), 0] : [0, Math.sign(out[1])];
+    await game.order(0, "drop", { pos: v3(door.pos[0] + face[0] * 5, door.pos[1] + face[1] * 5) });
+    await game.step(DESCENT + 1);
+    const inside = async () => {
+      const he = (await commander()).pos;
+      return (he[0] - door.pos[0]) * face[0] + (he[1] - door.pos[1]) * face[1] < -0.6;
+    };
+    for (let i = 0; i < 40 && !(await inside()); i++) {
+      const he = (await commander()).pos;
+      const to = [door.pos[0] - face[0] - he[0], door.pos[1] - face[1] - he[1]];
+      await game.order(0, "pilot_input", { throttle: 1, lift, aim_yaw: Math.atan2(-to[0], -to[1]) });
+      await game.step(0.2);
+    }
+    assert.ok(await inside(), `in through the doorway (${(await commander()).pos}, the door at ${door.pos})`);
+    assert.equal((await game.stats()).counters[way], 1, way);
+  }
 });

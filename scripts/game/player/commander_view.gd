@@ -125,6 +125,8 @@ func enter(soldier: Soldier) -> void:
 	if s != null:
 		leave()
 	s = soldier
+	if not world.door_opened.is_connected(_door_opened):
+		world.door_opened.connect(_door_opened)
 	view_i = 0
 	test_hold = {}
 	card = false
@@ -188,6 +190,8 @@ func leave() -> void:
 		return
 	set_process(false)
 	set_process_unhandled_input(false)
+	if world.door_opened.is_connected(_door_opened):
+		world.door_opened.disconnect(_door_opened)
 	if hud:
 		hud.queue_free()
 		hud = null
@@ -470,6 +474,19 @@ func mark() -> Dictionary:
 	return FieldMarks.mark(world, world.cam.cam, [s])
 
 
+const DOOR_REACH := 2.2  # (m)
+
+
+## A door went, somewhere: if it's the one he's walking into, that was his hand on it.
+func _door_opened(at: Vector3) -> void:
+	var off := Defs.flat(at - drawn())
+	if stride > 0.1 and off.length() < DOOR_REACH and off.normalized().dot(Defs.flat(aim_dir()).normalized()) > 0.5:
+		tell("shove")
+		if sprint > 0.5:
+			# (shouldered open at a run: it jolts him)
+			_punch += Vector3(-0.03, 0.02, 0.025)
+
+
 const NOSE := 0.5  # a wall this near his eyes leaves no room for his weapon at all (m)
 
 
@@ -489,7 +506,7 @@ func _cramped() -> float:
 
 ## Shows him telling the others something with his free hand (HandSignal), if it is free.
 func tell(what: String) -> void:
-	if hands != null and hands.visible and hands.can_signal(ads, sprint, _reload):
+	if hands != null and hands.visible and hands.can_signal(ads, sprint if what != "shove" else 0.0, _reload):
 		if hands.look_over != null:
 			hands.look_over.stop()
 		if hands.first != null:
