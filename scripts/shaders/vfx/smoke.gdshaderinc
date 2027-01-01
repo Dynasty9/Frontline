@@ -43,7 +43,10 @@ void vertex() {
 	// (a big puff drifting over the lens thins out before it gets there: it used
 	// to veil the whole picture and be gone the frame it passed)
 	float off = -(VIEW_MATRIX * MODEL_MATRIX[3]).z;
-	close_by = mix(1.0, smoothstep(bs * 0.12, bs * 0.8, off), clamp(bs - 1.5, 0.0, 1.0));
+	// (and the greatest, the sand under a helicopter, from further off: one
+	// goes by in three frames, and its veil came and went as a flash)
+	float great = clamp((bs - 6.0) / 6.0, 0.0, 1.0);
+	close_by = mix(1.0, smoothstep(bs * mix(0.12, 0.6, great), bs * mix(0.8, 2.0, great), off), clamp(bs - 1.5, 0.0, 1.0));
 	MODELVIEW_MATRIX = VIEW_MATRIX * mw * mat4(vec4(bs, 0.0, 0.0, 0.0), vec4(0.0, bs, 0.0, 0.0), vec4(0.0, 0.0, bs, 0.0), vec4(0.0, 0.0, 0.0, 1.0));
 	MODELVIEW_NORMAL_MATRIX = mat3(MODELVIEW_MATRIX);
 	age = INSTANCE_CUSTOM.y;
