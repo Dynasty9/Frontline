@@ -6644,3 +6644,34 @@ which `--fixed-fps` overstates (28 December, above), and 2 to 8.6 ms in the
 2373 to 2418 s, in a fight. Nothing here is a stutter a player would see, so
 nothing was changed. Rendered spikes were not measured: no reference PC was
 reachable from this run.
+
+## The spare vehicle models' slices run past their budget (main at c75463b, 1 January 2027)
+
+On CI's hitch guard, vehicle models had a 34.6 ms frame at 3.4 s on main at
+c75463b and a 55.6 ms frame at 4.2 s on a branch the same evening, in 2 of the
+last 7 battles (60.6 ms at 6.8 s on 30 December). Earlier runs timed only the
+models the scenery waits for (`MODELSTEP`) and found nothing over 4.7 ms.
+
+Cloud machine, 2 cores, 8 GB, the hitch guard's battle at 1024 m
+(`--local-server --map-size=1024 --team=-1 --seed=3 --hitch-ms=30`, dummy
+renderer under xvfb, the hitch guard's memory settings, `FL_DEBUG_MODELS=1`),
+with a temporary timer round `VehicleModels.step_spares` and the piece report
+in `Build.step` lowered from 8 to 3 ms (neither committed):
+
+| run | vehicle models, worst | spare steps over 4 ms (budget 2 ms) | slowest piece in battle |
+| --- | --- | --- | --- |
+| 60 s | 13.4 ms at 31.4 s | 10: 4.0 to 13.3 ms, at 4.4 to 5.0 s and 31.4 to 33.5 s | 8.2 ms, armor, merging (stage 1) |
+| 40 s | 9.1 ms at 5.9 s | 10: 4.0 to 6.3 ms, at the same moments | 4.7 ms, automotive, distant mesh gathering (stage 2) |
+
+The worst vehicle models frame here is always the spares, built in the gaps
+while no scenery waits for a model. Their early cluster (4.4 to 5.0 s) is the
+moment CI's 35 to 61 ms frames come. Each overrun is one piece of 3 to 8 ms:
+a slice of a holder's merge (stage 1) or of its distant mesh's gathering
+(stage 2), which hands back only where the work calls `Mats.breathe`. The
+budget in `structure_view.gd` can't help, since a step always does at least
+one piece. The fix is in `vehicle_models.gd` (more hand-back points in the
+merge and the gathering, or a spare's step skipped in a frame the scenery has
+already spent), and #1407 changes that file, so no code change this run. Next:
+that change once #1407 is settled, with a before and after of the spare steps
+timed as above. Rendered spikes were not measured: no reference PC was
+reachable from this run.
