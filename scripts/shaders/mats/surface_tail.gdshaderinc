@@ -1465,6 +1465,28 @@ void fragment() {
 					col *= mix(0.8, 1.2, smoothstep(0.3, 0.75, worn_way));
 					r = mix(r, r * 0.82, smoothstep(0.55, 0.8, worn_way));
 				}
+			} else if (surface_finish == 0 && surface_paint_wear > 0.0 && pixel < 0.008) {
+				// A service coat from a few steps away: sprayed thick over sand-
+				// finished plate, so it's finely rough; nicked by stones and
+				// boots, each nick's lip pale and its middle dark primer, in
+				// scatters that thicken toward the ground; scored here and there
+				// by branches; and spattered with dried mud down low. (Only close
+				// by: further off all of it is finer than a pixel.)
+				float close_by = 1.0 - smoothstep(0.0045, 0.008, pixel);
+				float low = 1.0 - smoothstep(0.5, 1.7, above);
+				float scatter = smoothstep(0.55, 0.85, tnoise(grain_uv * 2.7 + 6.1) + low * 0.12);
+				float nick = tnoise(grain_uv * 88.0 + 3.3) + (tnoise(grain_uv * 210.0) - 0.5) * 0.35 - (1.0 - scatter) * 0.22;
+				float lip = smoothstep(0.84, 0.88, nick) * close_by;
+				float bare = smoothstep(0.89, 0.93, nick) * close_by;
+				float scored = smoothstep(0.9, 0.96, tnoise(vec2(grain_uv.x * 2.2 + grain_uv.y * 0.5, grain_uv.y * 210.0 - grain_uv.x * 17.0) + 8.7))
+					* smoothstep(0.55, 0.75, tnoise(grain_uv * 1.9 + 21.0)) * close_by;
+				float mud = smoothstep(0.7, 0.8, tnoise(grain_uv * 74.0 + 17.0) * 0.55 + tnoise(grain_uv * 7.0 + 4.0) * 0.45 + (low - 0.7) * 0.25) * low * close_by;
+				col *= 1.0 + (grain - 0.5) * 0.14 * keep(0.004, pixel);
+				col = mix(col, col * 1.45 + vec3(0.03), max(lip * 0.6, scored * 0.5));
+				col = mix(col, vec3(0.05, 0.042, 0.036), bare * 0.8);
+				col = mix(col, vec3(0.16, 0.12, 0.078) * (0.8 + 0.4 * grain), mud * 0.6);
+				r = mix(r + (grain - 0.5) * 0.12, 0.93, max(mud, bare));
+				h += ((grain - 0.5) * 0.12 - lip * 0.1 - bare * 0.12 + mud * 0.22) * close_by;
 			} else if (surface_finish == 5) {
 				float fibres = tnoise(grain_uv * vec2(3.0, 180.0));
 				h += (fibres - 0.5) * surface_grain * keep(0.04, pixel);
