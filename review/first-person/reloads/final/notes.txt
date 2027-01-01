@@ -1,0 +1,6 @@
+Final M4 and AKM reload clip, branch dines/project-thread-0w0h3t-reloads at e019a2bf2. Cinematic, 1600x900, 60 fps, 15.3 s, VP9 and Opus, no HUD, 0 script or shader errors.
+M4 half: 18.6 to 26.25 s of the third take, unchanged. AKM half: a new take with everything 6 s later, 25.3 to 32.95 s, so the landed parachute is gone. reloads.jpg is the AKM bolt haul at 27.63 s.
+
+python3 tools/launch.py film --timeout 1800 --engine=--write-movie --engine=build/fp/reload3-m4.avi --engine=--fixed-fps --engine=60 -- --scenario=hidden --static --mood=golden --play --team=0 --seed=3 --drop-after=0.2 --drop=24,-79 --nohud --pilot-view=Eyes "--pilot-track=at:1,aim:3.14/at:17,aim:3.14,fire:1/at:20.25,aim:3.14/at:23.3,aim:3.14,fire:1/at:23.6,aim:3.14/at:24.4,aim:3.14,missile:1/at:24.6,aim:3.14/at:27.2,aim:3.14,look:1/at:27.4,aim:3.14/at:33,aim:3.14" --quit-after=31.6
+
+python3 tools/launch.py film --timeout 1800 --engine=--write-movie --engine=build/fp/reload4-akm.avi --engine=--fixed-fps --engine=60 -- --scenario=hidden --static --mood=golden --play --team=1 --seed=3 --drop-after=0.2 --drop=-14,-45 --nohud --pilot-view=Eyes "--pilot-track=at:1,aim:3.14/at:23,aim:3.14,fire:1/at:26.25,aim:3.14/at:29.3,aim:3.14,fire:1/at:29.6,aim:3.14/at:30.4,aim:3.14,missile:1/at:30.6,aim:3.14/at:33.2,aim:3.14,look:1/at:33.4,aim:3.14/at:39,aim:3.14" --quit-after=34.5
