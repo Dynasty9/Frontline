@@ -13,8 +13,8 @@ const EASED := 0.16  # how long it takes him to drop it for something else (s)
 const TURNED := [
 	[0.0, Vector3.ZERO, Vector3.ZERO, RifleReload.EASE],
 	[0.13, Vector3(-0.1, 0.1, -0.07), Vector3(0.36, -0.06, 0.98), RifleReload.EASE],
-	[0.22, Vector3(-0.105, 0.105, -0.075), Vector3(0.34, -0.12, 1.12), RifleReload.EASE],
-	[0.34, Vector3(-0.1, 0.11, -0.07), Vector3(0.4, 0.02, 1.2), RifleReload.EASE],
+	[0.23, Vector3(-0.11, 0.112, -0.085), Vector3(0.3, -0.26, 1.16), RifleReload.EASE],
+	[0.35, Vector3(-0.088, 0.118, -0.06), Vector3(0.46, 0.14, 1.3), RifleReload.EASE],
 	[0.49, Vector3(-0.07, 0.115, -0.04), Vector3(0.3, -0.12, -0.6), RifleReload.EASE],
 	[0.6, Vector3(-0.072, 0.112, -0.04), Vector3(0.32, -0.04, -0.72), RifleReload.EASE],
 	[0.74, Vector3(-0.076, 0.125, -0.035), Vector3(0.38, 0.02, -0.66), RifleReload.EASE],
@@ -56,6 +56,22 @@ const HAND := [
 	[0.66, Vector3(-0.012, -0.1, 0.01), 1.0, 0.0, 0.0, RifleReload.AWAY],
 	[0.76, Vector3(-0.016, -0.106, 0.012), 1.0, 0.0, 0.0, RifleReload.EASE],
 	[0.79, Vector3(0.0, -0.064, 0.0), 1.0, 0.0, 0.0, RifleReload.EASE],
+	[0.815, Vector3.ZERO, 1.0, 0.0, 0.0, RifleReload.BLOW],
+	[0.84, Vector3.ZERO, 1.0, 0.1, 0.0, RifleReload.EASE],
+	[0.9, Vector3(-0.035, -0.02, 0.0), 0.6, 0.8, 0.0, RifleReload.EASE],
+	[0.97, Vector3.ZERO, 0.0, 0.0, 0.0, RifleReload.EASE],
+	[1.0, Vector3.ZERO, 0.0, 0.0, 0.0, RifleReload.EASE],
+]
+## The AKM's magazine, hung from its front lip: it's rocked out and back (RifleReload).
+const AKM_HAND := [
+	[0.0, Vector3.ZERO, 0.0, 0.0, 0.0, RifleReload.EASE],
+	[0.33, Vector3.ZERO, 0.0, 0.0, 0.0, RifleReload.EASE],
+	[0.42, Vector3(-0.05, -0.05, 0.0), 0.75, 0.85, 0.0, RifleReload.EASE],
+	[0.53, Vector3.ZERO, 1.0, 0.0, 0.0, RifleReload.EASE],
+	[0.61, Vector3.ZERO, 1.0, 0.0, 0.0, RifleReload.EASE],
+	[0.66, Vector3(-0.012, -0.05, -0.02), 1.0, 0.0, 0.5, RifleReload.AWAY],
+	[0.75, Vector3(-0.016, -0.056, -0.022), 1.0, 0.0, 0.56, RifleReload.EASE],
+	[0.785, Vector3.ZERO, 1.0, 0.0, 0.42, RifleReload.EASE],
 	[0.815, Vector3.ZERO, 1.0, 0.0, 0.0, RifleReload.BLOW],
 	[0.84, Vector3.ZERO, 1.0, 0.1, 0.0, RifleReload.EASE],
 	[0.9, Vector3(-0.035, -0.02, 0.0), 0.6, 0.8, 0.0, RifleReload.EASE],
@@ -121,7 +137,7 @@ func work() -> void:
 	if much > 0.0 and hands.pistol != null:
 		hands.pistol.looked_over(_last, smoothstep(0.0, 1.0, much))
 	elif much > 0.0 and hands.change != null:
-		hands.change.other_hand(HAND, _last, smoothstep(0.0, 1.0, much), _last > 0.6 and _last < 0.82)
+		hands.change.other_hand(AKM_HAND if hands.change.akm else HAND, _last, smoothstep(0.0, 1.0, much), _last > 0.6 and _last < 0.82)
 
 
 var _last := 0.0  # where he was in it last, to put it down from

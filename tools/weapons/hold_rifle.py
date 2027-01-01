@@ -229,9 +229,9 @@ RIGHT, LEFT = "right", "left"
 # where its wrist starts, which part of the palm bears, and where tips go.
 HOLDS = {
     "m4 grip": dict(side=RIGHT, on=["m4/body", "m4/trigger"], along=(-0.30, -0.12, -0.94), back=(0.95, 0.05, -0.30), at=(0.064, 0.036, 0.072), free=(1, 0, 2), swing=0.04, least=0.6,
-        palm=((0.02, 0.09), (-0.03, 0.045)), tips={"Index": (-0.006, 0.080, -0.081), "Thumb": (-0.031, 0.086, -0.012)}, elbow=(0.10, -0.150, 0.330)),
+        palm=((0.02, 0.09), (-0.03, 0.045)), tips={"Index": (-0.006, 0.080, -0.081), "Thumb": (-0.029, 0.066, -0.040)}, elbow=(0.10, -0.150, 0.330)),
     "akm grip": dict(side=RIGHT, on=["akm/body", "akm/trigger"], along=(-0.30, -0.16, -0.94), back=(0.95, 0.05, -0.30), at=(0.064, -0.035, 0.088), free=(1, 0, 2), swing=0.04, least=0.6,
-        palm=((0.02, 0.09), (-0.03, 0.045)), tips={"Index": (-0.006, 0.020, -0.038), "Thumb": (-0.032, 0.016, 0.006)}, elbow=(0.10, -0.200, 0.345)),
+        palm=((0.02, 0.09), (-0.03, 0.045)), tips={"Index": (-0.006, 0.020, -0.038), "Thumb": (-0.030, -0.004, -0.022)}, elbow=(0.10, -0.200, 0.345)),
     "m4 guard": dict(side=LEFT, on=["m4/body"], along=(-0.80, 0.25, -0.55), back=(0.10, -0.97, -0.20), at=(0.046, 0.060, -0.300),
         palm=((0.02, 0.10), (-0.03, 0.045)), tips={"Thumb": (0.040, 0.158, -0.400)}, elbow=(0.215, -0.085, -0.095)),
     "akm guard": dict(side=LEFT, on=["akm/body"], along=(-0.80, 0.25, -0.55), back=(0.10, -0.97, -0.20), at=(0.046, 0.000, -0.290), free=(2, 1, 2),
@@ -250,15 +250,20 @@ HOLDS = {
     "akm magazine": dict(side=LEFT, on=["akm/magazine"], along=(-0.25, 0.10, -0.96), back=(0.96, 0.0, -0.25), at=(0.060, -0.075, -0.075), free=(1, 0, 1), swing=0.08,
         palm=((0.02, 0.09), (-0.03, 0.045)), elbow=(0.200, -0.310, 0.075)),
     # the grip again, his first finger straight along the receiver, off the trigger
-    "m4 ready": dict(like="m4 grip", tips={"Index": (0.026, 0.112, -0.118), "Thumb": (-0.031, 0.086, -0.012)}, bend={"Index": (0.0, -0.1, 0.12, 0.08)}),
-    "akm ready": dict(like="akm grip", tips={"Index": (0.028, 0.056, -0.080), "Thumb": (-0.032, 0.016, 0.006)}, bend={"Index": (0.0, -0.1, 0.12, 0.08)}),
+    "m4 ready": dict(like="m4 grip", tips={"Index": (0.026, 0.112, -0.118), "Thumb": (-0.029, 0.066, -0.040)}, bend={"Index": (0.0, -0.1, 0.12, 0.08)}),
+    "akm ready": dict(like="akm grip", tips={"Index": (0.028, 0.056, -0.080), "Thumb": (-0.030, -0.004, -0.022)}, bend={"Index": (0.0, -0.1, 0.12, 0.08)}),
     # two fingers over the M4's charging handle from its left, hooked in front of its wing, his thumb behind it
     "m4 charge": dict(side=LEFT, on=["m4/handle"], along=(-0.88, 0.42, -0.10), back=(0.26, 0.32, -0.91), at=(0.115, 0.180, 0.020), settle=False, keep=NAMES, through=(0.0235, 0.1590, -0.0165),
         bend={"Index": (0.0, 0.45, 0.85, 0.45), "Middle": (0.0, 0.55, 0.95, 0.5), "Ring": (0.0, 0.9, 1.2, 0.7), "Pinky": (0.0, 1.0, 1.3, 0.7), "Thumb": (0.0, 0.15, 0.35, 0.3)}, elbow=(0.26, -0.110, 0.130)),
-    # his first finger hooked round the front of the AKM's bolt handle, to draw it
-    "akm bolt": dict(side=RIGHT, on=["akm/bolt", "akm/body"], along=(-0.95, 0.05, -0.05), back=(-0.05, 0.35, -0.93), at=(0.165, 0.062, -0.150), settle=False, keep=("Thumb", "Middle", "Ring", "Pinky"),
-        tips={"Index": (0.024, 0.094, -0.142)},
-        bend={"Index": (0.0, 0.35, 0.65, 0.35), "Middle": (0.0, 0.75, 1.15, 0.6), "Ring": (0.0, 0.9, 1.3, 0.7), "Pinky": (0.0, 1.0, 1.35, 0.75), "Thumb": (0.0, 0.2, 0.2, 0.2)}, elbow=(0.27, -0.120, 0.130)),
+    # his fist on the AKM's bolt handle: it lies in the crook of his first finger, under
+    # his thumb, the rest shut below it, his arm straight behind to haul on it
+    "akm bolt": dict(side=RIGHT, on=["akm/bolt", "akm/body"], along=(-0.28, 0.16, -0.95), back=(0.90, 0.38, -0.20), knuckle=(0.066, 0.097, -0.138), settle=False, keep=("Index",),
+        tips={"Thumb": (0.032, 0.110, -0.116)}, least=0.7,
+        bend={"Index": (0.0, 1.10, 1.45, 0.75), "Middle": (0.0, 1.15, 1.5, 0.8), "Ring": (0.0, 1.2, 1.55, 0.8), "Pinky": (0.0, 1.25, 1.55, 0.8), "Thumb": (0.0, 0.5, 0.5, 0.3)}, elbow=(0.20, -0.170, 0.300)),
+    # the flat of his hand on the M4's bolt catch, its fingers up over the receiver
+    "m4 slap": dict(side=LEFT, on=["m4/body"], along=(-0.10, 0.34, -0.93), back=(0.98, 0.12, -0.08), at=(0.056, 0.084, -0.020), free=(1, 2, 2), swing=0.10, keep=("Thumb",),
+        palm=((0.02, 0.10), (-0.03, 0.045)), bend={"Index": (0.05, 0.05, 0.15, 0.1), "Middle": (0.0, 0.08, 0.18, 0.1), "Ring": (-0.05, 0.1, 0.2, 0.12), "Pinky": (-0.1, 0.12, 0.22, 0.14), "Thumb": (-0.25, 0.0, 0.1, 0.05)},
+        elbow=(0.24, -0.220, 0.200)),
     # the shotgun: its grip, its fore-end (a hand under it, to haul it back and
     # throw it forward), and a shell pinched along his first two fingers, his
     # thumb on its base to push it home
@@ -325,11 +330,14 @@ def fit(name, spec, rifles, glove):
         all_ = all_ * np.array((-1.0, 1.0, 1.0))
         all_ = all_.reshape(-1, 3, 3)[:, ::-1].reshape(-1, 3)
     thing = Thing(all_)
-    hand = (frame(spec["along"], spec["back"]), np.array(spec["at"], dtype=float))
+    hand = (frame(spec["along"], spec["back"]), np.array(spec.get("at", (0.0, 0.0, 0.0)), dtype=float))
     if "through" in spec:
         # (put so that the last joint of his first finger is in a ring's middle)
         joints, _ = laid("Index", spec["bend"]["Index"])
         hand = (hand[0], np.array(spec["through"]) - hand[0] @ (joints[2] * 0.7 + joints[3] * 0.3))
+    if "knuckle" in spec:
+        # (put by the knuckle of his first finger)
+        hand = (hand[0], np.array(spec["knuckle"]) - hand[0] @ JOINTS["Index"][0])
     if spec.get("settle", True):
         hand = settle(hand, thing, glove.palm(*spec["palm"]), free=spec.get("free", (1, 1, 1)), swing=spec.get("swing", 0.12))
     bends = {}
