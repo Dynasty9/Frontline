@@ -9,12 +9,9 @@ poster = "fire.jpg"
 caption = "A hedge and dry grass burning at dusk, with ash lying where the fire has passed."
 +++
 
-- **No two fires alike.** Every flame is its own piece of filmed fire, with depth to it, in grass, hedges, trees, crates,
-  wrecks and buildings. Small ones flare up, last a moment and die away.
+- **No two fires alike.** Every flame is its own piece of filmed fire, in grass, hedges, trees, crates, wrecks and buildings.
 - **Grass fires creep.** They burn tall where the grass is thick and are small licks where it is thin, along the ragged edge
-  of the burnt ground, joined by a low line of fire.
-- **Houses burn from inside.** You see the room on fire behind the window, flames come out of it, and soot blackens the wall
-  above. A burnt-out window stays black.
+  of the burnt ground.
 - **Burnt ground.** It burns in ragged, uneven patches. Grass and fuel fires used to leave a black star of spikes, cut off
   along a clean line on the downwind side.
 - **Ash.** It falls in flakes round big fires near you, and lies in grey drifts where a fire has burnt out.
