@@ -57,7 +57,15 @@ static func material() -> ShaderMaterial:
 		_material.shader = load("res://scripts/shaders/vfx/smoke_column.gdshader")
 		_material.set_shader_parameter(&"noise_tex", VolumetricClouds.noise()[0])
 		_material.set_shader_parameter(&"wind", Fires.WIND)
+		film(UnitSilhouette.filmed)
 	return _material
+
+
+## Whether a film has the picture: then the smoke is searched closely enough to
+## hold up to being looked at (smoke_column.gdshader's `filmed`).
+static func film(on: bool) -> void:
+	if _material != null:
+		_material.set_shader_parameter(&"filmed", 1.0 if on else 0.0)
 
 
 func _init(kind := 0, broad := 1.0) -> void:

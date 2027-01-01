@@ -4314,6 +4314,8 @@ func _make_model_step(view_camera: Camera3D) -> bool:
 	if _making == null:
 		_begin_model()
 	var whole := _making.step()
+	while world.soldier_view.hurry and not whole:
+		whole = _making.step()
 	world.soldier_view.made_model(Time.get_ticks_usec() - started, whole)
 	if whole:
 		_model_made()

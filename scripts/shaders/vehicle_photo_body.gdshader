@@ -127,9 +127,7 @@ void fragment() {
 	}
 	if (OUTPUT_IS_SRGB) { col = mix(col * 12.92, 1.055 * pow(max(col, vec3(0.0)), vec3(1.0 / 2.4)) - 0.055, step(vec3(0.0031308), col)); }
 	ALBEDO = col;
-	// (no glossier than this: the glass is a few flat panes' worth of triangles,
-	// and a mirror on one threw the whole of a flare back as a white shard)
-	ROUGHNESS = max(rough, 0.24);
+	ROUGHNESS = rough;
 	SPECULAR = 0.45;
 	// CLOUD_FRAGMENT cloud_sun(wpos)
 }

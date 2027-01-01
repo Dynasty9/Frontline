@@ -122,6 +122,8 @@ func _process(scaled: float) -> void:
 				_cut()
 		if playing:
 			_place(dt)
+	if _blind == 1:
+		_hurry_men(false)
 	_blind = maxi(_blind - 1, 0)
 	_cover.visible = _blind > 0 or (playing and _i == 0 and _age < SETTLE)
 	_art.visible = playing or _dark > 0.0 or _seated()
@@ -138,6 +140,7 @@ func _process(scaled: float) -> void:
 func _cut() -> void:
 	_blind = 2
 	_cover.visible = true
+	_hurry_men(true)
 	if _ride != null:
 		_ride.queue_free()
 		_ride = null
@@ -149,6 +152,14 @@ func _cut() -> void:
 		world.atmo.cut()
 	if world.fx and world.fx.vfx:
 		world.fx.vfx.fire_views.catch_up()
+
+
+## While the picture is dark between two shots, the men standing where the next
+## one looks are made in full, however long the frame: made a step at a time as
+## in play, those nearest the lens stood as plain grey figures until theirs came.
+func _hurry_men(on: bool) -> void:
+	if world.soldier_view != null:
+		world.soldier_view.hurry = on
 
 
 func _seated() -> bool:

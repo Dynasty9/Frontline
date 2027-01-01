@@ -486,8 +486,9 @@ func _after_dark(d: MissionDirector) -> void:
 	var crash := MogadishuMap.CRASH
 	_tyres(d, MogadishuMap.TYRES["night"])
 	if d.world.fires:
-		# (spilt fuel catches again beside her, or she's only a shape in the dark)
-		d.world.fires.start_patch(MogadishuMap.CRASH + Vector3(2.0, 0, 1.5), 0.45, 220.0, NO_SPREAD, 0.7)
+		# (spilt fuel catches again before her nose, clear of the men round her and on
+		# the side the film looks from, or she's only a shape in the dark)
+		d.world.fires.start_patch(MogadishuMap.CRASH + Vector3(5.0, 0, -0.4), 0.45, 220.0, NO_SPREAD, 0.7)
 	_new_birds(d)
 	d.world.rules._launch("illum", d.side, crash + Vector3(6, 0, -34), Vector3.RIGHT)
 	_from(d, "fighter_cell", crash + Vector3(-17.5, 0, -66), crash)

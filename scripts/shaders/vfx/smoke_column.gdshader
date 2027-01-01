@@ -14,6 +14,7 @@ uniform vec3 sun_col : source_color = vec3(1.0, 0.95, 0.85);
 uniform float sun_energy = 1.5;
 uniform vec3 amb_col : source_color = vec3(0.5, 0.55, 0.62);
 uniform float amb_energy = 0.6;
+uniform float filmed = 0.0; // 1 while a film has the picture
 uniform float browned = 1.0; // how brown the sky shows through it thin: less under a pale sky
 uniform vec3 wind = vec3(0.92, 0.0, 0.38);
 // The way it goes: x how high it stands, y how broad it leaves the fire, z how
@@ -121,6 +122,11 @@ void vertex() {
 	v_steps = vec2(mix(0.6, 0.44, smoothstep(20.0, 90.0, pixels)), mix(24.0, 34.0, smoothstep(20.0, 90.0, pixels)));
 	// (filling the picture, each step showed as a contour line across the smoke)
 	v_steps = mix(v_steps, vec2(0.25, 60.0), smoothstep(140.0, 420.0, pixels));
+	// (and a whole step through black smoke takes most of what is behind it, so a
+	// wisp at its edge was all there or not at all, by whether a step fell in it.
+	// A film looks at it long enough to see the torn outlines that made, and has
+	// the time to look closer than play does.)
+	v_steps = mix(v_steps, vec2(0.1, 200.0), filmed * smoothstep(50.0, 110.0, pixels));
 	v_near = smoothstep(150.0, 90.0, away);
 	v_lamp = vec4(0.0, 0.0, 0.0, 1.0);
 	v_lamp_col = vec3(0.0);
@@ -164,6 +170,7 @@ void fragment() {
 	bool started = false;
 	float short = 0.0; // and how far on from there this one is
 	float before = 0.0; // how thick it was a step nearer the eye
+	float went = 0.0; // and how long that step was
 	for (int i = 0; i < count && t < until; i++) {
 		vec3 p = eye + ray * t;
 		float h = max(p.y, 0.0);
@@ -239,7 +246,7 @@ void fragment() {
 			float thick = young.a * mix(1.0, old.a, sqrt(u)) * 5.0 / r;
 			// (the mean of this step and the last: where black smoke begins between
 			// two of them, whole steps came out as grain along its outline)
-			float gone = 1.0 - exp(-0.5 * (d + before) * thick * min(stride, until - t + stride));
+			float gone = 1.0 - exp(-0.5 * (d + before) * thick * went);
 			// The sun through what lies between: the body of it, then the billow
 			// this is in, which gives each a lit side and a dark one. Only what the
 			// eye still sees well is worth that second look; for the rest, how deep
@@ -274,13 +281,17 @@ void fragment() {
 			color += through * gone * light;
 			through *= 1.0 - gone;
 			if (through < 0.03) {
-				through = 0.0;
 				break;
 			}
 		}
 		before = d;
-		t += stride;
+		// (the last ends on what is solid)
+		went = min(stride, max(until - t - 0.002, 0.001));
+		t += went;
 	}
+	// (the little still seen through it where it stopped looking, taken off all of
+	// it evenly: dropped only there, a bright sky showed the line where it was)
+	through = max(through - 0.03, 0.0) / 0.97;
 	vec4 found = vec4(color, 1.0 - through);
 	found += (0.5 - float(corner.x)) * DDX(found);
 	found += (0.5 - float(corner.y)) * DDY(found);

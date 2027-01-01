@@ -160,6 +160,11 @@ static func _materials() -> void:
 		glass_far.albedo_color = Color(0.065, 0.082, 0.074)
 		glass_far.roughness = 0.06
 		glass_far.cull_mode = BaseMaterial3D.CULL_DISABLED
+	# (in the 1993 city the eye is wide open at night, and a pane is one or two
+	# flat triangles: the moon caught square in one filled it dead white for a
+	# single frame. There it keeps the sky's sheen without a lamp's glint.)
+	glass_near.specular_mode = BaseMaterial3D.SPECULAR_DISABLED if Mats.coral else BaseMaterial3D.SPECULAR_SCHLICK_GGX
+	glass_far.specular_mode = glass_near.specular_mode
 
 
 ## Seat origin is the cushion centre; dimensions are width, back height, depth.
