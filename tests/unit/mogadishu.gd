@@ -93,3 +93,25 @@ func test_every_letter_on_its_signs_can_be_drawn() -> void:
 	for text: String in BuildingCoastTown.SIGNS + ["HOTEL"]:
 		for ch: String in text.replace(" ", ""):
 			check(not (BuildingFittings._stencil_glyph(ch)[1] as Array).is_empty(), "%s in %s has a shape" % [ch, text])
+
+
+func test_loose_brick_lies_on_the_ground_not_on_the_box_round_her() -> void:
+	var st := Structure.new()
+	st.skind = StructureKind.WRECK
+	st.size = Vector3(3, 3, 14)
+	st.tilt = Vector2(-0.02, 1.2)
+	StructureParts.wreck(st)
+	eq(st.parts.size(), 1, "on her side she's one low box")
+	var phys := PhysicsFx.new(null)
+	add_child(phys)
+	phys._launch(Vector3(0, 5, 0), Vector3.ONE * 0.3, Color.GRAY, Vector3.ZERO, 20.0, -1)
+	var piece: RigidBody3D = phys._chunks[0][0]
+	piece.freeze = true
+	var box := PhysicsServer3D.body_create()
+	phys.hulk_down(box)
+	check(not piece.freeze, "a piece already lying on it was left in the air")
+	phys.hulk_gone(box)
+	check(phys._hulks.is_empty(), "a cleared wreck is still listed")
+	PhysicsServer3D.free_rid(box)
+	phys.free()
+	st.free()

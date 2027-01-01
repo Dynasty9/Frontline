@@ -698,7 +698,7 @@ func _finish(d: MissionDirector) -> void:
 	# (headed out along National Street, with a team at its back waiting to climb in)
 	var carrier := d.vehicle("condor", _walk(d, end + Vector3(4, 0, -3)), Defs.yaw_of(Vector3.RIGHT), d.side, d.ai_owner(d.side))
 	carrier.keep_aboard = true  # (standing still, it would let them straight out again)
-	var mounting := d.squad("mech_team", _walk(d, end + Vector3(-7.5, 0, 2.5)))
+	var mounting := d.squad("mech_team", _walk(d, end + Vector3(-7.5, 0, -3)))  # (in line with its back door)
 	# (whatever is still on the way down waits on Hawlwadig Road: driving through,
 	# it hid the last of them in its dust)
 	for again: int in 8:

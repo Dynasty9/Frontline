@@ -3,7 +3,7 @@
 		// (a stronger lift for the darkest cloth, so black kit becomes a dark
 		// grey and an olive or a tan only a little lighter: his own colours,
 		// lighter, never a glow)
-		float m_far = smoothstep(25.0, 75.0, length(VERTEX)) * man_lift;
+		float m_far = smoothstep(25.0, 75.0, length(VERTEX)) * man_lift * unit_marks;
 		vec3 m_up = ALBEDO * 1.7 + vec3(0.012);
 		ALBEDO = mix(ALBEDO, min(m_up, max(ALBEDO, vec3(0.35))), m_far);
 		if (man_key.r >= 0.0) {

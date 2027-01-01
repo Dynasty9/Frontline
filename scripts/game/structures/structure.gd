@@ -601,13 +601,22 @@ func _inside_any_part(wp: Vector3) -> bool:
 	return false
 
 
+## A wreck on its side, whose box loose brick isn't to rest on (PhysicsFx.hulk_down).
+func _holds_no_brick() -> bool:
+	return skind == StructureKind.WRECK and absf(tilt.y) > StructureParts.ON_ITS_SIDE and body.is_valid() and world != null and world.phys != null
+
+
 func _make_body() -> void:
 	if not body.is_valid():
 		body = StructureBody.make(self)
+		if _holds_no_brick():
+			world.phys.hulk_down(body)
 
 
 func _drop_body() -> void:
 	if body.is_valid():
+		if _holds_no_brick():
+			world.phys.hulk_gone(body)
 		StructureBody.free_body(body)
 		body = RID()
 

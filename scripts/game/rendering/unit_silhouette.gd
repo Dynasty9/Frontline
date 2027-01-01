@@ -122,7 +122,14 @@ const HIDDEN_REACH := 24.0
 ## man drawn as a shape, in the open too (the worst case, for measuring).
 static var enabled := OS.get_environment("FL_DEBUG_SILHOUETTE") != "0"
 static var everyone := OS.get_environment("FL_DEBUG_SILHOUETTE") == "all"
-static var filmed := false  # a mission's film has the picture (MissionScene): the shapes are for whoever is giving orders
+## A mission's film has the picture (MissionScene): the shapes are for whoever is
+## giving orders, and so is each side's colour on its men from afar (Mats.MAN_KEYS:
+## down a long lens at dawn, a squad glowed pale blue).
+static var filmed := false:
+	set(value):
+		if value != filmed:
+			RenderingServer.global_shader_parameter_set(&"unit_marks", 0.0 if value else 1.0)
+		filmed = value
 static var _shader: Shader
 static var _mats := {}
 static var _ground_tex: Texture2D
