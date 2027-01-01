@@ -3,9 +3,11 @@
 
 Godot's shader baker compiles the shaders of materials saved as files, and the
 game makes most of its own in code. So before an export this plays a few short
-battles without drawing them, which between them cover the countries, the
-weather, the map sizes and the graphics presets, and saves one material for
-each different shader (scripts/test/shader_book.gd). Import the project again afterwards.
+battles without drawing them, started as a player starts one (a battle only
+watched has no barracks). Between them they cover the countries, the weather,
+the map sizes and the graphics presets, and they save one material for each
+different shader (scripts/test/shader_book.gd). Import the project again
+afterwards.
 
     python3 tools/shader_book.py [--godot PATH] [--jobs N]
 """
@@ -21,18 +23,18 @@ import tempfile
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 BOOK = ROOT / "assets" / "shader_book"
 BATTLES = [
-    ["--map-size=1024", "--seed=3", "--biome=valley", "--mood=day", "--preset=cinematic"],
-    ["--map-size=2048", "--seed=3", "--biome=marsh", "--mood=rain", "--preset=high"],
-    ["--map-size=3072", "--seed=3", "--biome=desert", "--mood=sandstorm", "--preset=medium"],
-    ["--map-size=1024", "--seed=7", "--biome=steppe", "--mood=snow", "--preset=low"],
-    ["--map-size=2048", "--seed=7", "--biome=forest", "--mood=rain_night", "--preset=ultra"],
+    ["--map-size=1024", "--seed=3", "--biome=valley", "--mood=day", "--preset=cinematic", "--team=0"],
+    ["--map-size=2048", "--seed=3", "--biome=marsh", "--mood=rain", "--preset=high", "--team=1"],
+    ["--map-size=3072", "--seed=3", "--biome=desert", "--mood=sandstorm", "--preset=medium", "--team=0"],
+    ["--map-size=1024", "--seed=7", "--biome=steppe", "--mood=snow", "--preset=low", "--team=1"],
+    ["--map-size=2048", "--seed=7", "--biome=forest", "--mood=rain_night", "--preset=ultra", "--team=0"],
 ]
 TIMEOUT = 420
 
 
 def play(godot: str, battle: list[str], folder: pathlib.Path) -> int:
     command = [godot, "--path", str(ROOT), "--rendering-driver", "dummy", "--audio-driver", "Dummy",
-               "--resolution", "320x180", "--", "--aivai", *battle, f"--shader-book={folder}",
+               "--resolution", "320x180", "--", "--aivai", "--local-server", *battle, f"--shader-book={folder}",
                "--shader-book-at=4", "--quit-after=6"]
     if sys.platform.startswith("linux") and not os.environ.get("DISPLAY"):
         command = ["xvfb-run", "-a", *command]
