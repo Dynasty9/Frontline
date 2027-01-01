@@ -78,7 +78,7 @@ static func choose(length: float, rng: RandomNumberGenerator) -> Dictionary:
 		kind = &"desk"
 		w = 1.0
 		d = 0.55
-	return {"kind": kind, "x": slide * maxf(0.0, room - w) * 0.5, "w": w, "d": d, "furniture": wood}
+	return {"kind": kind, "x": slide * maxf(0.0, room - w) * 0.5, "w": w, "d": d, "wood": wood}
 
 
 ## A wardrobe: its body on a plinth under a cornice, two doors with their

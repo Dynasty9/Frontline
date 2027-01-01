@@ -78,3 +78,14 @@ func test_he_stops_at_it_and_slides_along_it() -> void:
 	for i in 30:
 		p += RoomStands.past(p, Vector3(0.1, 0, 0), at, reach)
 	check(p.x > 1.5, "stood in it, he can walk out (%.2f)" % p.x)
+
+
+## Every piece that can be picked is one that gets built.
+func test_every_piece_gets_built() -> void:
+	for i in 40:
+		var holder := Node3D.new()
+		var rng := RandomNumberGenerator.new()
+		rng.seed = i
+		BuildingInteriors.against_wall(BuildingKit.nodes(holder, rng), 3.2, rng)
+		check(holder.get_child_count() > 3, "piece %d stands there" % i)
+		holder.free()
