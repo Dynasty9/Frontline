@@ -4,4 +4,12 @@ Barracks window, commit 0e8e94d0e, Cinematic, 1600x900. window.webm is seconds 1
 python3 tools/launch.py film --timeout 1800 --engine=--write-movie --engine=build/fp/strideB.avi --engine=--fixed-fps --engine=60 -- --scenario=attack --scenario-barracks --seed=5 --play --drop=16,58 --nohud --pilot-view=Eyes "--pilot-track=at:0,throttle:0,aim:0/at:18,throttle:0,aim:0/at:18.01,throttle:1,aim:0/at:60,throttle:1,aim:0" --quit-after=24.4
 
 sha256
-e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  -
+458d36314fed977f4fea0941386c74969db5d0e751f6479a3c8f2b9ba11d9e2c  window-18.jpg
+f443a674412ab7864e0228b07ecd2339255e8bed6a8dfdf4f687af16bbaaa67e  window-19.jpg
+b93a2e425c3c6534990d68fac37d25aca121d3d4a52061d8855a38a641a18ed5  window-20.jpg
+2ee1d164fc26285d9ae06dc390f47b140ed4f4e39469ccff0db6691758529848  window-21.jpg
+f0f9fe393ed22db2da23d9dd77de18bd5e272dbcf36118347f25edfb1d8d0c08  window-22.jpg
+dfe265f001a5c9757ab18c8f8e47e1e446deacde517414d5af612811000e0423  window-23.9.jpg
+dad5ec0d6664a4f6ec20a87c30ee667df861aa091299a2cbd2d4bf6957707c7f  window-23.jpg
+dad5ec0d6664a4f6ec20a87c30ee667df861aa091299a2cbd2d4bf6957707c7f  window.jpg
+ee6ce1a8cfd09c4038175246fc8881a9d108c1e80b230a8934ae4d44e3f23b26  window.webm
