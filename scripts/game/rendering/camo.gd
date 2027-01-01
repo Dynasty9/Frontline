@@ -491,7 +491,7 @@ static func sleeve_material(pattern: String, plain: Color, shade: Texture2D, nor
 		return _sleeves[key]
 	if _sleeve_shader == null:
 		_sleeve_shader = Shader.new()
-		_sleeve_shader.code = Mats.code(LightProbes.inject(SLEEVE_SHADER.replace("// CAMO", _printed_near())))
+		_sleeve_shader.code = Mats.code(NearLight.lit(SLEEVE_SHADER.replace("// CAMO", _printed_near())))
 	var m := ShaderMaterial.new()
 	m.shader = _sleeve_shader
 	m.set_shader_parameter("shade_tex", shade)
@@ -503,5 +503,6 @@ static func sleeve_material(pattern: String, plain: Color, shade: Texture2D, nor
 		var p := cloth_preset(pattern)
 		for k: String in ["camo_style", "col_a", "col_b", "col_c", "col_d", "camo_e", "camo_mean", "camo_stretch", "scale"]:
 			m.set_shader_parameter(k, p[k])
+	NearLight.follow(m)
 	_sleeves[key] = m
 	return m

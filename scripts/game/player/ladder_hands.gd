@@ -40,8 +40,7 @@ static func make(team: int, look: SkinnedRifleman = null) -> LadderHands:
 		var flat := FirstPersonArms.hold("open")  # (the left hand's)
 		h._holds.append(fist.mirrored() if left else fist)
 		h._open.append(flat if left else flat.mirrored())
-	for m in h.find_children("*", "MeshInstance3D", true, false):
-		(m as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	NearLight.take(h)
 	h.visible = false
 	return h
 

@@ -3766,7 +3766,9 @@ paratroopers', `paradrop.gd`).
 - **Walls.** The map's squares are too coarse for a man seen from inside his own head, so the walls themselves stop him
   0.46 m off and he slides along them (`CommanderBody.beside_walls`, his player's man only). So does what stands in a room: wardrobes, settees, tables, a
   shop's shelving and counter (`RoomStands`, worked out from the house alone, so a host that draws nothing agrees). Within
-  12 m of a house its windows show the real room and who's in it, not the painted one (`LightProbes.light_rooms`). With no room to hold his
+  12 m of a house its windows show the real room and who's in it, not the painted one (`LightProbes.light_rooms`).
+  His hands and weapon take their sky light from the probes, never from the engine's bounced light (`NearLight`), so
+  they don't go black beside a wall. With no room to hold his
   weapon out he draws it in, muzzle up; firing or aiming he levels it and draws it straight back (`CommanderHands.cramped`).
 - **His free hand talks.** Marking a spot throws a finger out at it, and opening the supplies puts two fingers to his
   headset (`HandSignal`), when that hand isn't needed: not aiming, sprinting, firing or reloading, any of which ends it.

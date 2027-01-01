@@ -100,8 +100,7 @@ func _build(team: int, look: SkinnedRifleman) -> void:
 	_ring = FirstPersonArms.hold(_kind + " ring")
 	_open = FirstPersonArms.hold("open").mirrored()
 	_open_right = FirstPersonArms.hold("open")
-	for m in thing.find_children("*", "MeshInstance3D", true, false):
-		(m as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	NearLight.take(thing)
 	visible = false
 
 

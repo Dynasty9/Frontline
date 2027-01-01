@@ -166,8 +166,7 @@ func _build(team: int, look: SkinnedRifleman, modelled: bool) -> void:
 		var glove := Color(0.16, 0.15, 0.13) if team == 0 else Color(0.22, 0.19, 0.15)
 		_hand(Vector3(0.0, -0.085, 0.065), Vector3(0.13, -0.27, 0.36), sleeve, glove)
 		_hand(Vector3(-0.012, -0.035, fore), Vector3(-0.2, -0.22, 0.02), sleeve, glove)
-	for m in rig.find_children("*", "MeshInstance3D", true, false):
-		(m as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	NearLight.take(rig)
 	# what comes out of it at each round: flame, smoke and the empty case
 	flash = MuzzleBlast.new()
 	flash.position = muzzle

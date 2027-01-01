@@ -2023,6 +2023,9 @@ func _ease_room(dt: float) -> void:
 		var cam := get_viewport().get_camera_3d()
 		var was := _roofed
 		_roofed = cam != null and FogView.in_person(world) and in_room(world, cam.global_position)
+		if sun != null:
+			var high := maxf(sun.global_basis.z.y, 0.0) * sun.light_energy * (1.0 if sun.visible else 0.0)
+			NearLight.tick(weights, env.ambient_light_energy, _vc_on, sun.light_color.srgb_to_linear() * high)
 		if cam != null:
 			var at := cam.global_position
 			LightProbes.light_rooms(world, at, FogView.in_person(world))

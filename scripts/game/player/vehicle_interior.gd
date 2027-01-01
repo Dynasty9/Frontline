@@ -354,6 +354,7 @@ func _arms(team: int, look: SkinnedRifleman) -> void:
 	for one: FirstPersonArms.Hold in [right, fist.mirrored()]:
 		var arm := FirstPersonArms.make("tactical" if team == 0 else "work", one != right, look)
 		arm.take(one)
+		NearLight.take(arm)
 		add_child(arm)
 		hands.append(arm)
 		_fists.append(one.at)

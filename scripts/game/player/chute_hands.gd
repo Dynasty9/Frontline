@@ -77,8 +77,7 @@ func _build(team: int, look: SkinnedRifleman) -> void:
 			strap.mesh = _strap((RISER[0] + off) * over, (RISER[1] + off) * over, (RISER[2] + off * 0.3) * over)
 			strap.material_override = web
 			_risers.add_child(strap)
-	for m in find_children("*", "MeshInstance3D", true, false):
-		(m as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	NearLight.take(self)
 	visible = false
 
 

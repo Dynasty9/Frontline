@@ -18,6 +18,7 @@ caption = "A sprint with the M4 up across the chest, down into a slide, and up t
 - **Walls are solid.** You can't push your face through a wall any more, and up against one your weapon comes in, muzzle up.
 - **So is the furniture.** You walk round the wardrobe, the table and the shop counter, not through them.
 - **See in, see out.** Close to a house, its windows show the real room and whoever is waiting in it. From inside you see the street.
+- **Your rifle in the right light.** Your hands and weapon dim in a room and brighten as you step out. They no longer turn black in the shade beside a house.
 - **Shops and churches sorted out.** Shops no longer have pews in them, nor churches a grocer's shelves.
 - **See the shotgun racked.** It swings across you as you haul the pump, and the red shell tumbles out whole.
 - **Load an empty shotgun in plain sight.** You lay it over, drop the first shell in at the open port, and slam the pump on it.
