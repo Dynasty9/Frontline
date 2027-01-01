@@ -1,0 +1,52 @@
+Windows, room, trench, compass and the shut door at 58d743e81; before is 91a6a8185. Cinematic 1600x900, 0 script or shader errors.
+window-walk-sheet: every 0.24 s from 18.64 s. window-dissolve-close: 21.04 21.36 21.60 21.84 s. shut-door-walk-sheet: every 0.1 s from 19.5 s. door-out-sheet: 12 a second from 28.8 s.
+GPU ms a frame, before -> after: room 22.00 -> 21.96, trench 22.36 -> 22.25, 2 m from the window 22.67 -> 22.67. Outside the door, after only: 23.04.
+Brightness, same boxes as in windows/ (win1 is 91a6a8185, tank1 is 58d743e81):
+win1 28.4 body 59.5 sleeve 85.0
+win1 29.0 body 65.4 sleeve 82.6
+win1 29.3 body 53.4 sleeve 58.1
+win1 29.45 body 17.5 sleeve 27.4
+win1 29.55 body 17.4 sleeve 27.3
+win1 29.7 body 20.6 sleeve 33.4
+win1 29.95 body 29.9 sleeve 44.0
+win1 30.2 body 32.4 sleeve 47.7
+win1 30.8 body 68.3 sleeve 58.0
+win1 32.5 body 73.1 sleeve 69.4
+tank1 28.4 body 48.7 sleeve 81.9
+tank1 29.0 body 56.9 sleeve 79.8
+tank1 29.3 body 48.0 sleeve 56.1
+tank1 29.45 body 12.6 sleeve 25.9
+tank1 29.55 body 12.1 sleeve 25.8
+tank1 29.7 body 15.3 sleeve 32.3
+tank1 29.95 body 28.5 sleeve 43.9
+tank1 30.2 body 30.8 sleeve 47.5
+tank1 30.8 body 68.2 sleeve 58.0
+tank1 32.5 body 73.1 sleeve 69.4
+
+python3 tools/launch.py film --timeout 900 -- --scenario=town --mood=golden --static --play --team=0 --seed=3 --drop-after=0.2 --pilot-view=Eyes --nohud --set=edge_pan:false --drop=-10\,-7.27 --pilot-hold=aim:1.47\,pitch:0 --screenshot=r3-tank1/win2m.png --shot-at=18 --shots=2 --shot-every=1 --quit-after=21
+
+python3 tools/launch.py film --timeout 900 -- --scenario=town --mood=golden --static --play --team=0 --seed=3 --drop-after=0.2 --pilot-view=Eyes --nohud --set=edge_pan:false --drop=-2\,-7.27 --pilot-hold=aim:1.57\,pitch:0 --screenshot=r3-tank1/win10m.png --shot-at=18 --shots=2 --shot-every=1 --quit-after=21
+
+python3 tools/launch.py film --timeout 900 -- --scenario=town --mood=golden --static --play --team=0 --seed=3 --drop-after=0.2 --pilot-view=Eyes --nohud --set=edge_pan:false --drop=2\,-7.27 --pilot-hold=aim:1.57\,pitch:0 --screenshot=r3-tank1/win14m.png --shot-at=18 --shots=2 --shot-every=1 --quit-after=21
+
+python3 tools/launch.py film --timeout 900 -- --scenario=town --mood=golden --static --play --team=0 --seed=3 --drop-after=0.2 --pilot-view=Eyes --nohud --set=edge_pan:false --drop=6\,-7.27 --pilot-track=at:1\,aim:1.57\,pitch:0\,throttle:0/at:17.5\,aim:1.57\,pitch:0\,throttle:0/at:17.8\,aim:1.57\,pitch:0\,throttle:0.8/at:23\,aim:1.57\,pitch:0\,throttle:0.8/at:23.3\,aim:1.57\,pitch:0\,throttle:0 --screenshot=r3-tank1/winwalk.png --shot-at=18 --shots=70 --shot-every=0.08 --quit-after=25
+
+python3 tools/launch.py film --timeout 900 -- --scenario=town --mood=golden --static --play --team=0 --seed=3 --drop-after=0.2 --pilot-view=Eyes --nohud --set=edge_pan:false --drop=-13.3\,-18.5 --pilot-track=at:1\,aim:3.14\,pitch:0\,throttle:0/at:18.6\,aim:3.14\,pitch:0\,throttle:0/at:19\,aim:3.14\,pitch:0\,throttle:0.8/at:23.2\,aim:3.14\,pitch:0\,throttle:0.8/at:23.6\,aim:2.9\,pitch:0\,throttle:0/at:24.8\,aim:1.57\,pitch:0\,throttle:0/at:60\,aim:1.57\,pitch:0\,throttle:0 --screenshot=r3-tank1/roomview.png --shot-at=27 --shots=1 --shot-every=1 --quit-after=29
+
+python3 tools/launch.py film --timeout 900 -- --scenario=town --mood=golden --static --play --team=0 --seed=3 --drop-after=0.2 --pilot-view=Eyes --nohud --set=edge_pan:false --drop=-13.3\,-18.5 --pilot-track=at:1\,aim:3.14\,pitch:0\,throttle:0/at:18.6\,aim:3.14\,pitch:0\,throttle:0/at:19\,aim:3.14\,pitch:0\,throttle:0.8/at:23.2\,aim:3.14\,pitch:0\,throttle:0.8/at:23.6\,aim:2.9\,pitch:0\,throttle:0/at:24.8\,aim:2.1\,pitch:-0.25\,throttle:0/at:27\,aim:2.1\,pitch:-0.25\,throttle:0/at:28.5\,aim:0.9\,pitch:0\,throttle:0/at:31\,aim:0.9\,pitch:0\,throttle:0/at:32.5\,aim:0.5\,pitch:0\,throttle:0/at:36\,aim:0.5\,pitch:0\,throttle:0 --screenshot=r3-tank1/roomclose.png --shot-at=26.3 --shots=3 --shot-every=4 --quit-after=36
+
+python3 tools/launch.py film --timeout 900 -- --scenario=town --mood=golden --static --play --team=0 --seed=3 --drop-after=0.2 --pilot-view=Eyes --nohud --set=edge_pan:false --drop=-13.3\,-18.5 --pilot-track=at:1\,aim:3.14\,pitch:0\,throttle:0/at:18.6\,aim:3.14\,pitch:0\,throttle:0/at:19\,aim:3.14\,pitch:0\,throttle:0.8/at:23.2\,aim:3.14\,pitch:0\,throttle:0.8/at:23.6\,aim:2.9\,pitch:0\,throttle:0/at:24.8\,aim:1.57\,pitch:0\,throttle:0/at:60\,aim:1.57\,pitch:0\,throttle:0 --gpu-bench=r3-tank1/gpuroom2.json --gpu-bench-at=27 --gpu-bench-only=ssao
+
+python3 tools/launch.py film --timeout 900 -- --scenario=town --mood=golden --static --play --team=0 --seed=3 --drop-after=0.2 --pilot-view=Eyes --nohud --set=edge_pan:false --drop=-10\,-7.27 --pilot-hold=aim:1.47\,pitch:0 --gpu-bench=r3-tank1/gpuwin2m.json --gpu-bench-at=18 --gpu-bench-only=ssao
+
+python3 tools/launch.py film --timeout 900 -- --scenario=trenches --static --play --team=1 --seed=3 --drop-after=0.2 --pilot-view=Eyes --drop=8\,-28 --set=edge_pan:false --pilot-track=at:1\,aim:3.14\,pitch:0\,throttle:0\,strafe:0\,lift:0/at:18\,aim:3.14\,pitch:0\,throttle:0\,strafe:0\,lift:0/at:18.3\,aim:1.57\,pitch:0\,throttle:0\,strafe:0\,lift:0/at:22.5\,aim:1.57\,pitch:0\,throttle:0\,strafe:0\,lift:0/at:22.8\,aim:1.57\,pitch:-0.1\,throttle:0.6\,strafe:0\,lift:0/at:24.5\,aim:1.57\,pitch:-0.1\,throttle:0.6\,strafe:0\,lift:0/at:24.55\,aim:1.57\,pitch:-0.1\,throttle:0\,strafe:0\,lift:0/at:40\,aim:1.57\,pitch:-0.1\,throttle:0\,strafe:0\,lift:0 --gpu-bench=r3-tank1/gputrench.json --gpu-bench-at=27 --gpu-bench-only=ssao
+
+python3 tools/launch.py film --timeout 900 -- --scenario=town --mood=golden --static --play --team=0 --seed=3 --drop-after=0.2 --pilot-view=Eyes --drop=-13.3\,-18.5 --nohud --set=edge_pan:false --pilot-hold=aim:3.14\,pitch:0 --gpu-bench=r3-tank1/gpuout.json --gpu-bench-at=20 --gpu-bench-only=ssao
+
+python3 tools/launch.py film --timeout 900 -- --scenario=trenches --static --play --team=1 --seed=3 --drop-after=0.2 --pilot-view=Eyes --drop=8\,-28 --set=edge_pan:false --pilot-track=at:1\,aim:3.14\,pitch:0\,throttle:0\,strafe:0\,lift:0/at:18\,aim:3.14\,pitch:0\,throttle:0\,strafe:0\,lift:0/at:18.3\,aim:1.57\,pitch:0\,throttle:0\,strafe:0\,lift:0/at:22.5\,aim:1.57\,pitch:0\,throttle:0\,strafe:0\,lift:0/at:22.8\,aim:1.57\,pitch:-0.1\,throttle:0.6\,strafe:0\,lift:0/at:24.5\,aim:1.57\,pitch:-0.1\,throttle:0.6\,strafe:0\,lift:0/at:24.55\,aim:1.57\,pitch:-0.1\,throttle:0\,strafe:0\,lift:0/at:40\,aim:1.57\,pitch:-0.1\,throttle:0\,strafe:0\,lift:0 --screenshot=r3-tank1/trench.png --shot-at=26 --shots=2 --shot-every=1 --quit-after=29
+
+python3 tools/launch.py film --timeout 900 -- --scenario=attack --static --play --team=1 --seed=3 --drop-after=0.2 --pilot-view=Eyes --drop=6\,-42.3 --set=edge_pan:false --pilot-hold=aim:3.14\,pitch:0.35\,throttle:0\,lift:-0.5 --screenshot=r3-tank1/compass.png --shot-at=19 --shots=2 --shot-every=1 --quit-after=22
+
+python3 tools/launch.py film --scene=res://build/fp/dump/walk.tscn --timeout 900 -- --scenario=hidden --mood=golden --static --play --team=0 --seed=4 --drop-after=0.2 --drop=-3,-21.4 --nohud --pilot-view=Eyes --set=edge_pan:false --pilot-track=at:1,aim:1.57,pitch:0,throttle:0/at:17.5,aim:1.57,pitch:0,throttle:0/at:17.8,aim:1.57,pitch:0,throttle:0.8/at:23,aim:1.57,pitch:0,throttle:0.8/at:23.3,aim:1.57,pitch:0,throttle:0/at:24.5,aim:4.71,pitch:0,throttle:0/at:28,aim:4.71,pitch:0,throttle:0/at:28.3,aim:4.71,pitch:0,throttle:0.8/at:33,aim:4.71,pitch:0,throttle:0.8/at:33.3,aim:4.71,pitch:0,throttle:0 --screenshot=r3-tank1/door.png --shot-at=19 --shots=140 --shot-every=0.1 --quit-after=34.5
+
+python3 tools/launch.py film --timeout 1800 --engine=--write-movie --engine=build/fp/out-tank1.avi --engine=--fixed-fps --engine=60 -- --scenario=town --mood=golden --static --play --team=0 --seed=3 --drop-after=0.2 --drop=-13.3,-18.5 --nohud --pilot-view=Eyes "--set=edge_pan:false" "--pilot-track=at:1,aim:3.14,pitch:0,throttle:0/at:18.6,aim:3.14,pitch:0,throttle:0/at:19,aim:3.14,pitch:0,throttle:0.8/at:23.2,aim:3.14,pitch:0,throttle:0.8/at:23.6,aim:2.9,pitch:0,throttle:0/at:24.8,aim:1.75,pitch:0,throttle:0/at:25.5,aim:1.55,pitch:0,throttle:0/at:26.5,aim:1.2,pitch:0.6,throttle:0/at:27.3,aim:0.9,pitch:0.6,throttle:0/at:28.4,aim:0,pitch:0,throttle:0/at:28.8,aim:0,pitch:0,throttle:0.8/at:30.7,aim:0,pitch:0,throttle:0.8/at:31.1,aim:0,pitch:0,throttle:0/at:34,aim:0,pitch:0,throttle:0" --quit-after=33.6
