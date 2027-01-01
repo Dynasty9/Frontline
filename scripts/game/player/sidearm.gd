@@ -53,6 +53,13 @@ static func put(s: Soldier, out: bool) -> void:
 		s.model.draw_sidearm(out)
 
 
+## (host) His pistol out of his hand, if that's where it is: he's been given his own weapon back.
+static func put_by(s: Soldier) -> void:
+	if s.side_out:
+		put(s, false)
+		s.world.push_props(s, {"side": false})
+
+
 ## What he's born with in it.
 static func loaded() -> Vector2i:
 	var w: Dictionary = Defs.WEAPONS[KEY]
