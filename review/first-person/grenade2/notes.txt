@@ -1,0 +1,29 @@
+Grenades, commit 6defaac0b, Cinematic, 1600x900. grenade.webm joins 17.7-20.2 s of tap2, 17.7-23.2 s of held2 and 17.7-21.7 s of f12. Every-frame sheets: lever-to-release from 18.50 s, the two flight sheets from 18.86 s. handover-close: tap2, f12, held2 from top to bottom.
+GPU ms a frame: grenade in hand 23.72, M4 in hand on the same spot 24.85.
+
+[tap2]
+python3 tools/launch.py film --timeout 1800 --engine=--write-movie --engine=build/fp/tap2.avi --engine=--fixed-fps --engine=60 -- --scenario=hidden --static --mood=golden --play --team=0 --seed=3 --drop-after=0.2 --drop=24,-79 "--set=edge_pan:false" --pilot-view=Eyes "--pilot-track=at:1,aim:3.14,pitch:0.1/at:18,aim:3.14,pitch:0.1,smoke:1/at:18.1,aim:3.14,pitch:0.1/at:45,aim:3.14,pitch:0.1" --quit-after=25.5
+
+[held2]
+python3 tools/launch.py film --timeout 1800 --engine=--write-movie --engine=build/fp/held2.avi --engine=--fixed-fps --engine=60 -- --scenario=hidden --static --mood=golden --play --team=0 --seed=3 --drop-after=0.2 --drop=24,-79 "--set=edge_pan:false" --pilot-view=Eyes "--pilot-track=at:1,aim:3.14,pitch:0.1/at:18,aim:3.14,pitch:0.1,smoke:1/at:20.2,aim:3.14,pitch:0.1/at:45,aim:3.14,pitch:0.1" --quit-after=25.5
+
+[f12]
+python3 tools/launch.py film --timeout 1800 --engine=--write-movie --engine=build/fp/f12.avi --engine=--fixed-fps --engine=60 -- --scenario=hidden --static --mood=golden --play --team=1 --seed=3 --drop-after=0.2 --drop=-14,-45 "--set=edge_pan:false" --pilot-view=Eyes "--pilot-track=at:1,aim:3.14,pitch:0.1/at:18,aim:3.14,pitch:0.1,smoke:1/at:18.1,aim:3.14,pitch:0.1/at:45,aim:3.14,pitch:0.1" --quit-after=25.5
+
+[gpugrenade]
+python3 tools/launch.py film --timeout 900 -- --scenario=hidden --static --mood=golden --play --team=0 --seed=3 --drop-after=0.2 --drop=24\,-79 --pilot-view=Eyes --nohud --pilot-track=at:1\,aim:3.14\,pitch:0.1/at:18\,aim:3.14\,pitch:0.1\,smoke:1/at:45\,aim:3.14\,pitch:0.1\,smoke:1 --gpu-bench=r2-stride/gpugrenade.json --gpu-bench-at=19.2 --gpu-bench-only=ssao
+
+[gpum4]
+python3 tools/launch.py film --timeout 900 -- --scenario=hidden --static --mood=golden --play --team=0 --seed=3 --drop-after=0.2 --drop=24\,-79 --pilot-view=Eyes --nohud --pilot-track=at:1\,aim:3.14/at:45\,aim:3.14 --gpu-bench=r2-stride/gpum4.json --gpu-bench-at=20 --gpu-bench-only=ssao
+
+sha256
+40392702938a1018fc6c8bbe2bd6bb2a45b592b87783fee381199cbf44c7ecea  f1-ring.jpg
+bb2423550520beeea4aa17d75e5a6cddb6cca081608f650925cbab2030e4a6b4  flight-f1-every-frame.jpg
+3d640b8c4a5047e09cd252e548cf24d1727f1691120a8e9c4bec93395df908ae  flight-m67-every-frame.jpg
+df65f86db051e0d6f203b39f095c0a5274f4f49e0aa88064f29b5245d5b0d317  grenade.jpg
+10e5f69044d4ef88f6b47fe57c1ac3af0ae909ac5253ef47b00f45d330f18047  grenade.webm
+75cd4a9004d060cbec6b7883f12c1496d909ad710dbc890033990d238c082ba1  handover-close-every-frame.jpg
+320f42ec639a0c6baeac390e7cdbafe8e926e7aa162b46d5af3abed4091eb39b  held-cooking.jpg
+05b649f3c581c8d77a1f268fa64dfe8e78131d3530a27bb3ab8543209b18e45a  held-throw-sheet.jpg
+97c30b9f6ca803cf8e8661c89bf4272356f0ed02d6c02eac12cbe9d317f5747c  lever-to-release-every-frame.jpg
+9eb666ca1b088a6623896ae67df1f68d894d030cf7c5db15ac2c7f684e1cd86b  open-hand.jpg
