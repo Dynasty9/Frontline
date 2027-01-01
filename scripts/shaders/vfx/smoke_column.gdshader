@@ -14,6 +14,7 @@ uniform vec3 sun_col : source_color = vec3(1.0, 0.95, 0.85);
 uniform float sun_energy = 1.5;
 uniform vec3 amb_col : source_color = vec3(0.5, 0.55, 0.62);
 uniform float amb_energy = 0.6;
+uniform float browned = 1.0; // how brown the sky shows through it thin: less under a pale sky
 uniform vec3 wind = vec3(0.92, 0.0, 0.38);
 // The way it goes: x how high it stands, y how broad it leaves the fire, z how
 // much it broadens for each metre up, w how far the wind has it over at its top
@@ -56,7 +57,7 @@ vec3 outward(vec3 p) {
 }
 
 float girth(float h) {
-	return form.y * mix(0.75, 1.0, smoothstep(0.0, form.y * 1.5, h)) + form.z * h;
+	return form.y * mix(0.5, 1.0, smoothstep(0.0, form.y * 2.0, h)) + form.z * h;
 }
 
 // where its middle is at a height: bent over by the wind, and snaking a little
@@ -161,7 +162,6 @@ void fragment() {
 	// (thin smoke with the sun behind it glows; it throws light on ahead)
 	float glare = 0.85 + 1.6 * pow(ahead, 6.0);
 	bool started = false;
-	float outside = 0.0; // how far outside it the last place looked at was
 	float short = 0.0; // and how far on from there this one is
 	float before = 0.0; // how thick it was a step nearer the eye
 	for (int i = 0; i < count && t < until; i++) {
@@ -173,7 +173,6 @@ void fragment() {
 		if (gap > 0.0) {
 			// outside it: straight on to where it could begin
 			short = max(gap * 0.75, r * 0.15);
-			outside = gap;
 			t += short;
 			continue;
 		}
@@ -186,7 +185,22 @@ void fragment() {
 			started = true;
 			// (back to where the line came in: started from wherever the last leap
 			// landed, the leaps showed as rings across the smoke)
-			t += stride * turn - short * -gap / max(outside - gap, 1e-4);
+			// (and found closely, by halves: a guess from the two ends of the leap was
+			// out by more where the leap was long, and the smoke showed a hard edge
+			// wherever one line took a leap more than its neighbour)
+			float out_at = t - short;
+			float in_at = t;
+			for (int s = 0; s < 5 && short > 0.0; s++) {
+				float half_way = (out_at + in_at) * 0.5;
+				vec3 q = eye + ray * half_way;
+				float up = max(q.y, 0.0);
+				if (length(q.xz - middle(up)) > girth(up) * 1.35) {
+					out_at = half_way;
+				} else {
+					in_at = half_way;
+				}
+			}
+			t = in_at + stride * turn;
 			p = eye + ray * t;
 			h = max(p.y, 0.0);
 			r = girth(h);
@@ -218,8 +232,8 @@ void fragment() {
 		// of what is searched, which would cut it off)
 		// (it comes off the middle of its fire first, and raggedly: beginning at one
 		// height all across, it hung over the fire with a flat underside)
-		float risen = h - form.y * (0.8 * far2 * (1.0 - smoothstep(0.0, form.y * 4.0, h)) + 0.35 * billows(q, k));
-		float d = smoothstep(0.0, edge, body) * smoothstep(1.82, 1.1, far2) * smoothstep(0.0, form.y * 1.1 + 0.3, risen);
+		float risen = h - form.y * (0.35 * far2 * (1.0 - smoothstep(0.0, form.y * 4.0, h)) + 0.35 * billows(q, k));
+		float d = smoothstep(0.0, edge, body) * smoothstep(1.82, 1.1, far2) * smoothstep(0.0, form.y * 0.7 + 0.2, risen);
 		if (d > 0.01) {
 			// (the same soot in more and more air)
 			float thick = young.a * mix(1.0, old.a, sqrt(u)) * 5.0 / r;
@@ -283,6 +297,6 @@ void fragment() {
 	float sky_behind = smoothstep(-0.12, 0.12, ray.y);
 	ALBEDO = max(found.rgb, vec3(0.0)) / alpha + thin * (
 		mix(vec3(0.045, 0.04, 0.034), vec3(0.055, 0.043, 0.03), sky_behind) * sun_col * sun_energy
-		+ mix(vec3(0.075, 0.066, 0.056), vec3(0.48, 0.3, 0.1), sky_behind) * amb_col * amb_energy);
+		+ mix(vec3(0.075, 0.066, 0.056), mix(vec3(0.16, 0.14, 0.11), vec3(0.48, 0.3, 0.1), browned), sky_behind) * amb_col * amb_energy);
 	ALPHA = alpha;
 }

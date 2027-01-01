@@ -332,7 +332,7 @@ func _cine_tick(dt: float) -> void:
 	p[18] = atmo.env.tonemap_exposure
 	p[19] = dt
 	# film: halation, night vision (the eye's), sharpening
-	p[20] = 1.0
+	p[20] = glare  # (a speck that bright bled out into a square)
 	p[21] = atmo.by_mood(NIGHT_VISION, 0.0)
 	p[22] = 0.4
 	if OS.has_environment("FL_DEBUG_CINE_VIEW"):

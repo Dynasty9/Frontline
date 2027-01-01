@@ -679,7 +679,7 @@ func _walk_out(d: MissionDirector) -> void:
 		d.after(8.0 + i * 3.0, func() -> void:
 			if _live(v):
 				var way := _onward(MogadishuMap.WAY_OUT, (v as Vehicle).position)
-				way[way.size() - 1] = MogadishuMap.RENDEZVOUS + Vector3(12.0 + (i / 2) * 10.0, 0, -4.0 + (i % 2) * 7.0)
+				way[way.size() - 1] = MogadishuMap.RENDEZVOUS + Vector3(70.0 + (i / 2) * 10.0, 0, -4.0 + (i % 2) * 7.0)
 				_by_way_of(v as Vehicle, way, false))
 
 
@@ -698,12 +698,20 @@ func _finish(d: MissionDirector) -> void:
 	# (headed out along National Street, with a team at its back waiting to climb in)
 	var carrier := d.vehicle("condor", _walk(d, end + Vector3(4, 0, -3)), Defs.yaw_of(Vector3.RIGHT), d.side, d.ai_owner(d.side))
 	carrier.keep_aboard = true  # (standing still, it would let them straight out again)
-	var mounting := d.squad("mech_team", _walk(d, end + Vector3(-5, 0, -4)))
+	var mounting := d.squad("mech_team", _walk(d, end + Vector3(-7.5, 0, 2.5)))
+	# (whatever is still on the way down waits on Hawlwadig Road: driving through,
+	# it hid the last of them in its dust)
+	for again: int in 8:
+		d.after(6.5 + again, func() -> void:
+			for v: Variant in column + humvees:
+				if _live(v) and absf((v as Vehicle).position.x - end.x) < 20.0 and (v as Vehicle).position.z < end.z - 6.0:
+					_drives.erase((v as Vehicle).eid)
+					(v as Vehicle).order_stop())
 	# (time for them to be on their way, and seen as they are, before the camera's on them)
 	d.after(3.5, func() -> void:
 		scene(d, [
 			# from the crossing, looking back up the road as they come down it
-			{"at": Vector3(end.x + 1.6, 0, end.z - 25.0), "secs": 5.4, "up": 1.5, "fov": 27.0, "path": "-1,0,0,28,-1,0;5.4,-0.6,0,26,-1,0.03"},
+			{"at": Vector3(end.x + 2.7, 0, end.z - 25.0), "secs": 5.4, "up": 1.5, "fov": 27.0, "path": "0,0,0,28.7,-1,-0.218;5.4,0,0,27.4,-1,-0.2"},
 			# and from National Street, behind the carrier that's waiting: the last
 			# team climbs in, and it goes off into the sun
 			{"at": end, "secs": 8.4, "up": 1.9, "fov": 46.0, "path": "0,2,-2.5,17,-3,-1.45;8.4,4,-2.5,14.5,-3,-1.32"},

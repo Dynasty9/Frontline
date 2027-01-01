@@ -390,6 +390,9 @@ func apply_lighting() -> void:
 		Mats.set_shared(material, &"amb_col", amb)
 		Mats.set_shared(material, &"amb_energy", float(mood.ambient) * at.by_mood(SMOKE_SKY, 1.1))
 
+	if SmokeColumn.wanted():
+		# (under the pale haze of a coast, browned for a blue sky it came out olive)
+		Mats.set_shared(SmokeColumn.material(), &"browned", 0.0 if Mats.coral else 1.0)
 	fragment_light = sc * at.sun.light_energy * 0.45 + amb * float(mood.ambient) * 0.7
 	fire_light = at.by_mood(FIRE_LIGHT, 0.8)
 	if blasts:

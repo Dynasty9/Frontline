@@ -152,8 +152,8 @@ static func wreck(st: Structure) -> void:
 	if absf(st.tilt.y) > ON_ITS_SIDE:
 		# (no taller than the hull is wide, less what has gone into the ground:
 		# standing as tall as she flew, she held broken brick up in the air)
-		var tall := maxf(ws.x * absf(sin(st.tilt.y)) - float(st.wreck_finish.get("dug", 0.25)), 0.9)
-		st.parts = [part(Vector3(0, tall * 0.5, 0), Vector3(ws.x, tall, ws.z), Nav.SOLID, Nav.SOLID, true, true, Color(0.18, 0.17, 0.16))]
+		var tall := maxf(ws.x * 0.8 * absf(sin(st.tilt.y)) - float(st.wreck_finish.get("dug", 0.25)), 0.8)
+		st.parts = [part(Vector3(0, tall * 0.5, 0), Vector3(ws.x, tall, ws.z * 0.8), Nav.SOLID, Nav.SOLID, true, true, Color(0.18, 0.17, 0.16))]
 		return
 	st.parts = [
 		part(Vector3(0, ws.y * 0.375, 0), Vector3(ws.x, ws.y * 0.75, ws.z), Nav.SOLID, Nav.SOLID, true, true, Color(0.18, 0.17, 0.16)),
