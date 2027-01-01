@@ -29,6 +29,7 @@ const THROW_TAU := 0.45
 ## drawn, and how long it lies on the ground once he's out of it (s).
 const LINE := 6.2
 const CANOPY_R := 3.3
+const HIS_HARNESS := 0.7  # how long a man in a player's hands takes to get out of his (s)
 const LINGER := 24.0
 const SINKS_AWAY := 4.0  # and the last of that it takes to go down among the grass (s)
 
@@ -196,7 +197,8 @@ static func fall(s: Soldier, dt: float) -> void:
 			if s.life == Soldier.Life.ALIVE:
 				s.posture = Soldier.Post.STAND
 				s.next_cover_eval = 0.0
-				s.go_to(s.hold_pos, "slot", 1)
+				if s.ctl_peer == 0:  # (a man in a player's hands stays where he is till he's told)
+					s.go_to(s.hold_pos, "slot", 1)
 		return
 	s.chute += dt
 	if s.life == Soldier.Life.DEAD:
@@ -272,7 +274,8 @@ static func _touch_down(s: Soldier) -> void:
 		return  # shot on the way down: he lies where he fell
 	w.stat("para_landed")
 	s.posture = Soldier.Post.CROUCH
-	s.chute_cut = float(pd.harness)
+	# (a player's own man is out of it as his hands let go of the toggles)
+	s.chute_cut = float(pd.harness) if s.ctl_peer == 0 else HIS_HARNESS
 	if w.rng.randf() < risk:
 		# a bad landing: an ankle, a knee, a branch (it hurts him; it doesn't put him out of the fight)
 		var hurt := minf(w.rng.randf_range(12.0, 38.0), s.hp - 5.0)
@@ -401,6 +404,8 @@ class Canopy extends Node3D:
 	var _ph := 0.0
 	var _sink_from := Vector3.ZERO
 	var _heaped := false
+	var _heap_t := 0.0  # how long since it came down in a heap (s)
+	var _cords: MeshInstance3D
 	var _team := 0
 
 	static func make(s: Soldier) -> Canopy:
@@ -457,15 +462,21 @@ class Canopy extends Node3D:
 		var flat := clampf((at.y - floor_y) / Paradrop.LINE, 0.0, 1.0)
 		_hang.global_transform = Transform3D(Basis.IDENTITY, at)
 		_silk.position = Vector3.ZERO
-		if flat < 0.25 and not _heaped:
+		if flat < 0.12 and not _heaped:
 			_heap()
 		if _heaped:
 			# the last of its air goes out of it
-			var air := flat / 0.25
-			var rest := _lie(at)
-			rest.origin.y -= 0.9 * smoothstep(Paradrop.LINGER - Paradrop.SINKS_AWAY, Paradrop.LINGER, down_t)
+			_heap_t += dt
+			var air := exp(-_heap_t * 3.2)
+			var rest := _lie(Vector3(at.x, lerpf(at.y, floor_y, smoothstep(0.0, 0.16, _heap_t)), at.z))
+			# (strewn on the ground from the first: let down with the silk, they swept across the eyes of the man who landed)
+			var laid := _lie(Vector3(at.x, floor_y - 0.12 * (1.0 - smoothstep(0.0, 0.4, _heap_t)), at.z))
+			var sunk := 0.9 * smoothstep(Paradrop.LINGER - Paradrop.SINKS_AWAY, Paradrop.LINGER, down_t)
+			rest.origin.y -= sunk
+			laid.origin.y -= sunk
 			_hang.global_transform = rest
-			_silk.scale = Vector3(lerpf(1.0, 0.94, air), lerpf(1.0, 2.1, air), lerpf(1.0, 0.94, air))
+			_cords.global_transform = laid
+			_silk.scale = Vector3(lerpf(1.0, 0.94, air), lerpf(1.0, 1.7, air), lerpf(1.0, 0.94, air))
 		else:
 			_silk.scale = Vector3(k * lerpf(0.74, 0.9, flat), k * 0.75, k * lerpf(0.74, 0.9, flat))
 
@@ -475,6 +486,7 @@ class Canopy extends Node3D:
 		_silk.mesh = Paradrop.heaped()
 		_silk.material_override = Paradrop.lying_cloth(_team)
 		var cords := MeshInstance3D.new()
+		_cords = cords
 		cords.mesh = Paradrop.heaped_cords()
 		cords.material_override = Paradrop.strewn()
 		cords.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

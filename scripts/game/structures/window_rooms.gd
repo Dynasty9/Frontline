@@ -198,12 +198,19 @@ static func layout(middle: Vector3) -> Dictionary:
 	}
 
 
+## Where one room's half metre ends and the next begins. Windows are set out
+## in quarters and halves of a metre: with the edge on one of those, a pane was
+## in two rooms at once, line by line, as its middle came out a hair to one
+## side or the other.
+const HASH_OFF := 0.637
+
+
 ## The hash layout() reads (the shader's, bit for bit: 32-bit unsigned sums).
 static func room_hash(middle: Vector3) -> int:
 	const M := 0xFFFFFFFF
-	var x := (floori(middle.x * 2.0 + 0.5) + 65536) & M
-	var y := (floori(middle.y * 2.0 + 0.5) + 65536) & M
-	var z := (floori(middle.z * 2.0 + 0.5) + 65536) & M
+	var x := (floori(middle.x * 2.0 + HASH_OFF) + 65536) & M
+	var y := (floori(middle.y * 2.0 + HASH_OFF) + 65536) & M
+	var z := (floori(middle.z * 2.0 + HASH_OFF) + 65536) & M
 	var h := ((x * 1597334677) & M) ^ ((y * 2654435761) & M) ^ ((z * 3812015801) & M)
 	h = ((h ^ (h >> 16)) * 2246822519) & M
 	h ^= h >> 13

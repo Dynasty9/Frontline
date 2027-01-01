@@ -16,7 +16,7 @@ const commander = async (team = 0) => (await commanders(team))[0];
 const far = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 const DROP = [60, 80];
 // (from the paratroopers' 75 m: a second's free fall, 13.5 s under the canopy
-// at 5.2 m/s, then 1.6 s on the ground getting out of his harness)
+// at 5.2 m/s, then 0.7 s on the ground getting out of his harness)
 const DESCENT = 17;
 
 test("he comes down where he's dropped, and where he's steered", async () => {

@@ -102,6 +102,7 @@ var grenade_hands: GrenadeHands  # his hands on it (null in the browser's build)
 var chute_hands: ChuteHands  # and on his canopy's toggles, on the way down (null once he's landed)
 var ladder_hands: LadderHands  # and on a ladder's rungs (null till he first climbs one)
 var _ladder: Structure = null  # the tower whose ladder he's on
+var _ladder_eye := Vector3.ZERO  # where his eyes were as he took hold of it
 var _test_used := false  # (test_hold's "use" is a press)
 var _ladder_t := 0.0  # and for how long (s)
 const LADDER_TURN := 0.45  # he turns to it as he takes hold (s)
@@ -804,7 +805,7 @@ func _feel(dt: float) -> void:
 		if hands.visible and _raised != s.eid:
 			# his boots are on the ground: up it comes, and he makes it ready
 			_raised = s.eid
-			hands.lowered = 1.0
+			hands.lowered = hands.gone_at
 			if hands.first != null:
 				hands.first.begin()
 		hands.strike = strike.t
@@ -838,12 +839,13 @@ func _find_ladder(dt: float) -> void:
 		return
 	if _ladder == null:
 		_ladder_t = 0.0
+		_ladder_eye = world.cam.cam.global_position
 	_ladder = on
 	_ladder_t += dt
 	if _ladder_t < LADDER_TURN:
 		var out := (Vantage.rungs(on)[0] as Transform3D).basis.z
 		var c := pilot.controls
-		var k := 1.0 - exp(-dt * 11.0)
+		var k := 1.0 - exp(-dt * 8.0)
 		c.aim_yaw = lerp_angle(c.aim_yaw, Defs.yaw_of(-out), k)
 		c.aim_pitch = lerpf(c.aim_pitch, 0.3, k)
 
@@ -868,7 +870,9 @@ func _climb_rungs(dt: float) -> void:
 	elif not ladder_hands.dressed and s.model != null and s.model.skinned != null:
 		ladder_hands.dress(s.model.skinned)
 	var rungs := Vantage.rungs(_ladder)
-	ladder_hands.pose(dt, world.cam.cam.global_transform, rungs[0], rungs[1], rungs[2])
+	# (not till his weapon's out of them)
+	var free := hands == null or not hands.visible or hands.lowered >= hands.gone_at
+	ladder_hands.pose(dt, world.cam.cam.global_transform, rungs[0], rungs[1], rungs[2] if free else 0)
 	ladder_hands.visible = ladder_hands.visible and view_name() == EYES
 
 
@@ -1217,6 +1221,9 @@ func _place(_dt: float) -> void:
 			eye.y += CrawlReach.rise(step) * hands.crawling
 		if _ladder != null:
 			eye += (Vantage.rungs(_ladder)[0] as Transform3D).basis.z * LADDER_BACK * smoothstep(0.0, LADDER_TURN, _ladder_t)
+			# (drawn in to it, not there in one frame)
+			if inside and _ladder_eye.distance_to(eye) < 3.0:
+				eye = _ladder_eye.lerp(eye, smoothstep(0.0, LADDER_TURN, _ladder_t))
 	if not inside:
 		eye.y = maxf(eye.y, world.ground_y(eye) + 0.25)
 	var basis := Basis.looking_at(aim, Vector3.UP)

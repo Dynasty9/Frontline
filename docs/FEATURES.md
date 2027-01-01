@@ -3786,7 +3786,7 @@ paratroopers', `paradrop.gd`).
   slips his (3 m/s, on top of the wind); with the keys let go he makes for his spot again. A ring on the ground
   marks where he lands if he holds his line. He lands as they do: moved to the nearest clear ground if he comes
   down on a roof or in deep water, with their small chance of a hard landing, and a moment getting out of his
-  harness before he can move.
+  harness before he can move, 0.7 s for a player's man (`Paradrop.HIS_HARNESS`) against 1.6 s for the rest.
 - **On foot.** The player's keys are his hands: forward, back and sidesteps relative to where he looks, Shift to
   sprint (not while aiming or firing), C or Ctrl to crouch (out of a sprint, a slide: off at 1.15 times his running
   speed, slowing to a crouched walk over 0.9 s, the way he was running), Z prone (a crawl at 0.28 of a walk; a man who would

@@ -288,9 +288,9 @@ func work(reload: float, length: float) -> void:
 		var had := _magazine_when()
 		_both(_got, _got > float(had[0]) and _got < float(had[1]))
 		if dry and akm:
-			_rack(_got)
+			_rack(_got, smoothstep(0.0, 1.0, much))
 		elif dry:
-			_slap(_got)
+			_slap(_got, smoothstep(0.0, 1.0, much))
 		return
 	_beats(was)
 	var when := _magazine_when()
@@ -400,14 +400,13 @@ func _falling(was: float, length: float) -> void:
 ## The AKM's bolt doesn't wait for a new magazine as the M4's does: his trigger
 ## hand opens, comes off the grip and round outside the rifle to the bolt's
 ## handle, hauls it back, lets it fly and goes back the same way.
-func _rack(reload: float) -> void:
+func _rack(reload: float, eased := 1.0) -> void:
 	if reload <= float(AKM_RACK[0][0]) or reload >= float(AKM_RACK[-1][0]):
 		return
 	var i := step_of(AKM_RACK, reload)
 	var u := along(AKM_RACK, i, reload)
 	var a: Array = AKM_RACK[i - 1]
 	var b: Array = AKM_RACK[i]
-	var eased := smoothstep(0.0, 1.0, much)
 	drawn = lerpf(a[4], b[4], u) * eased
 	hooked = lerpf(a[3], b[3], u) * eased
 	let_go = lerpf(a[5], b[5], u) * eased
@@ -415,14 +414,13 @@ func _rack(reload: float) -> void:
 
 
 ## The M4's bolt goes home at a slap of his palm on its catch.
-func _slap(reload: float) -> void:
+func _slap(reload: float, eased := 1.0) -> void:
 	if reload <= float(M4_SLAP_HAND[0][0]) or reload >= float(M4_SLAP_HAND[-1][0]):
 		return
 	var i := step_of(M4_SLAP_HAND, reload)
 	var u := along(M4_SLAP_HAND, i, reload)
 	var a: Array = M4_SLAP_HAND[i - 1]
 	var b: Array = M4_SLAP_HAND[i]
-	var eased := smoothstep(0.0, 1.0, much)
 	var on := lerpf(a[2], b[2], u) * eased
 	var arm := hands.support
 	var flat := FirstPersonArms.hold("m4 slap")

@@ -112,8 +112,8 @@ func turn(dt: float, aim: float) -> Array:
 		rot += Vector3(0.07, 0.0, 0.07 + 0.03 * _differs(1)) * push
 		# (and while his hand is away for the next it sags, and he hitches it up again)
 		var sag := pow(0.5 + 0.5 * cos(u * TAU), 1.5)
-		at += Vector3(0.008 * _differs(6), -0.02, 0.012) * sag
-		rot += Vector3(-0.075, 0.04 + 0.03 * _differs(7), 0.09) * sag
+		at += Vector3(0.01 * _differs(6), -0.034, 0.016) * sag
+		rot += Vector3(-0.12, 0.05 + 0.04 * _differs(7), 0.14) * sag
 	# (it's a weight held up in one hand: never still)
 	_clock += dt
 	at += Vector3(sin(_clock * 2.9), sin(_clock * 4.3) - 0.6, 0.0) * 0.0045 * rolled

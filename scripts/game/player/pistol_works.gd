@@ -151,7 +151,7 @@ func _magazine_when() -> Array:
 
 
 ## (its slide goes home another way: no catch to slap)
-func _slap(_reload: float) -> void:
+func _slap(_reload: float, _eased := 1.0) -> void:
 	pass
 
 

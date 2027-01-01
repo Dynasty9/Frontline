@@ -1885,7 +1885,7 @@ void fragment() {
 				float depth = qd * 0.5;
 				// which room: a hash of the window's middle (WindowRooms.room_hash)
 				vec3 mid = wpos - ax * at.x - ay * at.y;
-				uvec3 hc = uvec3(ivec3(floor(mid * 2.0 + 0.5)) + 65536);
+				uvec3 hc = uvec3(ivec3(floor(mid * 2.0 + 0.637)) + 65536);
 				uint rh = (hc.x * 1597334677u) ^ (hc.y * 2654435761u) ^ (hc.z * 3812015801u);
 				rh = (rh ^ (rh >> 16u)) * 2246822519u;
 				rh ^= rh >> 13u;
