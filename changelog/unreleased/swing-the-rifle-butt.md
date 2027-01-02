@@ -10,6 +10,7 @@ caption = "The rifle hauled back and swung round, the pistol hammered one-handed
 +++
 
 - **You feel it land.** The blow falls a fifth of a second after the key, with a dull thump and a jolt through your arms.
+- **So does he.** The man you hit is thrown forward by it and has to find his feet.
 - **Keep moving.** It used to stop you dead for half a second. Now you strike at a walk or a run.
 - **It breaks off a reload.** Caught with an empty rifle and a man in your face, strike him and start the reload again after.
 - **Over the wall.** Your left hand comes off the rifle, slaps down on the stone and takes your weight as you go over.

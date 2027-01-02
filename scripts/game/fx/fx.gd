@@ -22,7 +22,7 @@ const DIE := 15
 const FIRE := 16  # a grass fire: [FIRE, pos, radius, seconds]
 const BURNT_OUT := 17  # something burnt through falls in: [BURNT_OUT, pos, half extents, yaw]
 const SINK := 18  # a boat founders: [SINK, eid, pos]
-const UNIT_HIT := 19  # [UNIT_HIT, eid, world direction, normalized strength]
+const UNIT_HIT := 19  # [UNIT_HIT, eid, world direction, normalized strength(, struck with a rifle's butt)]
 const FLARE := 20  # an illumination flare bursts: [FLARE, id, burst point, burst time, burn, swing phase, team] (Flares)
 const DECOYS := 27  # an aircraft fires a salvo of decoy flares: [DECOYS, eid, where it is, its velocity] (AirDefence)
 const FIREBRAND := 29  # a burning ember carried off a fire on the wind: [FIREBRAND, from, where it lands] (Fires._brands)
@@ -53,6 +53,8 @@ const HIT_STONE := 5
 const HIT_SAND := 6  # sandbags, earthworks
 const HIT_LEAVES := 7  # a hedge, a tree's crown
 
+var _struck := -1  # who this player last struck himself (own_blow),
+var _struck_t := 0.0  # and for how long yet the host's word of it is awaited (s)
 var world: World
 var gunfx: GunFx
 var talk: Array = []  # what's being said right now: [eid, text, born msec, seconds]; the HUD draws it
@@ -118,6 +120,25 @@ func _prewarm() -> void:
 		ahead = eye.origin - eye.basis.z * 10.0
 	vfx.prewarm(ahead + Vector3(0, 30.0, 0))  # (it lights them 30 m under where it's told)
 	gunfx.prewarm(ahead + Vector3(0, 40.0, 0))  # (and the gun effects 40 m under)
+
+
+## This player's own blow lands on `man`, shown as it does: the host's word of
+## it, a moment later, adds nothing to it.
+func own_blow(man: Soldier, dir: Vector3) -> void:
+	_struck = man.eid
+	_struck_t = 0.9
+	_blow_lands(man.position + Vector3(0, 1.2, 0))
+	if man.model != null and man.model.skinned != null:
+		man.model.skinned.hit(dir, 0.85, true)
+
+
+func _ahead_of(eid: int) -> bool:
+	return eid == _struck and _struck_t > 0.0
+
+
+func _blow_lands(at: Vector3) -> void:
+	Sfx.play("thud", at)
+	_puff("dust", at)
 
 
 func _puff(kind: String, pos: Vector3, dir := Vector3.UP) -> void:
@@ -198,7 +219,9 @@ func play(ev: Array, blast_bus := &"Effects") -> void:
 			if man and man.model and man.visible:
 				man.model.motion.react(man.global_basis.inverse() * (ev[2] as Vector3), float(ev[3]))
 				if man.model.skinned:
-					man.model.skinned.hit(ev[2], float(ev[3]))
+					var blow := ev.size() > 4 and bool(ev[4])
+					if not blow or not _ahead_of(int(ev[1])):
+						man.model.skinned.hit(ev[2], float(ev[3]), blow)
 					world.stat("skinned_hit")
 			elif victim is Vehicle and victim.visible:
 				(victim as Vehicle).impact_react(ev[2], float(ev[3]))
@@ -215,8 +238,10 @@ func play(ev: Array, blast_bus := &"Effects") -> void:
 		LAUNCH:
 			_launch(ev[1], ev[2], world.entity(int(ev[3])) if ev.size() > 3 else null)
 		MELEE:
-			Sfx.play("thud", ev[1])
-			_puff("dust", ev[1])
+			if ev.size() > 2 and _ahead_of(int(ev[2])):
+				_struck_t = 0.0  # (that was it: he may strike him again)
+			else:
+				_blow_lands(ev[1])
 		TREE_FALL:
 			_tree_fall(ev[1], float(ev[2]), int(ev[3]) if ev.size() > 3 else 0, int(ev[4]) if ev.size() > 4 else 0)
 		FLARE:
@@ -916,6 +941,7 @@ var _later: Array = []  # [when, event, bus]: bursts still waiting for their rou
 
 func _process(dt: float) -> void:
 	var t0 := Time.get_ticks_usec()
+	_struck_t = maxf(_struck_t - dt, 0.0)
 	_view_process(dt)
 	if world:
 		world.vp("fx", t0)

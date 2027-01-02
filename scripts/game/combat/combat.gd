@@ -555,7 +555,7 @@ func melee_hit(a: Soldier, b: Variant) -> void:
 		return
 	b.take_damage(world.rng.randf_range(45.0, 75.0), a, (b.position - a.position).normalized(), "melee")
 	b.suppression = minf(100.0, b.suppression + 40.0)
-	world.fx_event([Fx.MELEE, b.position + Vector3(0, 1.2, 0)])
+	world.fx_event([Fx.MELEE, b.position + Vector3(0, 1.2, 0), b.eid])
 
 
 func throw_grenade(s: Soldier, pos: Vector3, kind: String, fuse := 3.4) -> Projectile:

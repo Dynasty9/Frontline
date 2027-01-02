@@ -15,7 +15,10 @@ static func take(s: Soldier, amount: float, src: Variant, _dir: Vector3, kind :=
 	s._hit_dir = _dir
 	s._hit_kind = kind
 	if s.life == Soldier.Life.ALIVE and amount > 0.0 and kind in Soldier._HITS_THAT_HURT:
-		s.world.fx_event([Fx.UNIT_HIT, s.eid, _dir, clampf(amount / 70.0, 0.12, 1.0)])
+		var hit := [Fx.UNIT_HIT, s.eid, _dir, clampf(amount / 70.0, 0.12, 1.0)]
+		if kind == "melee":
+			hit.append(true)
+		s.world.fx_event(hit)
 		s.world.stat("soldier_hit_reaction")
 	if s.life == Soldier.Life.DOWNED:
 		s.bleed -= amount * 0.3
