@@ -455,6 +455,7 @@ func fire_bullet(shooter: Entity, muzzle: Vector3, aim: Vector3, tgt: Entity, w:
 				dmg = float(w.dmg) * zone * dmg_k * Ballistics.dmg_k(cart, dist)
 			elif world.rng.randf() < 0.08:
 				dmg *= 2.5
+			(tgt as Soldier).shot_in_head = zone > 1.0
 			(tgt as Soldier).take_damage(dmg, shooter, dir, "bullet")
 			impact = 2
 			if w.has("aim") and shooter is Soldier:

@@ -53,7 +53,14 @@ var weapon: Node3D
 var socket := Transform3D.IDENTITY
 var support_basis := Basis.IDENTITY
 var reaction := ImpactResponse.new()
+var flinch := HitReflex.new()
 var dead := false
+## Down but alive, his body the physics' (fall_wounded): `dead` is set as well,
+## since nothing else may pose him, until he's moved or got up (rise).
+var fallen := false
+## The last round he felt, for the way he goes down if it was the one: [part,
+## way it went, when (ms)].
+var last_hit := []
 var ragdoll: SkinnedRagdoll
 var ratio := 1.0
 var feet := [{"locked": false, "point": Vector3.ZERO}, {"locked": false, "point": Vector3.ZERO}]
@@ -64,6 +71,7 @@ var cover_weight := 0.0
 var ground_height: Callable
 var ground_normal: Callable
 const TRANSITION_SECONDS := 0.24
+const FALLEN_POSE := 39  # _pose_mode: as the physics left him
 ## Where a role's own weapon sits on the character's rifle grip, and where the
 ## supporting palm goes on it (the character's own carbine: under its handguard).
 var prop_at := Vector3.ZERO
@@ -506,7 +514,9 @@ func _seat_weapon(dt: float, authored_gun: Node3D = null, minimum_muzzle_y := -I
 
 
 
-func hit(direction: Vector3, strength := 1.0) -> void:
+func hit(direction: Vector3, strength := 1.0, part := NervousSystem.Part.CHEST) -> void:
+	last_hit = [part, direction, Time.get_ticks_msec()]
+	flinch.take(part, strength, global_basis.inverse() * direction)
 	reaction.kick(Vector3(direction.z, direction.x * 0.25, -direction.x) * strength * 2.5)
 	# Further impacts add momentum without rewinding or erasing the current flinch.
 	if native_hit_clip != null and native_hit_time < native_hit_clip.length and native_hit_strength > 0.0:
@@ -522,14 +532,44 @@ func hit(direction: Vector3, strength := 1.0) -> void:
 	native_hit_strength = clampf(strength, 0.0, 1.0) * 0.35 * frontal * frontal
 
 
-func kill(impulse: Vector3, kind := 1) -> void:
+## `nerves`: what's left of him as he goes down (none: he drops as he is).
+func kill(impulse: Vector3, kind := 1, nerves: NervousSystem = null) -> void:
 	if dead:
 		return
 	dead = true
 	if grenade_prop != null: grenade_prop.hide()
 	ragdoll = SkinnedRagdoll.new()
 	get_parent().add_child(ragdoll)
-	ragdoll.build(self, last_velocity, impulse, kind)
+	ragdoll.build(self, last_velocity, impulse, kind, nerves)
+
+
+## He goes down wounded: on his feet for as long as they'll have him, then on
+## the ground holding the wound, until rise().
+func fall_wounded(impulse: Vector3, nerves: NervousSystem) -> void:
+	if dead:
+		return
+	kill(impulse, 0, nerves)
+	fallen = true
+
+
+## The wounded man has died where he lies.
+func expire() -> void:
+	fallen = false
+	if is_instance_valid(ragdoll) and ragdoll.driven():
+		ragdoll.reflexes.nerves.expire()
+
+
+## Somebody has hold of him, or he's crawling, or on his feet again: he's posed
+## from here, out of the heap he was lying in.
+func rise() -> void:
+	if not fallen:
+		return
+	if is_instance_valid(ragdoll): ragdoll.finish()
+	dead = false
+	fallen = false
+	reset_motion()
+	_pose_mode = FALLEN_POSE
+	_socket_ready = false
 
 
 ## His pose kept, for how fast his limbs are moving should he die in the next
@@ -764,6 +804,9 @@ func finish_equipment(dt: float, stow: bool, urgent := false) -> void:
 
 
 func revive() -> void:
+	if fallen:
+		rise()
+		return
 	if not dead: return
 	if is_instance_valid(ragdoll): ragdoll.finish()
 	dead = false
@@ -785,6 +828,7 @@ func reset_motion() -> void:
 	_forget_motion()
 	last_velocity = Vector3.ZERO
 	_last_position = global_position
+	flinch.clear()
 	reaction.offset = Vector3.ZERO
 	reaction.velocity = Vector3.ZERO
 	native_hit_time = INF
@@ -804,7 +848,7 @@ func _begin_pose(mode: int) -> void:
 		_dig_flying = false
 		_dig_last = Vector3.INF
 	if mode == _pose_mode: return
-	_transition_from_prone = _pose_mode in [5, 10] or (_pose_mode >= 30 and _pose_mode <= 38)
+	_transition_from_prone = _pose_mode in [5, 10] or (_pose_mode >= 30 and _pose_mode <= FALLEN_POSE)
 	foot_offsets = [Vector2.ZERO, Vector2.ZERO]
 	if _pose_mode >= 0:
 		# Lowering or lifting the whole body needs longer than an aiming crossfade.
@@ -835,6 +879,19 @@ func _apply_hit(dt: float) -> void:
 	# Every living stance receives the same impact layer before the hands are
 	# seated on the rifle. Crouching or going prone must not swallow the hit.
 	var hit_v := reaction.step(dt)
+	if flinch.active():
+		flinch.step(dt)
+		var bend := flinch.trunk()
+		if not bend.is_zero_approx():
+			var turn := global_basis.orthonormalized()
+			var by := turn * Basis.from_euler(bend / 3.0) * turn.inverse()
+			for bone_name: String in ["Spine", "Spine1", "Spine2"]:
+				var spine := joint(bone_name)
+				spine.basis = by * spine.basis
+				set_world(int(bones[bone_name]), spine)
+			var head := joint("Head")
+			head.basis = turn * Basis.from_euler(flinch.head()) * turn.inverse() * head.basis
+			set_world(int(bones["Head"]), head)
 	if native_hit_clip != null and native_hit_time < native_hit_clip.length:
 		native_hit_time += dt
 		var t := minf(native_hit_time, native_hit_clip.length)
@@ -851,6 +908,33 @@ func _apply_hit(dt: float) -> void:
 		var current := world_pose(index)
 		current.basis = Basis.from_euler(hit_v / 3.0) * current.basis
 		set_world(index, current)
+
+
+## The blow shifts his hips, and a struck leg gives: done before his boots are
+## planted, so it's his knees that take it up. `stride` is how far through one he is.
+func rock_pelvis(stride: float) -> void:
+	if not flinch.active(): return
+	var shift := flinch.pelvis(stride)
+	if shift.is_zero_approx(): return
+	var hips := joint("Hips")
+	hips.origin += global_basis * shift
+	set_world(int(bones["Hips"]), hips)
+
+
+## The support hand goes to the wound. A wound in that arm itself: it's drawn in
+## against his belly.
+func clutch_wound() -> void:
+	var weight := flinch.clutching()
+	if weight <= 0.0: return
+	const AT := {
+		NervousSystem.Part.CHEST: ["Spine2", 0.02, 0.17], NervousSystem.Part.BELLY: ["Spine", 0.06, 0.17], NervousSystem.Part.PELVIS: ["Hips", 0.02, 0.16],
+		NervousSystem.Part.LEFT_ARM: ["Spine", 0.1, 0.19], NervousSystem.Part.RIGHT_ARM: ["RightArm", -0.12, 0.08],
+		NervousSystem.Part.LEFT_LEG: ["LeftUpLeg", -0.16, 0.13], NervousSystem.Part.RIGHT_LEG: ["RightUpLeg", -0.16, 0.13]}
+	var spot: Array = AT[flinch.part]
+	var hand := joint("LeftHand")
+	var palm := (joint("LeftHandMiddle1").origin - hand.origin) * 0.8
+	var goal := joint(spot[0]).origin + global_basis * Vector3(0.0, float(spot[1]), -float(spot[2])) - palm
+	solve_limb("LeftArm", "LeftForeArm", "LeftHand", hand.origin.lerp(goal, weight), global_basis * Vector3(-1, -0.5, 0.2))
 
 
 func apply_native_recoil(dt: float, weapon_socket: Transform3D) -> void:

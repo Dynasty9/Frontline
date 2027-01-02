@@ -3406,6 +3406,19 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   pitch over trenches and craters, rock when a shell lands close and kick back when the main gun fires.
   Where a wreck or a car ends up is decided on the server, so every player sees the same battlefield; the flight
   itself is run on each client. Ragdolls can be switched off in Settings (Low preset: off).
+- **How a man takes a bullet** (`nervous_system.gd`, `body_reflexes.gd`, `hit_reflex.gd`): the round meets one part of
+  him (head, chest, belly, hips, an arm or a leg; the same one on every player's screen), and that decides the rest.
+  A man put down or killed near the camera isn't limp at once: his joints hold him up like muscles, he steps to where
+  he'd otherwise fall, a hand goes to the wound, a hit leg gives way, and when he goes over his other hand reaches
+  for the ground. The wounded then lie curled on their side or back holding it, shifting for up to half a minute, and
+  are dragged, carried and treated from where they fell. The dying let go of their rifle and go slack within a few
+  seconds; a shot in the head drops a man where he stands. Men who are hit and fight on rock back, duck, and press a
+  hand to the wound when it's free, and a man hit in the leg limps for a few seconds. None of it changes the fight:
+  who is hit, who dies and when are the host's business, as before.
+  The muscles are the physics engine's own joint springs, so the script only tells them where to pull, sixty times a
+  second while he's on his feet and fifteen on the ground. Eight men at a time within 90 m of the camera get this; the
+  rest fall as plain ragdolls, or are laid down by their pose. It goes with the ragdolls setting (Low preset: off).
+  `--scenario=wounds` shows it.
 - Every shell, bomb or rocket that lands leaves a plume: smoke keeps billowing out of the crater for several
   seconds (up to a quarter of a minute for heavy rounds), swelling and leaning downwind as it rises, while dust rolls
   out along the ground and hangs there. Hits close together feed the same plume, so a barrage leaves one great

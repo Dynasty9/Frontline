@@ -1158,6 +1158,16 @@ func _joint(parent: Node3D, p: Vector3) -> Node3D:
 	return j
 
 
+## Whether he was lying wounded when he was last posed.
+func was_down() -> bool:
+	return _last_life == Soldier.Life.DOWNED
+
+
+## Whether he was on his feet then, and has just been put down.
+func put_down(life: int) -> bool:
+	return life == Soldier.Life.DOWNED and _last_life == Soldier.Life.ALIVE
+
+
 ## life/posture/act are the Soldier enums; speed in m/s; backwards = moving opposite to facing.
 func pose(dt: float, life: int, posture: int, act: int, speed: float, backwards: bool, lean_shoot: bool) -> void:
 	if ragdoll != null:
@@ -1639,6 +1649,10 @@ func pose(dt: float, life: int, posture: int, act: int, speed: float, backwards:
 			var aloft := global_position.y - float(_ground_fn.call(global_position)) > ALOFT
 			skinned.ground_height = Callable() if aloft else _ground_fn
 		if posture != Soldier.Post.CROUCH: skinned.kneel_weight = 0.0
+		skinned.flinch.busy = act in [Soldier.Act.SHOOT, Soldier.Act.RELOAD, Soldier.Act.LAUNCH, Soldier.Act.THROW, Soldier.Act.COOK, Soldier.Act.MELEE]
+		# (wounded and lying where he fell: till he's moved, or moves himself)
+		if skinned.fallen and life == Soldier.Life.DOWNED and act != Soldier.Act.IDLE:
+			skinned.rise()
 		if life == Soldier.Life.ALIVE:
 			# A death effect can arrive before its snapshot; an old alive state is not a revival.
 			if revived: skinned.revive()

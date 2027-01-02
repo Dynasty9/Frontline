@@ -14,6 +14,10 @@ extends Node3D
 const L_RAGDOLL := 16
 const L_GROUND := 32
 const MAX_RAGDOLLS := 16
+## Of those, how many at once have their nerves (BodyReflexes), and how near the
+## camera (m): past that, no one can tell a man catching his balance from one falling.
+const MAX_DRIVEN := 8
+const DRIVEN_NEAR := 90.0
 const MAX_CHUNKS := 90
 const GROUND_TILE := 32
 const GROUND_RADIUS := 6
@@ -226,30 +230,84 @@ func _mask_all() -> int:
 
 # --- ragdolls -------------------------------------------------------------------------
 
-func ragdoll(s: Soldier, impulse: Vector3, kind: int, travel := Vector3.ZERO) -> void:
+## `part`: where the round met him (NervousSystem.Part), if the host knew.
+func ragdoll(s: Soldier, impulse: Vector3, kind: int, travel := Vector3.ZERO, part := -1) -> void:
 	if not Settings.get_v("ragdolls") or s.model == null or not s.visible or s.model.ragdoll != null:
 		return
-	var camera := s.get_viewport().get_camera_3d() if s.is_inside_tree() else null
-	if camera != null and camera.global_position.distance_to(s.global_position) > 170.0:
+	# (he was down already, and lies as he is: his nerves go, if he still had them)
+	if s.model.skinned and s.model.skinned.fallen:
+		s.model.skinned.expire()
+		return
+	var away := _from_camera(s)
+	if away > 170.0:
 		return
 	# Duplicate death effects must not consume a slot or freeze another corpse.
 	if s.model.skinned and s.model.skinned.dead: return
-	while ragdolls.size() >= MAX_RAGDOLLS:
-		var old: Variant = ragdolls.pop_front()
-		if is_instance_valid(old):
-			old.finish()
+	_make_room()
 	if s.model.skinned:
 		var skin := s.model.skinned
 		skin.last_velocity = travel
-		skin.kill(impulse, kind)
-		skin.ragdoll.set_collision_layers(L_RAGDOLL, _mask_all())
-		ragdolls.append(skin.ragdoll)
-		world.stat("skinned_ragdoll")
+		var nerves: NervousSystem = null
+		if _may_drive(away):
+			if part < 0:
+				part = NervousSystem.pick(NervousSystem.KILLED, NervousSystem.roll(s.eid, 0))
+			nerves = NervousSystem.new(part as NervousSystem.Part, true, s.eid)
+			if s.model.was_down():
+				nerves.expire()
+			world.stat("driven_ragdoll")
+		skin.kill(impulse, kind, nerves)
+		_keep(skin)
 		return
 	var r := Ragdoll.new()
 	add_child(r)
 	r.setup(s.model, impulse, kind, _mat, L_RAGDOLL, _mask_all(), travel)
 	ragdolls.append(r)
+
+
+## A man just put down, not killed: he goes down under his own nerves, if he's
+## near enough to see it. True if he does (otherwise he's laid down by his pose).
+func collapse(s: Soldier) -> bool:
+	if not Settings.get_v("ragdolls") or s.model == null or s.model.skinned == null or s.model.skinned.dead or s.model.crew or not _may_drive(_from_camera(s)):
+		return false
+	var skin := s.model.skinned
+	var part := NervousSystem.pick(NervousSystem.DOWNED, NervousSystem.roll(s.eid, 0))
+	var blow := Vector3.ZERO
+	if not skin.last_hit.is_empty() and Time.get_ticks_msec() - int(skin.last_hit[2]) < 1500:
+		blow = Defs.flat(skin.last_hit[1]).normalized() * 0.8
+	_make_room()
+	skin.fall_wounded(blow, NervousSystem.new(part, false, s.eid))
+	_keep(skin)
+	world.stat("driven_collapse")
+	return true
+
+
+func _from_camera(s: Soldier) -> float:
+	var camera := s.get_viewport().get_camera_3d() if s.is_inside_tree() else null
+	return camera.global_position.distance_to(s.global_position) if camera != null else 0.0
+
+
+func _may_drive(away: float) -> bool:
+	if away > DRIVEN_NEAR:
+		return false
+	var n := 0
+	for r: Variant in ragdolls:
+		if is_instance_valid(r) and r is SkinnedRagdoll and (r as SkinnedRagdoll).driven():
+			n += 1
+	return n < MAX_DRIVEN
+
+
+func _keep(skin: SkinnedRifleman) -> void:
+	skin.ragdoll.set_collision_layers(L_RAGDOLL, _mask_all())
+	ragdolls.append(skin.ragdoll)
+	world.stat("skinned_ragdoll")
+
+
+## The oldest lies still for good, to let another fall.
+func _make_room() -> void:
+	while ragdolls.size() >= MAX_RAGDOLLS:
+		var old: Variant = ragdolls.pop_front()
+		if is_instance_valid(old):
+			old.finish()
 
 
 # --- chunks ---------------------------------------------------------------------------

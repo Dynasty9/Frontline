@@ -212,6 +212,9 @@ See [export_presets.cfg](../export_presets.cfg) for the test scripts excluded fr
 | [`game/soldiers/squad_brain.gd`](../scripts/game/soldiers/squad_brain.gd) | Behaviour tree for drills, morale, fire discipline and ammunition sharing |
 | [`game/soldiers/tactics.gd`](../scripts/game/soldiers/tactics.gd) | Moving tactically (bounding overwatch, recon by fire), clearing houses, near ambush, stragglers, crews |
 | [`game/soldiers/ragdoll.gd`](../scripts/game/soldiers/ragdoll.gd) | The jointed ragdoll |
+| [`game/soldiers/nervous_system.gd`](../scripts/game/soldiers/nervous_system.gd) | Where a round met a man, and how long his senses and his legs last after it |
+| [`game/soldiers/body_reflexes.gd`](../scripts/game/soldiers/body_reflexes.gd) | The muscles of a man going down: balance, steps, a hand to the wound, writhing |
+| [`game/soldiers/hit_reflex.gd`](../scripts/game/soldiers/hit_reflex.gd) | How a man who's hit and fights on rocks, ducks, clutches and limps |
 | [`game/soldiers/weapon_models.gd`](../scripts/game/soldiers/weapon_models.gd) | Crew-served machine guns and their tripods (M240B, M2HB, PKM, DShKM) |
 | [`game/vehicles/vehicle_brain.gd`](../scripts/game/vehicles/vehicle_brain.gd) | Crew decisions about smoke, reversing, armour orientation, infantry support and repairs |
 | [`game/vehicles/air/flight_model.gd`](../scripts/game/vehicles/air/flight_model.gd) | Fixed-wing flight and autopilot for player-controlled and support aircraft |
@@ -544,6 +547,7 @@ FL_DEBUG_PILOT_SIGHT=ring|reflex|station|telescope (env)  a car's Sight view sho
                                                       third house, all holding fire: the stage for the hidden-unit shapes
 --scenario=storeys                                    a house on two floors with a wing; a charge blows in a front wall
                                                       and the floor above comes down with its roof (storey_fell)
+--scenario=wounds                                     a squad walking in the open is shot on cue, to see men flinch, stagger, go down and die
 --scenario=gdrill                                     grenade drill: frags with all sorts of fuses land among a squad round its wounded
 --scenario=town                                       a rifle squad takes a village's supply dump, its lorry runs the stock to
                                                       FOB Alpha, then a Rebel cell comes to take it back (town_captured,

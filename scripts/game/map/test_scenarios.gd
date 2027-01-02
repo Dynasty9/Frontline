@@ -161,6 +161,8 @@ func lay_out(sname: String) -> void:
 			_hidden()
 		"gdrill":
 			_gdrill()
+		"wounds":
+			_wounds()
 		"aps":
 			_aps()
 		"firemission":
@@ -1619,6 +1621,37 @@ func _hidden() -> void:
 	var held_tank: Vehicle = world.spawn("vehicle", {"vkind": "tank", "team": 0, "owner": a, "pos": Vector3(-30, 0, -25), "yaw": 0.0})
 	held_tank.roe = Soldier.Roe.HOLD
 	held_tank.order_stop()
+
+
+## Men walking across open ground are shot on cue from ahead of them, to see how
+## they take it: first a round each that they fight on with, then the ones that put
+## them down, some for good.
+func _wounds() -> void:
+	var squad := r.spawn_squad("rifle_squad", 0, a, Vector3(0, 0, 9), Vector3(0, 0, 9))
+	squad.order_move(Vector3(0, 0, -40), Vector3.FORWARD)
+	const HURT_AT := 3.0
+	const DOWN_AT := 5.5
+	var flight := Vector3(0.25, 0, 1).normalized()
+	var shoot := func(man: Soldier, amount: float) -> void:
+		var struck := man.global_position + Vector3.UP * 1.15
+		world.fx_event([Fx.SHOT, struck - flight * 70.0, struck, Fx.HIT_FLESH, "rifle", -1])
+		man.take_damage(amount, null, flight, "bullet")
+	for i in squad.members.size():
+		var man := squad.members[i]
+		# (the same men dying whatever the dice say)
+		var dies := i % 3 == 1
+		world.timer(HURT_AT + i * 0.2, true, true).timeout.connect(func() -> void:
+			if is_instance_valid(man) and man.life == Soldier.Life.ALIVE:
+				shoot.call(man, 8.0))
+		world.timer(DOWN_AT + i * 0.55, true, true).timeout.connect(func() -> void:
+			if not is_instance_valid(man) or man.life != Soldier.Life.ALIVE:
+				return
+			man.hp = 1000.0
+			shoot.call(man, 70.0)
+			if dies:
+				man._die()
+			else:
+				man._go_down())
 
 
 ## grenade drill: frags with all sorts of fuses land among a squad
