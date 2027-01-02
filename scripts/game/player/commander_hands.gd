@@ -40,6 +40,8 @@ var gone_at := 0.64  # how far down (`lowered`) the last of it leaves the pictur
 var optic := true
 var magnified := 0.27  # how much of the view fills its eyepiece: 4x is about a quarter (the picture the scope makes)
 var muzzle := Vector3(0.0, 0.02, -0.52)
+var eyepiece := 0.0  # where the glass of its eyepiece is along the rifle (ScopeView)
+var sight := {}  # the sight on it, as it's made (ViewmodelRifle.sights)
 var reflex := false  # a reflex sight, whose lit mark is drawn on the glass (CommanderHud)
 var mark := "ring"  # what's lit in it: "ring" (and a dot), "dot", "chevron"; or the wires of an optic: "acog", "pso", "mils"
 var kit := PackedInt32Array()  # what he took from the barracks (Loadout)
@@ -236,6 +238,8 @@ func _fit(rifle: String, sights: Dictionary, muzzles: Dictionary, lamp_at: Vecto
 	reflex = through.has("glass")
 	mark = through.get("mark", mark)
 	magnified = through.get("zoom", magnified)
+	sight = through
+	eyepiece = float(through.at)
 	if reflex:
 		var half: Vector2 = through.glass
 		_glass_at = Vector3(0.0, sight_y, float(through.at))

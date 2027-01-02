@@ -116,6 +116,7 @@ var _dry := false  # the trigger held on an empty magazine
 var _punch := Vector3.ZERO  # the camera knocked off his line (pitch, yaw, roll, rad), by a shot or a hit, springing back
 var shock := 0.0  # how stunned he is by a shell close by (1 just hit, back to 0 over a few seconds)
 var _shock_layer: CanvasLayer
+var scope: ScopeView  # the glass, and what's round it, with a scope at his eye
 var _shock_mat: ShaderMaterial
 var _shock_clock := 0.0
 
@@ -205,6 +206,9 @@ func leave() -> void:
 	if hud:
 		hud.queue_free()
 		hud = null
+	if scope:
+		scope.queue_free()
+		scope = null
 	if _shock_layer:
 		_shock_layer.queue_free()
 		_shock_layer = null
@@ -827,6 +831,7 @@ func _feel(dt: float) -> void:
 		var sinks := (eye_h - stood) / maxf(dt, 0.001) * 0.4
 		hands.weigh(dt, Basis(Vector3.UP, c.aim_yaw).inverse() * going + Vector3.UP * sinks)
 		hands.pose(dt, ads, sprint, _reload, step, stride, _turn)
+	_through_scope(dt)
 	_come_down(dt)
 	if grenade_hands != null:
 		if not grenade_hands.dressed and s.model != null and s.model.skinned != null:
@@ -1169,6 +1174,27 @@ func _point() -> void:
 	# (the size of a coin at his feet, and never too small to see further off)
 	_spot.scale = Vector3.ONE * (0.03 + near * 0.0042)
 	_spot.global_position = from + dir * maxf(near - 0.03 - near * 0.002, 0.2)
+
+
+## The glass of his scope, and the sun in it if nothing stands in its way.
+func _through_scope(dt: float) -> void:
+	if not scoped():
+		if scope != null:
+			scope.look(dt, false, hands, world.cam.cam, Vector3.ZERO)
+		return
+	if scope == null:
+		scope = ScopeView.new()
+		add_child(scope)
+	scope.fit(hands.mark, hands.sight)
+	var sun := Vector3.ZERO
+	var atmo: Atmosphere = world.atmo
+	if atmo != null and atmo.sun != null and atmo.sun.visible:
+		sun = atmo.sun.global_basis.z
+		var from := world.cam.cam.global_position
+		# (looked for only with it ahead of him)
+		if sun.dot(aim_dir()) < 0.7 or not (world.combat.ray(from, from + sun * 120.0) as Dictionary).is_empty():
+			sun = Vector3.ZERO
+	scope.look(dt, true, hands, world.cam.cam, sun)
 
 
 func _tick_shock(dt: float) -> void:

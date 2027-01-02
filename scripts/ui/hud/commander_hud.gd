@@ -453,62 +453,83 @@ func _draw_reflex(ci: CanvasItem, size: Vector2) -> void:
 		ci.draw_circle(c, 1.7 * k, SIGHT_RED)
 
 
-## Through a scope: the round picture with black all round it, its rim, and the
-## wires of the one that's on his rifle.
+## Through a scope: the wires of the one that's on his rifle, in the picture its
+## glass makes (ScopeView). They're fixed to what he aims at, the middle of the
+## view, and end at the glass's edge wherever the kick has put that.
 func _draw_scope(ci: CanvasItem, size: Vector2) -> void:
+	var glass := cv.scope
+	if glass == null:
+		return
+	var seen := glass.seen()
+	if seen < 0.02:
+		return
 	var c := size * 0.5
-	var r := size.y * 0.42
-	# the eyepiece: everything outside the circle dark, the edge soft
-	# (one arc as wide as from the ring to the far corners: a polygon with the
-	# circle cut out of it is one the triangulator quietly gives up on)
-	var wide := c.length() - r + 4.0
-	ci.draw_arc(c, r + wide * 0.5, 0.0, TAU, 96, EYEPIECE, wide + 2.0)
-	ci.draw_arc(c, r, 0.0, TAU, 64, UiKit.fa(EYEPIECE, 0.85), 22.0 * k)
-	ci.draw_arc(c, r - 11.0 * k, 0.0, TAU, 64, UiKit.fa(EYEPIECE, 0.4), 10.0 * k)
+	_glass_r = glass.clear * size.y * 0.985
+	_glass_c = c + glass.at * size.y
 	# (a thousandth of the distance, across or up, is this much of the glass)
 	var mil := size.y * 0.5 / tan(deg_to_rad(cv.world.cam.cam.fov) * 0.5) * 0.001
+	var ink := UiKit.fa(EYEPIECE, 0.9 * seen)
+	var lit := UiKit.fa(GLASS_RED, seen)
 	match cv.hands.mark:
 		"mils":
-			_draw_mils(ci, c, r, mil)
+			_draw_mils(ci, c, mil, ink, lit)
 		"pso":
-			_draw_pso(ci, c, r, mil)
+			_draw_pso(ci, c, _glass_r, mil, ink, lit)
 		_:
-			_draw_acog(ci, c, r)
+			_draw_acog(ci, c, _glass_r, ink, lit)
+
+
+var _glass_r := 0.0  # the eyepiece's glass on the screen, for the wires (px)
+var _glass_c := Vector2.ZERO
+
+
+## The edge of the scope's glass from `from`, going `way` (a unit).
+func _to_rim(from: Vector2, way: Vector2) -> Vector2:
+	var d := from - _glass_c
+	var along := d.dot(way)
+	return from + way * (-along + sqrt(maxf(along * along - d.length_squared() + _glass_r * _glass_r, 0.0)))
+
+
+## Something lit in the glass: the line itself, and its glow on the coatings.
+func _glows(ci: CanvasItem, line: PackedVector2Array, col: Color, wide: float) -> void:
+	ci.draw_polyline(line, UiKit.fa(col, 0.10 * col.a), wide * 4.5, true)
+	ci.draw_polyline(line, UiKit.fa(col, 0.22 * col.a), wide * 2.3, true)
+	ci.draw_polyline(line, col, wide, true)
 
 
 ## The ACOG's: the lit red chevron on the middle and the bullet-drop marks below
 ## it (the ranges they're for beside them), the horizontal wire either side.
-func _draw_acog(ci: CanvasItem, c: Vector2, r: float) -> void:
+func _draw_acog(ci: CanvasItem, c: Vector2, r: float, ink: Color, lit: Color) -> void:
 	# the wire across, broken round the middle
-	ci.draw_line(Vector2(c.x - r, c.y), Vector2(c.x - r * 0.3, c.y), UiKit.fa(EYEPIECE, 0.85), 2.0)
-	ci.draw_line(Vector2(c.x + r * 0.3, c.y), Vector2(c.x + r, c.y), UiKit.fa(EYEPIECE, 0.85), 2.0)
-	ci.draw_line(Vector2(c.x, c.y + r * 0.45), Vector2(c.x, c.y + r), UiKit.fa(EYEPIECE, 0.85), 2.0)
+	for way: Vector2 in [Vector2.LEFT, Vector2.RIGHT]:
+		ci.draw_line(c + way * r * 0.3, _to_rim(c, way), ink, 1.6 * k, true)
+	ci.draw_line(c + Vector2(0.0, r * 0.5), _to_rim(c, Vector2.DOWN), ink, 1.6 * k, true)
 	var h := 9.0 * k
-	ci.draw_polyline(PackedVector2Array([c + Vector2(-h, h * 1.15), c, c + Vector2(h, h * 1.15)]), GLASS_RED, 2.5 * k, true)
+	_glows(ci, PackedVector2Array([c + Vector2(-h, h * 1.15), c, c + Vector2(h, h * 1.15)]), lit, 2.5 * k)
 	for i in 4:
 		var yy := c.y + (26.0 + i * 20.0) * k
 		var half := (13.0 - i * 2.5) * k
-		ci.draw_line(Vector2(c.x - half, yy), Vector2(c.x + half, yy), UiKit.fa(EYEPIECE, 0.85), 1.5)
-		UiKit.mono_at(ci, Vector2(c.x + half + 6.0 * k, yy + 4.0 * k), "%d" % (4 + i * 2), fs(9), UiKit.fa(EYEPIECE, 0.7), false)
+		ci.draw_line(Vector2(c.x - half, yy), Vector2(c.x + half, yy), ink, 1.5 * k, true)
+		UiKit.mono_at(ci, Vector2(c.x + half + 6.0 * k, yy + 4.0 * k), "%d" % (4 + i * 2), fs(9), UiKit.fa(ink, ink.a * 0.8), false)
 
 
 ## The six-power's: a fine cross with a stroke every thousandth of the distance
 ## and a longer one every five, heavy posts out to the rim to find it by, and
 ## a red point lit in the middle.
-func _draw_mils(ci: CanvasItem, c: Vector2, r: float, mil: float) -> void:
-	var ink := UiKit.fa(EYEPIECE, 0.9)
+func _draw_mils(ci: CanvasItem, c: Vector2, mil: float, ink: Color, lit: Color) -> void:
 	var fine := maxf(1.0, 1.1 * k)
 	var out := mil * 20.0
 	for way: Vector2 in [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN]:
 		ci.draw_line(c + way * mil * 0.8, c + way * out, ink, fine, true)
-		ci.draw_line(c + way * out, c + way * r, ink, 4.5 * k)
+		ci.draw_line(c + way * out, _to_rim(c, way), ink, 4.5 * k)
 		var off := Vector2(way.y, way.x).abs()
 		for i in range(1, 20):
 			var half := (5.5 if i % 5 == 0 else 2.2) * k
 			ci.draw_line(c + way * mil * i - off * half, c + way * mil * i + off * half, ink, fine, true)
 	for i: int in [5, 10, 15]:
-		UiKit.mono_at(ci, c + Vector2(10.0 * k, mil * i + 3.5 * k), str(i), fs(8), UiKit.fa(EYEPIECE, 0.75), false)
-	ci.draw_circle(c, 1.5 * k, GLASS_RED, true, -1.0, true)
+		UiKit.mono_at(ci, c + Vector2(10.0 * k, mil * i + 3.5 * k), str(i), fs(8), UiKit.fa(ink, ink.a * 0.85), false)
+	ci.draw_circle(c, 5.0 * k, UiKit.fa(lit, 0.14 * lit.a))
+	ci.draw_circle(c, 1.5 * k, lit, true, -1.0, true)
 
 
 ## How tall a man stands, for the scale that tells how far off one is (m).
@@ -518,8 +539,7 @@ const MAN_TALL := 1.75
 ## thousand metres, each as far down as the round falls by there; strokes either
 ## side to allow for the wind; and, low on the left, the scale he stands a man
 ## between: the number over his head is how many hundreds of metres off he is.
-func _draw_pso(ci: CanvasItem, c: Vector2, r: float, mil: float) -> void:
-	var ink := UiKit.fa(EYEPIECE, 0.9)
+func _draw_pso(ci: CanvasItem, c: Vector2, r: float, mil: float, ink: Color, lit: Color) -> void:
 	var line := 1.5 * k
 	var round_of: Array = Ballistics.CARTRIDGES["7.62x54R"]
 	var h := 6.5 * k
@@ -527,12 +547,16 @@ func _draw_pso(ci: CanvasItem, c: Vector2, r: float, mil: float) -> void:
 		var at := c
 		if far > 0.0:
 			at.y -= Ballistics.height(round_of, far) / far * 1000.0 * mil
-		ci.draw_polyline(PackedVector2Array([at + Vector2(-h, h * 1.3), at, at + Vector2(h, h * 1.3)]), GLASS_RED if far == 0.0 else ink, 2.2 * k if far == 0.0 else line, true)
+		var chevron := PackedVector2Array([at + Vector2(-h, h * 1.3), at, at + Vector2(h, h * 1.3)])
+		if far == 0.0:
+			_glows(ci, chevron, lit, 2.2 * k)
+		else:
+			ci.draw_polyline(chevron, ink, line, true)
 	for side: float in [-1.0, 1.0]:
 		ci.draw_line(c + Vector2(side * mil * 12.0, 0.0), c + Vector2(side * mil * 30.0, 0.0), ink, line, true)
 		for i in range(2, 11):
 			ci.draw_line(c + Vector2(side * mil * i, 0.0), c + Vector2(side * mil * i, (8.0 if i % 5 == 0 else 4.5) * k), ink, line, true)
-		UiKit.mono_at(ci, c + Vector2(side * mil * 10.0 - 6.0 * k, -5.0 * k), "10", fs(8), UiKit.fa(EYEPIECE, 0.8), false)
+		UiKit.mono_at(ci, c + Vector2(side * mil * 10.0 - 6.0 * k, -5.0 * k), "10", fs(8), UiKit.fa(ink, ink.a * 0.9), false)
 	var foot := c + Vector2(-r * 0.52, r * 0.52)
 	var step := 24.0 * k
 	var heads := PackedVector2Array()
@@ -541,7 +565,7 @@ func _draw_pso(ci: CanvasItem, c: Vector2, r: float, mil: float) -> void:
 		heads.append(head)
 		if is_equal_approx(hundreds, roundf(hundreds)):
 			ci.draw_line(head, head - Vector2(0.0, 5.0 * k), ink, line, true)
-			UiKit.mono_at(ci, head + Vector2(-2.5 * k, -8.0 * k), str(int(hundreds)), fs(9), UiKit.fa(EYEPIECE, 0.85), false)
+			UiKit.mono_at(ci, head + Vector2(-2.5 * k, -8.0 * k), str(int(hundreds)), fs(9), UiKit.fa(ink, ink.a * 0.95), false)
 	ci.draw_polyline(heads, ink, line, true)
 	ci.draw_line(foot, foot + Vector2(step * 5.0, 0.0), ink, line, true)
 

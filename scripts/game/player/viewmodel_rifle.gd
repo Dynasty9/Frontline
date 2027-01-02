@@ -63,18 +63,20 @@ const TRIGGER_PULL := 0.24
 ## A sight: "eye" the line of his eye through it (above the grip) and "at" how
 ## far along the rifle its glass is; "mark" what's lit in the glass (HUD);
 ## "glass" the clear part of it, half its width and height ("round": a tube);
-## "aim_z" how far ahead of his eye the grip is held.
+## "aim_z" how far ahead of his eye the grip is held. A scope: "zoom" the share
+## of the usual view that fills the picture in it, "lens" how wide its eyepiece's
+## glass is (the radius, m) and "clear" on the screen (of its height, ScopeView).
 const M4_SIGHTS := {
 	"holo": {"eye": M4_SIGHT.y, "at": M4_SIGHT.z, "mark": "ring", "glass": Vector2(0.0156, 0.0126), "aim_z": -0.13},
 	"dot": {"eye": M4_SIGHT.y, "at": -0.143, "mark": "dot", "glass": Vector2(0.0128, 0.0128), "round": true, "aim_z": -0.13},
-	"acog": {"eye": M4_SIGHT.y, "at": -0.05, "optic": true, "mark": "acog", "aim_z": -0.115},
-	"scope6": {"eye": M4_SIGHT.y, "at": 0.006, "optic": true, "mark": "mils", "zoom": 0.18, "aim_z": -0.125},
+	"acog": {"eye": M4_SIGHT.y, "at": -0.05, "optic": true, "mark": "acog", "lens": 0.0149, "clear": 0.365, "aim_z": -0.115},
+	"scope6": {"eye": M4_SIGHT.y, "at": 0.006, "optic": true, "mark": "mils", "zoom": 0.18, "lens": 0.0182, "clear": 0.4, "aim_z": -0.125},
 	"irons": {"eye": M4_SIGHT.y, "at": -0.02, "aim_z": -0.092},
 }
 const AKM_SIGHTS := {
 	"irons": {"eye": AKM_SIGHT.y, "at": AKM_SIGHT.z, "aim_z": -0.135},
 	"kobra": {"eye": 0.154, "at": -0.067, "mark": "chevron", "glass": Vector2(0.0164, 0.0135), "aim_z": -0.15},
-	"scope": {"eye": 0.164, "at": 0.042, "optic": true, "mark": "pso", "aim_z": -0.19},
+	"scope": {"eye": 0.164, "at": 0.042, "optic": true, "mark": "pso", "lens": 0.0147, "clear": 0.335, "aim_z": -0.19},
 }
 ## Where the muzzle ends with something on it.
 const M4_MUZZLES := {"suppressor": -0.7285, "brake": -0.6390}
