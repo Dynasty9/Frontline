@@ -17,6 +17,9 @@ const CLEAR := 0.085  # and brought this far off the ladder on its way
 ## Where his elbows are from his eyes: [out to the side, up, back from the rungs].
 const ELBOW := Vector3(0.3, -0.42, -0.04)
 const ELBOWS_IN := 0.24  # his fists turned in a little on the rung, so that his elbows come in with them (rad)
+const NEAR_BY := 0.7  # he doesn't reach for it from further off than this (m): a hand out there was a sleeve with no man in it
+const RISES := 0.32  # his hands come up from his sides and close on it (s)
+const FROM := Vector3(0.24, -0.62, -0.16)  # from there, off his eyes
 const ELBOW_HELD := 0.694  # how far over its elbow is in the hold "bar", its bar turned level (rad)
 
 var dressed := false
@@ -69,8 +72,10 @@ static func rung_of(eye: float, apart: float, hand: int, count: int) -> Array:
 ## `next`: from each rung to the one above; `count` of them; `cam` his eyes.
 ## Null-size `count` 0: he's off it.
 func pose(dt: float, cam: Transform3D, first := Transform3D.IDENTITY, next := Vector3.UP, count := 0) -> void:
-	much = move_toward(much, 1.0 if count > 0 else 0.0, dt * 5.0)
-	visible = count > 0 and much > 0.0
+	var off := (first.affine_inverse() * cam.origin).z if count > 0 else INF
+	var there := count > 0 and (much > 0.0 or off < NEAR_BY)
+	much = move_toward(much, 1.0, dt / RISES) if there else 0.0
+	visible = there
 	if not visible:
 		_on = [-1000, -1000]
 		return
@@ -93,10 +98,14 @@ func pose(dt: float, cam: Transform3D, first := Transform3D.IDENTITY, next := Ve
 		# his forearm goes down to where his elbow is, whatever height the rung's at
 		var elbow := eye + ELBOW * Vector3(side, 1.0, 1.0) - at
 		var tip := ELBOW_HELD - atan2(elbow.y, maxf(elbow.z, 0.06))
-		# (up from his side as he takes hold of the first)
-		at += Vector3(side * 0.08, -0.35, 0.1) * (1.0 - smoothstep(0.0, 1.0, much))
 		var bar := Transform3D(Basis(Vector3.UP, -side * ELBOWS_IN) * Basis(Vector3.RIGHT, tip) * Basis(Vector3.BACK, side * PI * 0.5), at)
-		_arms[i].transform = to_view * first * bar * _holds[i].at
+		var on_it := to_view * first * bar * _holds[i].at
+		# (up from his side and open, as he takes hold of the first, the one hand before the other)
+		var got := smoothstep(0.0, 1.0, clampf(much * 1.3 - 0.3 * i, 0.0, 1.0))
+		if got < 1.0:
+			on_it.origin += (FROM * Vector3(side, 1.0, 1.0) - on_it * FirstPersonArms.PALM) * (1.0 - got)
+			loose = maxf(loose, 1.0 - got * got)
+		_arms[i].transform = on_it
 		_arms[i].bend(_holds[i].toward(_open[i], loose * 0.75))
 		if going <= 0.0 and _on[i] != from:
 			if _on[i] > -1000:

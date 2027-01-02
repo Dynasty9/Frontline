@@ -89,3 +89,11 @@ func test_a_landed_canopy_lies_in_folds() -> void:
 		if n.y < 0.9:
 			tilted += 1
 	check(tilted > normals.size() / 4, "Its folds catch the light: %d of %d" % [tilted, normals.size()])
+	# (spilled_silk.gdshader reads each bit's place on the open canopy off its UV)
+	var rim := 0.0
+	var mid := INF
+	for uv: Vector2 in (Paradrop.heaped().surface_get_arrays(0)[Mesh.ARRAY_TEX_UV] as PackedVector2Array):
+		rim = maxf(rim, (uv - Vector2.ONE * 0.5).length() / 0.495)
+		mid = minf(mid, (uv - Vector2.ONE * 0.5).length())
+	near(rim, 1.0, 0.01, "the cloth is the whole round of it")
+	check(mid < 0.01, "crown and all")

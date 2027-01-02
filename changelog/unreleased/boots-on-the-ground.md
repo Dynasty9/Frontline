@@ -15,4 +15,4 @@ caption = "The canopy cracks open, a steered descent, and the M4's charging hand
 - **You feel the ground.** Your boots thud, your knees give, and you let go of the toggles as your eyes come up.
 - **Every weapon its own way.** The M4 by its charging handle, the AKM by its bolt, the shotgun by its pump.
 - **It never costs you a shot.** You do it while you get out of your harness. Fire, aim or run and it stops at once.
-- **Your parachute stays behind.** It settles downwind as crumpled silk, its cords strewn back to where you landed.
+- **Your parachute stays behind.** Its silk spills its air, crumples as it falls and settles downwind in a heap, its cords strewn back to where you landed.

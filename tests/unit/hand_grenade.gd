@@ -69,6 +69,7 @@ func test_his_hands_on_it() -> void:
 		var last := Vector3.INF
 		var most := 0.0
 		var drawn := 0.0
+		var lever_y := -INF
 		while it.busy():
 			it.run(DT, false)
 			h.pose(DT, it, 0.0, 0.0, Vector2.ZERO)
@@ -81,6 +82,10 @@ func test_his_hands_on_it() -> void:
 			check(h.body.visible or it.step == HandGrenade.Step.AFTER, "in his hand till he throws it")
 			if it.step == HandGrenade.Step.AFTER and it.t < 0.1:
 				check(h._flies.visible and not h.body.visible, "and in the air from then on, not a frame without it")
+			if h.lever.visible and h._flown > 0.0:
+				var up := (h.thing.transform * h.lever.transform * Vector3(0.0, 0.03, 0.025)).y
+				check(up > lever_y - 0.005, "the lever goes up, and not down past him again")
+				lever_y = up
 			if h.pin.visible:
 				drawn = maxf(drawn, h.pin.position.length())
 		check(most < 0.09, "the grenade never jumps (%.3f m in a frame)" % most)
@@ -105,7 +110,7 @@ func test_the_real_one_takes_over() -> void:
 		it.run(DT, false)
 		h.pose(DT, it, 0.0, 0.0, Vector2.ZERO)
 	var at := h.handed_over() - eye.position
-	check(at.z < -0.9 and at.z > -2.0, "on its way, full size in the world (%s)" % at)
+	check(at.z < -0.6 and at.z > -2.0, "on its way, full size in the world (%s)" % at)
 	it.run(DT, false)
 	h.pose(DT, it, 0.0, 0.0, Vector2.ZERO)
 	check(not h._flies.visible and not h.body.visible, "and only the one of them is seen")

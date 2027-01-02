@@ -48,3 +48,30 @@ func test_hand_over_hand() -> void:
 				was[hand] = now
 			check(held >= 1, "one hand always has hold of it (at %.2f)" % eye)
 	eq(LadderHands.rung_of(30.0, 0.3, 0, 20)[1], 19, "and there's nothing to hold over the top of it")
+
+
+## Walking up to it, his hands come up from his sides once he's near enough, not
+## all at once out where no arm of his could be.
+func test_he_reaches_for_it_from_where_he_is() -> void:
+	if not FirstPersonArms.has():
+		return  # (not in this build)
+	var h := LadderHands.make(0)
+	add_child(h)
+	h.pose(0.016, Transform3D(Basis.IDENTITY, Vector3(0.0, 1.6, 1.3)), Transform3D.IDENTITY, Vector3.UP * 0.3, 30)
+	check(not h.visible, "not from a stride off")
+	var eye := Transform3D(Basis.IDENTITY, Vector3(0.0, 1.6, 0.45))
+	h.pose(0.016, eye, Transform3D.IDENTITY, Vector3.UP * 0.3, 30)
+	check(h.visible, "within reach of it")
+	for arm in h._arms:
+		check((arm.transform * FirstPersonArms.PALM).y < -0.5, "his hands start from his sides")
+	var was := [h._arms[0].transform.origin, h._arms[1].transform.origin]
+	for i in 30:
+		h.pose(0.016, eye, Transform3D.IDENTITY, Vector3.UP * 0.3, 30)
+		for k in 2:
+			var at: Vector3 = h._arms[k].transform.origin
+			check(at.distance_to(was[k]) < 0.1, "and never jump (%.2f m)" % at.distance_to(was[k]))
+			was[k] = at
+	for arm in h._arms:
+		var palm := eye * (arm.transform * FirstPersonArms.PALM)
+		check(absf(palm.z) < 0.1, "up onto the rungs (%s)" % palm)
+	h.queue_free()

@@ -2084,6 +2084,8 @@ void vertex() {
 			vec3 off = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz - CAMERA_POSITION_WORLD;
 			VERTEX.xz -= UV2 * 0.5 * (1.0 - smoothstep(0.3, 1.0, length(off)));
 			VERTEX.y *= smoothstep(0.1, 0.3, length(off));
+			// (and bent down out of his sight of the sky: it stood across it as a long thread)
+			VERTEX.y -= max(off.y + 0.03, 0.0) * 0.9 * (1.0 - smoothstep(0.7, 1.4, length(off))) / max(0.05, length(MODEL_MATRIX[1].xyz));
 		}
 		// each tuft laid over its own way and as far as it was (trodden, rained
 		// on, grown towards the light), so the one clump never stands twice alike

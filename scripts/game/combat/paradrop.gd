@@ -351,18 +351,20 @@ static func cloth(team: int) -> StandardMaterial3D:
 	return _cloth[t]
 
 
-static var _gores: Array[StandardMaterial3D] = [null, null]
+static var _gores: Array[ShaderMaterial] = [null, null]
 
 
-## The same cloth lying on the ground, near enough to see its gores and seams.
-static func lying_cloth(team: int) -> StandardMaterial3D:
+## The same cloth spilled and lying on the ground, near enough to see its gores and seams.
+static func lying_cloth(team: int) -> ShaderMaterial:
 	var t := 1 if team == 1 else 0
 	if _gores[t] == null:
-		var m := cloth(team).duplicate() as StandardMaterial3D
-		m.vertex_color_use_as_albedo = false
-		m.albedo_texture = load("res://assets/gear/parachute/gores.jpg")
-		m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-		m.roughness = 0.68  # (nylon: a dull sheen along its folds)
+		var air := cloth(team)
+		var m := ShaderMaterial.new()
+		m.shader = preload("res://scripts/shaders/spilled_silk.gdshader")
+		m.set_shader_parameter("gores", load("res://assets/gear/parachute/gores.jpg"))
+		m.set_shader_parameter("colour", air.albedo_color)
+		m.set_shader_parameter("sunlit", air.backlight)
+		m.set_shader_parameter("wide", CANOPY_R / 0.9)
 		_gores[t] = m
 	return _gores[t]
 
@@ -403,8 +405,7 @@ class Canopy extends Node3D:
 	var _lines: Array[MeshInstance3D] = []
 	var _ph := 0.0
 	var _sink_from := Vector3.ZERO
-	var _heaped := false
-	var _heap_t := 0.0  # how long since it came down in a heap (s)
+	var _spilled := false
 	var _cords: MeshInstance3D
 	var _team := 0
 
@@ -453,38 +454,33 @@ class Canopy extends Node3D:
 		if down_t > Paradrop.LINGER:
 			queue_free()
 			return
-		# spilled: it sinks, sliding off downwind, and goes flat on the ground
-		var k := Paradrop.CANOPY_R / 0.9
-		# (well clear of him: it lay round his feet like a lid)
+		# spilled: it sinks, sliding off downwind and crumpling as it comes, and
+		# goes flat on the ground (well clear of him: it lay round his feet like a lid)
 		var at := _sink_from + Fires.WIND * minf(down_t, 2.6) * 2.2
 		var floor_y: float = world.ground_y(at) + 0.01
-		at.y = maxf(_sink_from.y - 3.6 * down_t, floor_y)
-		var flat := clampf((at.y - floor_y) / Paradrop.LINE, 0.0, 1.0)
-		_hang.global_transform = Transform3D(Basis.IDENTITY, at)
-		_silk.position = Vector3.ZERO
-		if flat < 0.12 and not _heaped:
-			_heap()
-		if _heaped:
-			# the last of its air goes out of it
-			_heap_t += dt
-			var air := exp(-_heap_t * 3.2)
-			var rest := _lie(Vector3(at.x, lerpf(at.y, floor_y, smoothstep(0.0, 0.16, _heap_t)), at.z))
-			# (strewn on the ground from the first: let down with the silk, they swept across the eyes of the man who landed)
-			var laid := _lie(Vector3(at.x, floor_y - 0.12 * (1.0 - smoothstep(0.0, 0.4, _heap_t)), at.z))
-			var sunk := 0.9 * smoothstep(Paradrop.LINGER - Paradrop.SINKS_AWAY, Paradrop.LINGER, down_t)
-			rest.origin.y -= sunk
-			laid.origin.y -= sunk
-			_hang.global_transform = rest
-			_cords.global_transform = laid
-			_silk.scale = Vector3(lerpf(1.0, 0.94, air), lerpf(1.0, 1.7, air), lerpf(1.0, 0.94, air))
-		else:
-			_silk.scale = Vector3(k * lerpf(0.74, 0.9, flat), k * 0.75, k * lerpf(0.74, 0.9, flat))
+		var lands := maxf(_sink_from.y - floor_y, 0.5) / SINKS
+		at.y = maxf(_sink_from.y - SINKS * down_t, floor_y)
+		if not _spilled:
+			_spill()
+		_silk.set_instance_shader_parameter("spilt", SPILT * minf(down_t / lands, 1.0) + (1.0 - SPILT) * clampf((down_t - lands) / SETTLES, 0.0, 1.0))
+		var sunk := 0.9 * smoothstep(Paradrop.LINGER - Paradrop.SINKS_AWAY, Paradrop.LINGER, down_t)
+		_hang.global_transform = Transform3D(Basis.IDENTITY, at).interpolate_with(_lie(at), smoothstep(0.0, lands, down_t)).translated(Vector3.DOWN * sunk)
+		_cords.visible = down_t > lands * 0.75
+		# (strewn on the ground from the first: let down with the silk, they swept across the eyes of the man who landed)
+		_cords.global_transform = _lie(Vector3(at.x, floor_y - 0.12 * (1.0 - smoothstep(lands * 0.75, lands * 0.75 + 0.4, down_t)) - sunk, at.z))
 
-	## Down: the heap it lies in, its cords back to him.
-	func _heap() -> void:
-		_heaped = true
+	const SINKS := 3.6  # how fast it comes down with no one under it (m/s)
+	const SPILT := 0.55  # how far gone it is as it touches the ground
+	const SETTLES := 0.9  # and how long the last of its air takes to leave it, down (s)
+
+	## The air goes out of it: the cloth that will lie there, its cords back to him.
+	func _spill() -> void:
+		_spilled = true
 		_silk.mesh = Paradrop.heaped()
 		_silk.material_override = Paradrop.lying_cloth(_team)
+		_silk.custom_aabb = AABB(Vector3(-4, -0.5, -4), Vector3(8, 3.5, 8))
+		_silk.position = Vector3.ZERO
+		_silk.scale = Vector3.ONE
 		var cords := MeshInstance3D.new()
 		_cords = cords
 		cords.mesh = Paradrop.heaped_cords()

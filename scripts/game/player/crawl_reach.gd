@@ -14,12 +14,12 @@ const PLANTS := 0.5  # where in his stride (0 to 1) his palm comes down, as a fo
 ## on, where its wrist is, how it's turned (pitch, yaw, roll), how flat it is,
 ## how it gets there].
 const HAND := [
-	[0.0, Vector3(-0.17, -0.18, -0.5), Vector3(-0.05, 0.02, 0.04), 1.0, EASE],
-	[0.08, Vector3(-0.172, -0.19, -0.465), Vector3(0.02, 0.0, 0.04), 0.8, AWAY],
-	[0.46, Vector3(-0.19, -0.225, -0.28), Vector3(0.3, -0.12, 0.1), 0.7, EASE],
-	[0.62, Vector3(-0.215, -0.19, -0.27), Vector3(0.4, -0.05, 0.3), 0.5, EASE],
-	[0.86, Vector3(-0.19, -0.115, -0.44), Vector3(0.3, 0.0, 0.16), 0.85, EASE],
-	[1.0, Vector3(-0.17, -0.18, -0.5), Vector3(-0.05, 0.02, 0.04), 1.0, BLOW],
+	[0.0, Vector3(-0.17, -0.25, -0.6), Vector3(-0.05, 0.02, 0.04), 1.0, EASE],
+	[0.08, Vector3(-0.172, -0.258, -0.56), Vector3(0.02, 0.0, 0.04), 0.8, AWAY],
+	[0.46, Vector3(-0.19, -0.285, -0.3), Vector3(0.3, -0.12, 0.1), 0.7, EASE],
+	[0.62, Vector3(-0.215, -0.24, -0.28), Vector3(0.4, -0.05, 0.3), 0.5, EASE],
+	[0.86, Vector3(-0.19, -0.165, -0.52), Vector3(0.3, 0.0, 0.16), 0.85, EASE],
+	[1.0, Vector3(-0.17, -0.25, -0.6), Vector3(-0.05, 0.02, 0.04), 1.0, BLOW],
 ]
 ## His weapon meanwhile, off where he drags it: left behind as he hauls, then thrust on ahead.
 const WEAPON := [
