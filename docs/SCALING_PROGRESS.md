@@ -5969,6 +5969,43 @@ the distant men 552 (`soldier_view_batch.gd`, likewise), the HUD 488, the
 order of battle 470, the camera 316, the atmosphere 274, input 243 and the air
 layers 226 (each changed by an open pull request), the minimap 194.
 
+## The order of battle keeps its layout while nothing it's laid out from changes (2 January 2027)
+
+Ten times a second the order of battle (`HudOrbat._layout`) laid its lines
+out again, sorting every living squad into infantry or support and every
+listed vehicle into land, air or sea and placing each row, though in a fight
+the squads, the vehicles and the scroll stay the same for seconds at a time.
+The layout is now kept with what it was laid out from (the squads as
+gathered, the same object while nobody changes squad, the living squads, the
+listed vehicles and their sides, the sides shown and the scroll) and given
+back while all of that stands; the lines are only read after it. Test:
+`orbat_rows.gd` (`test_the_kept_layout_is_a_fresh_one`: a man moved, a squad
+killed, the list scrolled and back, vehicles joining, one going over to the
+other side, one leaving, a man leaving any squad, for either side and both:
+every layout, and where it ends, a fresh one's).
+
+Main and this in turn, three rounds each (2-core cloud VM, 8 GB, Godot 4.8,
+native extension built with the installed stable cargo, the same library for
+both, dummy renderer under a virtual display, 1920x1080, Low,
+`--scenario=stress --units=500 --stress-mode=combat --seed=3 --preset=low
+--perf-at=5 --perf-ticks=900`), the list's own time (`roster drawing`), ms
+over the run:
+
+| | main | this |
+| --- | --- | --- |
+| roster drawing | 432.2, 452.7, 417.2 | 347.9, 330.1, 360.0 |
+
+Lower in every pair: about 85 ms less over the run, a fifth of the list's
+time (about 0.09 ms a frame with 500 men). Main-thread script time only, on
+the stand-in renderer: no GPU time or frame rate measured.
+
+Looked at the same day and left, ms over the run on main: the overlay's
+symbols 1,593, men on screen 728, groups 698, speech 663 and labels 661
+(`hud_overlay.gd`, changed by an open pull request), the men's frame 4,896
+and the distant men 575 (`soldier_view_batch.gd`), the HUD 516, the camera
+302, the atmosphere 276, input 252 and the air layers 233 (each changed by an
+open pull request), the ground's shade 187, the minimap 183.
+
 
 
 
