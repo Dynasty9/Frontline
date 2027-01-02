@@ -1447,8 +1447,13 @@ func _rpgs() -> void:
 	gen._house(Vector3(-26, 0, -62), 9.0, 7.0, 0.0, 1.0, false, 0.0)
 	gen._house(Vector3(20, 0, -66), 8.0, 7.0, 0.2, 1.0, false, 0.0)
 	gen._woods(Vector3(46, 0, -58), 9)
+	# (they let the column come on, then fire one after another)
+	var first := 4.0
 	for i in 3:
-		r.spawn_squad("rpg_team", 1, b, Vector3(-9 + i * 9.0, 0, 10), Vector3(-9 + i * 9.0, 0, 9.4))
+		var team: Squad = r.spawn_squad("rpg_team", 1, b, Vector3(-9 + i * 9.0, 0, 10), Vector3(-9 + i * 9.0, 0, 9.4))
+		for s: Soldier in team.members:
+			s.rocket_cd = first
+			first += 0.9
 	for i in 5:
 		var cv: Vehicle = world.spawn("vehicle", {"vkind": "humvee", "team": 0, "owner": a, "pos": Vector3(-64 - i * 17.0, 0, -44), "yaw": -PI / 2.0})
 		cv.roe = 1  # (driving through, not hunting: they fire once they're fired on)
