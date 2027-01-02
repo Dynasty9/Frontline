@@ -1,0 +1,9 @@
+On foot in a firefight, battle sound on, commit 653264cde, Cinematic, 1600x900. ears.webm is 9.4 s from second 16.5 of the take. ears.jpg is 21.45 s. burst-every-frame starts at 21.283 s: flash first seen in the frame at 21.333 s, its sound starts at 21.346 s (RMS over 4 ms goes from 1047 to 3460).
+
+[ears3]
+python3 tools/launch.py film --timeout 1800 --engine=--write-movie --engine=build/fp/ears3.avi --engine=--fixed-fps --engine=60 -- --scenario=attack --seed=3 --play --drop-after=0.2 --drop=-2,20 "--set=edge_pan:false" --nohud --pilot-view=Eyes "--pilot-track=at:0,aim:0,pitch:0.06,throttle:0/at:15,aim:0,pitch:0.06,throttle:0/at:15.01,aim:0,pitch:0.06,throttle:1/at:18.5,aim:0,pitch:0.06,throttle:1/at:18.51,aim:0,pitch:0.06,throttle:0/at:19.5,aim:0,pitch:0.06,throttle:0/at:19.501,aim:0,pitch:0.06,throttle:0,smoke:1/at:19.6,aim:0,pitch:0.06,throttle:0/at:60,aim:0,pitch:0.06,throttle:0" --quit-after=28
+
+sha256
+711088a3fd82b8bd662311928a6b7c7b6ba114f5ab7b9bbdd95559a7bc451c08  burst-every-frame.jpg
+5c8a1582071bc81e3dde1468ca03f42d2c1da213428ed98af8032bce21728a76  ears.jpg
+c63b103cb8135752fd67c5db08dc6cd872e76bd269dc4c8f4b90744c3f3f36f6  ears.webm
