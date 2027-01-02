@@ -54,6 +54,9 @@ var socket := Transform3D.IDENTITY
 var support_basis := Basis.IDENTITY
 var reaction := ImpactResponse.new()
 const BLOW := 16.0  # how hard a rifle's butt throws him over (rad/s)
+const REELS := 6.5  # and how fast he rights himself from it (a bullet only jolts him: RIGHTS)
+const RIGHTS := 12.0
+var _rights := RIGHTS
 var dead := false
 var ragdoll: SkinnedRagdoll
 var ratio := 1.0
@@ -512,6 +515,10 @@ func _seat_weapon(dt: float, authored_gun: Node3D = null, minimum_muzzle_y := -I
 func hit(direction: Vector3, strength := 1.0, blow := false) -> void:
 	var over := Vector3(direction.z, direction.x * 0.25, -direction.x) * strength
 	if blow:
+		_rights = REELS
+	elif reaction.offset.length() < 0.1:
+		_rights = RIGHTS  # (still reeling, he goes on reeling)
+	if blow:
 		reaction.kick(over * BLOW, BLOW)
 	else:
 		reaction.kick(over * 2.5)
@@ -841,7 +848,7 @@ func _blend_pose(dt: float) -> void:
 func _apply_hit(dt: float) -> void:
 	# Every living stance receives the same impact layer before the hands are
 	# seated on the rifle. Crouching or going prone must not swallow the hit.
-	var hit_v := reaction.step(dt)
+	var hit_v := reaction.step(dt, _rights)
 	if native_hit_clip != null and native_hit_time < native_hit_clip.length:
 		native_hit_time += dt
 		var t := minf(native_hit_time, native_hit_clip.length)

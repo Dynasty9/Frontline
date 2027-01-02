@@ -68,19 +68,19 @@ func test_nothing_jumps() -> void:
 
 
 ## A rifle's butt throws a man over further than a bullet does, and he's upright
-## again in under a second.
+## again in a second and a half.
 func test_he_reels_from_it() -> void:
 	var most := PackedFloat32Array()
 	for blow: bool in [false, true]:
 		var man := SkinnedRifleman.new()
 		man.hit(Vector3(0.0, 0.0, -1.0), 0.8, blow)
 		var over := 0.0
-		for i in 60:
-			over = maxf(over, -man.reaction.step(DT).x)
+		for i in 90:
+			over = maxf(over, -man.reaction.step(DT, man._rights).x)
 		most.append(over)
 		check(man.reaction.offset.length() < 0.01, "and upright again")
 		man.free()
-	check(most[1] > 0.3 and most[1] < 0.6, "%.2f rad over, the way he was hit" % most[1])
+	check(most[1] > 0.5 and most[1] < 0.95, "%.2f rad over, the way he was hit" % most[1])
 	check(most[0] < most[1] * 0.3, "a bullet only jolts him (%.2f)" % most[0])
 
 

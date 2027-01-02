@@ -3754,6 +3754,11 @@ paratroopers', `paradrop.gd`).
   hands and his player's computer runs its own, a moment ahead, for the picture. `GrenadeHands` draws it: an M67 for the
   Coalition, a ribbed F1 for the Rebels (`tools/weapons/grenades.py`). He can walk and run while he's at it, and starts
   a magazine change again if he was in the middle of one.
+- **Thrown by a blast.** Close to a burst he's flung off his feet and sees it: his head goes back and over in the air, the
+  ground comes up hard, and he's up again 1.15 s later with his weapon back in his shoulder (`BlastThrow`; the host has
+  him down for exactly as long, where a man of the battle's own is dazed for 2.5 to 5 s).
+- **What he hears** is timed from his own ears, on foot and in a seat; the commander above hears from the ground he's
+  looking at (`Sfx.ear_at`).
 - **The drop.** He walks out of the door of his own nearest finished Barracks (`Pilot.walk_out`), or drops by parachute over the ground that was under the cursor: anywhere on land,
   the enemy's ground included, but not off the map or into deep water. He comes down as the paratroopers do
   (`Paradrop.fall`, the same canopy over him; in first person his own fists on its steering toggles, `ChuteHands`, which he lets go of as his boots come down, his knees giving and his eyes coming up off the ground): out at their 75 m, a second of free fall, then down at about 5 m/s
