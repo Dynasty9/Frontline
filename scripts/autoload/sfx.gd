@@ -63,6 +63,11 @@ const ROLLS_ON := {
 }
 const FAR_BOOMS := 4
 var _snap_ms := 0
+## The place he stands in and the camera he wears, while the player is on foot.
+var field := FieldMix.new()
+## Asks whether something stands between the listener and a place (Surroundings,
+## while the player is on foot; not set otherwise).
+var behind := Callable()
 ## FL_DEBUG_SOUND=1: print each battle sound as it's made, how far off it's
 ## heard and how long it takes to arrive.
 var _debug := OS.has_environment("FL_DEBUG_SOUND")
@@ -326,6 +331,7 @@ func _setup_buses() -> void:
 	# as the speakers go, not clipped into crackle
 	if AudioServer.get_bus_effect_count(0) == 0:
 		AudioServer.add_bus_effect(0, AudioEffectHardLimiter.new())
+	field.fit()
 
 
 ## The turret muffles exterior sounds. Interface and music keep their own mix.
@@ -549,7 +555,7 @@ func _play_now(sound: AudioStream, pos: Vector3, vol_db: float, pitch: float, bu
 	var p: AudioStreamPlayer3D = pool[pool_i]
 	pool_i = (pool_i + 1) % pool.size()
 	p.stream = sound
-	p.bus = bus
+	p.bus = FieldMix.WALLS if bus == &"Effects" and behind.is_valid() and bool(behind.call(pos)) else bus
 	p.global_position = pos
 	p.volume_db = vol_db
 	p.pitch_scale = pitch * randf_range(0.9, 1.1)
@@ -615,7 +621,8 @@ func own_shot(cart: String, low: float, quiet := false) -> void:
 	_own_play(gun, -5.0, randf_range(0.97, 1.03))
 	_own_play("own_action", lerpf(-22.0, -9.0, low), lerpf(1.0, 1.12, low) * randf_range(0.97, 1.03))
 	_own_tail.stream = stream("own_tail")
-	_own_tail.volume_db = -13.0
+	# (under a roof it's the room that answers, not the hills)
+	_own_tail.volume_db = -13.0 - 16.0 * (field.roof if field.on else 0.0)
 	_own_tail.pitch_scale = randf_range(0.94, 1.06)
 	_own_tail.play()
 	duck(4.0)

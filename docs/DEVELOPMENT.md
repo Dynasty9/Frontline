@@ -156,7 +156,7 @@ prints each verdict (`TUNER high: frame 41.0 ms, drawing 6.2, sim 3.1, gpu 35.4 
 - **Interface:** interface scale (relative to the window: `Settings.ui_factor()` is what the window's 2D is
   drawn at), unit activity labels, speech bubbles, cover preview, edge scrolling, camera speed, camera shake.
 - **Audio:** master, music, effects, ambience and interface volumes (each its own mixer bus, set up in
-  `sfx.gd`), music in battle on or off, mute while the window is in the background.
+  `sfx.gd`), music in battle on or off, body camera sound on foot, mute while the window is in the background.
 - **Controls:** every key, by category, rebindable (`keys.gd` holds the actions and their defaults; the
   game asks it `Keys.action_for(event, ids)` for presses and `Keys.held(id)` for held keys, never a keycode).
 
@@ -185,6 +185,7 @@ See [export_presets.cfg](../export_presets.cfg) for the test scripts excluded fr
 | [`autoload/net.gd`](../scripts/autoload/net.gd) | ENet host/join, lobby, teams, start |
 | [`autoload/online.gd`](../scripts/autoload/online.gd) | Match listings, Find Match, STUN, hole punching and account access |
 | [`autoload/sfx.gd`](../scripts/autoload/sfx.gd) | Sound players, travel time, the mixer's buses; which sound each recipe makes |
+| [`audio/field_mix.gd`](../scripts/audio/field_mix.gd) | On foot: echoes of the place he's in and the body camera's microphone (fed by `game/fx/surroundings.gd`) |
 | [`audio/`](../scripts/audio/) | How a sound with no recording in `assets/audio/sfx/` is synthesised: battle, interface and wildlife sounds |
 | [`autoload/music.gd`](../scripts/autoload/music.gd) | Plays the soundtrack: the menu theme, quiet and combat pieces that follow the fighting, victory and defeat |
 | [`test/test_run.gd`](../scripts/test/test_run.gd) | Sets exit code 1 on a script error or a failed check |
