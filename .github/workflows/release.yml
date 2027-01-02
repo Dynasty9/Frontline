@@ -223,7 +223,7 @@ jobs:
     # after the database, or without it for a pull request's trial export
     if: ${{ !cancelled() && needs.plan.result == 'success' && needs.native.result == 'success' && contains(fromJSON('["success", "skipped"]'), needs.database.result) }}
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 50  # takes 23 to 30 on most runners, longer on a slow one
     env:
       GODOT_VERSION: "4.8"
       VERSION: ${{ needs.plan.outputs.version }}

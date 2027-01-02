@@ -112,6 +112,20 @@ impl CornerWeld {
         }
         PackedInt32Array::from(out)
     }
+
+    /// `index` with each corner swapped for the one `shared` (weld's list)
+    /// gives it: a lighter version's triangles, sharing the same corners.
+    #[func]
+    fn through(index: PackedInt32Array, shared: PackedInt32Array) -> PackedInt32Array {
+        let shared = shared.as_slice();
+        let mut out = index;
+        for k in out.as_mut_slice() {
+            if let Some(&first) = shared.get(*k as usize) {
+                *k = first;
+            }
+        }
+        out
+    }
 }
 
 #[cfg(test)]

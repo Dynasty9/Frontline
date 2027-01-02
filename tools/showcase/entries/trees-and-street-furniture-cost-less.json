@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/trees-and-street-furniture-cost-less.md",
+  "summary": "All merged meshes share identical corners, and a town block's trees cast through a shadows-only twin with its own level of detail.",
+  "medium": "text",
+  "stage": "text",
+  "rationale": "A speed-up with no change to see: the shade on the ground and walls measures the same. The before and after frame times are in the pull request.",
+  "source_ref": "HEAD",
+  "sources": [],
+  "output": null
+}
