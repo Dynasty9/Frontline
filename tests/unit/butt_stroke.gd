@@ -65,3 +65,33 @@ func test_nothing_jumps() -> void:
 			if over:
 				check(furthest > 0.15, "%s: his hand leaves it (%.2f m)" % [what, furthest])
 		h.queue_free()
+
+
+## A rifle's butt throws a man over further than a bullet does, and he's upright
+## again in under a second.
+func test_he_reels_from_it() -> void:
+	var most := PackedFloat32Array()
+	for blow: bool in [false, true]:
+		var man := SkinnedRifleman.new()
+		man.hit(Vector3(0.0, 0.0, -1.0), 0.8, blow)
+		var over := 0.0
+		for i in 60:
+			over = maxf(over, -man.reaction.step(DT).x)
+		most.append(over)
+		check(man.reaction.offset.length() < 0.01, "and upright again")
+		man.free()
+	check(most[1] > 0.3 and most[1] < 0.6, "%.2f rad over, the way he was hit" % most[1])
+	check(most[0] < most[1] * 0.3, "a bullet only jolts him (%.2f)" % most[0])
+
+
+## What he sees and hears of his own blow he sees as it lands, and the host's
+## word of it isn't played over it a moment later; of any other man's, it is.
+func test_his_own_blow_is_told_once() -> void:
+	var fx := Fx.new()
+	check(not fx._ahead_of(7), "someone else's blow")
+	fx._struck = 7
+	fx._struck_t = 0.9
+	check(fx._ahead_of(7) and not fx._ahead_of(8), "his own, on that man")
+	fx._struck_t = 0.0
+	check(not fx._ahead_of(7), "and not for good")
+	fx.free()

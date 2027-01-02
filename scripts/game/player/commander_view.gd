@@ -717,8 +717,11 @@ func _strike(dt: float) -> void:
 	if strike.run(dt):
 		var steady := 1.0 if Settings.get_v("shake") else 0.0
 		_punch += Vector3(-0.012, 0.018, 0.022) * steady
-		if CommanderBody.melee_mark(s.position, pilot.controls.aim_yaw, s.team, world.soldiers_near(s.position, CommanderBody.MELEE_REACH + 0.5)) != null:
+		var man := CommanderBody.melee_mark(s.position, pilot.controls.aim_yaw, s.team, world.soldiers_near(s.position, CommanderBody.MELEE_REACH + 0.5))
+		if man != null:
 			Sfx.own_works("own_butt")
+			if world.fx != null:
+				world.fx.own_blow(man, (man.position - s.position).normalized())
 			_punch += Vector3(0.03, -0.012, -0.03) * steady
 			if hands:
 				hands.jolt(Vector3(1.4, 1.2, -1.6))

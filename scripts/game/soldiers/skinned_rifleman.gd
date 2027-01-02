@@ -53,6 +53,7 @@ var weapon: Node3D
 var socket := Transform3D.IDENTITY
 var support_basis := Basis.IDENTITY
 var reaction := ImpactResponse.new()
+const BLOW := 16.0  # how hard a rifle's butt throws him over (rad/s)
 var dead := false
 var ragdoll: SkinnedRagdoll
 var ratio := 1.0
@@ -506,8 +507,14 @@ func _seat_weapon(dt: float, authored_gun: Node3D = null, minimum_muzzle_y := -I
 
 
 
-func hit(direction: Vector3, strength := 1.0) -> void:
-	reaction.kick(Vector3(direction.z, direction.x * 0.25, -direction.x) * strength * 2.5)
+## Hit from the way `direction` goes. A `blow`, a rifle's butt and not a bullet,
+## throws his whole back over and his head after it.
+func hit(direction: Vector3, strength := 1.0, blow := false) -> void:
+	var over := Vector3(direction.z, direction.x * 0.25, -direction.x) * strength
+	if blow:
+		reaction.kick(over * BLOW, BLOW)
+	else:
+		reaction.kick(over * 2.5)
 	# Further impacts add momentum without rewinding or erasing the current flinch.
 	if native_hit_clip != null and native_hit_time < native_hit_clip.length and native_hit_strength > 0.0:
 		return
