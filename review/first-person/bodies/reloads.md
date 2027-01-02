@@ -19,7 +19,7 @@ Changing a magazine in first person now has weight, and every blow lands when yo
 
 - [x] The full test suite passes on top of today's main (1,307 tests: 1,299 passed, 8 skipped, none failed)
 - [x] Filmed on the MacBook Pro at Cinematic with no script or shader errors
-- [x] The host times the reload itself, so a client can't reload faster (`tests/unit/rifle_reload.gd`)
+- [x] His hands take no longer over a reload than the host allows (`tests/unit/rifle_reload.gd`)
 
 ## Presentation
 
