@@ -14,12 +14,12 @@ const PLANTS := 0.5  # where in his stride (0 to 1) his palm comes down, as a fo
 ## on, where its wrist is, how it's turned (pitch, yaw, roll), how flat it is,
 ## how it gets there].
 const HAND := [
-	[0.0, Vector3(-0.17, -0.25, -0.6), Vector3(-0.05, 0.02, 0.04), 1.0, EASE],
-	[0.08, Vector3(-0.172, -0.258, -0.56), Vector3(0.02, 0.0, 0.04), 0.8, AWAY],
-	[0.46, Vector3(-0.19, -0.285, -0.3), Vector3(0.3, -0.12, 0.1), 0.7, EASE],
-	[0.62, Vector3(-0.215, -0.24, -0.28), Vector3(0.4, -0.05, 0.3), 0.5, EASE],
-	[0.86, Vector3(-0.19, -0.165, -0.52), Vector3(0.3, 0.0, 0.16), 0.85, EASE],
-	[1.0, Vector3(-0.17, -0.25, -0.6), Vector3(-0.05, 0.02, 0.04), 1.0, BLOW],
+	[0.0, Vector3(-0.17, -0.262, -0.58), Vector3(-0.04, 0.1, 0.0), 1.0, EASE],
+	[0.1, Vector3(-0.172, -0.27, -0.53), Vector3(0.0, 0.08, 0.0), 1.0, AWAY],
+	[0.46, Vector3(-0.19, -0.3, -0.3), Vector3(0.3, -0.12, 0.1), 0.85, EASE],
+	[0.62, Vector3(-0.215, -0.25, -0.28), Vector3(0.4, -0.05, 0.3), 0.6, EASE],
+	[0.86, Vector3(-0.19, -0.19, -0.5), Vector3(0.3, 0.05, 0.16), 0.95, EASE],
+	[1.0, Vector3(-0.17, -0.262, -0.58), Vector3(-0.04, 0.1, 0.0), 1.0, BLOW],
 ]
 ## His weapon meanwhile, off where he drags it: left behind as he hauls, then thrust on ahead.
 const WEAPON := [
@@ -29,6 +29,7 @@ const WEAPON := [
 	[0.74, Vector3(-0.012, -0.012, -0.06), Vector3(-0.03, 0.06, 0.12), BLOW],
 	[1.0, Vector3(0.012, 0.0, 0.02), Vector3(0.02, 0.02, -0.04), EASE],
 ]
+const PRESSED := 1.25  # how straight the ground presses his fingers: a little past straight
 const WRIST := 0.3  # how far his hand is bent back on his forearm (rad)
 
 
@@ -59,6 +60,10 @@ static func work(hands: CommanderHands, step: float, much: float) -> void:
 	hands.support.transform = CommanderHands.between(hands.support.transform, there, eased)
 	# (flat as it comes down, his fingers dug in as he pulls on it)
 	var flat := FirstPersonArms.hold("bar").toward(FirstPersonArms.hold("open"), lerpf(HAND[i - 1][3], HAND[i][3], u))
+	# (the open hand is one in the air, its fingers hanging: on the ground they lie straight out)
+	var pressed := PRESSED * clampf(1.0 - absf(wrapf(at, -0.5, 0.5)) / 0.3, 0.0, 1.0)
+	for finger in range(1, flat.bones.size()):
+		flat.bones[finger] = flat.bones[finger].slerp(Quaternion.IDENTITY, pressed)
 	flat.bones[0] = Quaternion(Vector3.RIGHT, WRIST)
 	hands.support.bend(hands.holds.toward(flat, eased))
 
