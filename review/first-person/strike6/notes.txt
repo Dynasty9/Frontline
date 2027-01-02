@@ -1,0 +1,15 @@
+Rifle butt, commit 46ba6e5b0, Cinematic, 1600x900. butt.webm is seconds 20.8 to 27.4, butt.jpg 22.27 s. blow-1-close is every 2nd frame from 22.15 s, blow-2-close every 3rd from 25.15 s, dust-every-frame starts at 22.183 s. Loudness (RMS over 8 ms) is over 2500 only from 22.208 to 22.317 s (peak 9178 at 22.233) and from 25.208 to 25.325 s (peak 7088 at 25.242). Dust first visible at 22.317 s.
+GPU ms a frame standing at the line-up: 24.66 (134e9e1b1: 24.35, main d1e7856b5: 24.50).
+
+[strike6]
+python3 tools/launch.py film --timeout 1800 --engine=--write-movie --engine=build/fp/strike6.avi --engine=--fixed-fps --engine=60 -- --scenario=lineup --seed=3 --play --team=1 --drop=1.25,5.5 --nohud --pilot-view=Eyes "--pilot-track=at:0,aim:0/at:22,aim:0,melee:1/at:22.3,aim:0/at:25,aim:0,melee:1/at:25.3,aim:0/at:26.5,aim:0/at:27.5,aim:3.14/at:28.5,aim:3.14,melee:1/at:28.8,aim:3.14/at:60,aim:3.14" --quit-after=31
+
+[gpulineup]
+python3 tools/launch.py film --timeout 900 -- --scenario=lineup --seed=3 --play --drop=0\,20 --pilot-view=Eyes --nohud --pilot-track=at:0\,aim:0/at:60\,aim:0 --gpu-bench=r2-stride6/gpulineup.json --gpu-bench-at=20 --gpu-bench-only=ssao
+
+sha256
+4df69e4a0fd89ab47711258454f02196f34e1782afc99da61e6b5e6988f05f6c  blow-1-close.jpg
+3ce1b904b5f68ba99d19f9f31c2e2e925a2e78b1b860ee739bf31267f147ad36  blow-2-close.jpg
+b172cb8ecb44bd6a361b9a08bf1b334badad12899bfb64f523b10659454000c7  butt.jpg
+b05429dfcb375aa99a6bffa3b5305b87b93eb7ad0f88861afb5c6ab72a431dc7  butt.webm
+7d6f6db08c54d0902d256f6cd3477f26e743bd706069b78a361e9318b96e6fdb  dust-every-frame.jpg
