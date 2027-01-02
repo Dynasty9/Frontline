@@ -6005,3 +6005,832 @@ symbols 1,593, men on screen 728, groups 698, speech 663 and labels 661
 and the distant men 575 (`soldier_view_batch.gd`), the HUD 516, the camera
 302, the atmosphere 276, input 252 and the air layers 233 (each changed by an
 open pull request), the ground's shade 187, the minimap 183.
+
+
+
+
+
+## Still open: men at their base asking for the same cross-map route (24 December 2026)
+
+Found, not fixed. In the AI battle at 2048 m, seed 4 (`--aivai --map-size=2048
+--seed=4 --perf-at=5 --perf-ticks=80000 --perf-details`, `--fixed-fps 30`),
+the worst ticks are route planning: 18.6 ms worst (`pathing` 18.55), 179 ticks
+over 16.7 ms and 32 over 20 ms in 2,667 s, p99 6.7 ms, longest single route
+18.5 ms (cloud machine, 2 cores, one run, with other runs beside it part of
+the time, so the counts are high). A temporary timer round `Nav._route` (not
+committed) split a route of 1.9 to 2.0 km, about 2,000 cells: the abstract
+route (`HNav.route`) 3.5 to 6.4 ms, refining its legs 0.9 to 2.3 ms,
+smoothing 0.6 ms.
+
+Most of the slow routes in the first 600 s come from three men of one squad
+standing still at their base, about (-153, -986), under an `assault` order
+with their goal their `slot` on the far side of the map (care 0.8, so the
+route weighs danger). Each asks for the same 2 km route again every 10 to 20
+seconds without moving a centimetre (one man 22 times in 600 s, 4 to 6 ms a
+time). The route cache doesn't help: its key carries the side's danger
+revision, which moves on between asks, and for the squad-mates who share a
+key the cached route's first leg isn't a straight free line from where each
+one stands. Next: find what sends these men to their place again without
+their walking off (they come back with a route of 149 points, so it isn't
+"no way"), and whether a man who already holds a route to the same place
+should keep it while the danger picture only shifts.
+
+Looked at again on main at 4107d2e (same machine, alone on it, native
+extension built locally with the installed stable cargo): the men standing
+at their base no longer ask again. With a temporary print in `Soldier.go_to`
+for every route over 1.2 km (not committed), 400 s of the same battle had 15
+such asks: one squad's first moves at 39 and 52 s, and one man of squad 8
+sent to the same place again every 60 s while he walks there
+(`_assault_or_defend` -> `order_defend` -> `order_move` -> `cmd_move`, his goal
+unchanged, at 101, 163, 225 and 285 s), each a fresh 1.7 km route from where
+he is. One measured run, `--perf-at=5 --perf-ticks=9000 --perf-details`:
+worst tick 14.6 ms at 39.07 s (`pathing` 11.84, that squad's first 1.9 km
+route), no tick over 16.7 ms, p99 4.85 ms, p95 3.40 ms. So in 300 s there is
+no stall of 16.7 ms or more left to remove here.
+
+What the worst routes are made of, timed inside (temporary timers, which
+slow them): the abstract search (`HNav.route` -> `RouteGraph.path_between`)
+4.4 to 11.7 ms of a careful route across the map, refining its legs 1.9 to
+4.9 ms, smoothing 0.4 to 1.0 ms. The search pops 7,253 nodes of 176,327 for
+a 1.9 km route: its estimate of what's left is the straight distance times
+the graph's floor (0.85 on the danger graph, 0.6 on the vehicles'), while
+the route it finds costs about 1.1 a metre, so it looks well to either side.
+A tighter estimate would change which route is found, so it isn't a free
+fix. Also seen: the AI commanders' river crossing check
+(`CommanderBridges._way_open` -> `Nav.way_length`) asks the vehicles' way
+across the map both ways in turn, 3.2 and 4.0 ms (3,406 and 5,451 pops), once
+per side. Next: whether a man re-sent to the goal he is already walking to
+should keep his route (`cmd_move` with the same goal), checked with the
+determinism test and the test port's fingerprints, since it changes which
+route he walks.
+
+Looked again on main at 2addf06 (24 December, evening), same cloud machine
+(2 cores, 8 GB, Godot 4.8 headless, native extension built with the installed
+stable cargo). `--aivai --map-size=2048 --seed=3 --perf-at=5
+--perf-ticks=7000 --perf-details`, `--fixed-fps 30`, one run alone on the
+machine: worst tick 7.16 ms at 51 s (pathing 6.1, one route), p95 1.79 ms,
+p99 2.58 ms, none over 16.7 ms. No simulation stall left to chase on that
+seed. The worst frames are now the views': main's hitch guard on CI (run of
+2addf06) had scenery construction 49.6 ms at 109.5 s, vehicle models 45.6 ms
+at 220.8 s and street furniture 45.5 ms at 22.5 s. The hitch guard's own
+battle (client and local server, dummy renderer) can't be measured on this
+machine: it runs short of memory at about 50 s of battle, frames climb to
+seconds as it swaps, and the client is killed. A machine with 16 GB or more
+is needed for that one.
+
+### Also tried, no gain shown: a base's camouflage net made ahead (24 December 2026)
+
+The hitch guard on main (three CI runs, 71da58e and two before it) is held
+up most by scenery construction (16-54 ms worst, varying) and street
+furniture (28-37 ms, always in the first 30 s); 9 to 45 frames over 33 ms a
+battle, most of them named for no view system.
+
+On the cloud machine (2 cores, 8 GB, the hitch guard's own command at 70
+and 45 s, `FL_DEBUG_SLOW_BUILD=1`), the longest stretch of a sliced build
+that could not hand back was a side's first forward base
+(`BaseModels.fob`): 44.7 and 31.1 ms in two runs, from the corner poles to
+the first guy wire. Waypoints split one of them: the net's shape
+(`WorksModels.net_mesh`) 16 ms, the netting's first material
+(`Mats.netting_tent`) 14.5 ms. On their own in a unit run they take 4 ms
+each. Making both nets' shapes and the netting during the menu's warm-up
+and the battle's loading left the stretch at 19.5 and 32.2 ms in two runs,
+so the change was not kept. The stretch looks to be mostly the machine's
+contention. A quiet machine, or a Tracy capture, would settle whether the
+net is worth making ahead.
+
+This machine runs out of memory on the hitch guard's battle at about 45 s
+(the kernel kills the game; with the CI's malloc settings sooner). In the
+run that was killed, a 127 ms frame at 47 s was 107 ms of street furniture
+with no slow piece or step named, most likely the memory running out. The
+next run here should measure rendered-view hitches only up to 40 s, or
+find a bigger machine.
+
+### Looked again, nothing to fix: main at 71da58e (24 December 2026, late)
+
+Same cloud machine (2 cores, 8 GB, Godot 4.8 headless, native extension
+built with the installed stable cargo, since the pinned 1.94.0 toolchain
+couldn't be fetched). `--aivai --seed=5 --perf-at=5 --perf-ticks=9000
+--perf-details --quit-after=310`, `--fixed-fps 30`, default 1024 m map, one
+run alone on the machine: worst tick 14.65 ms at 30.1 s (`pathing` 9.97, one
+route), p95 2.64 ms, p99 4.05 ms, no tick over 16.7 ms. Worst frame 18.5 ms,
+one frame over 16.7 ms, none over 20 ms. So seeds 3, 4 and 5 now show no
+simulation stall worth a change.
+
+Main's hitch guard on CI (run of 71da58e): 45 frames over 33 ms and 5 over
+50 ms in 240 s; scenery construction worst 45.4 ms at 190.5 s, street
+furniture 31.9 ms at 29.7 s, vehicle models 20.5 ms at 189.4 s. The hitch
+guard's own battle for 40 s here with `FL_DEBUG_DECOR=1` is no use for the
+views: frames of 0.3 to 1.9 s from 22 s on, in every system at once (grass
+1,854 ms, roster drawing 688 ms), so the machine is swamped, not the street
+furniture. Its only slow pieces were behind the loading screen (a fence 75.6
+ms, a pole 22.5 ms, at 0.1 s). Rendered and view hitches need a bigger
+machine or the reference PC; neither was reachable from this run.
+
+Tried on 25 December (main at 71da58e): whether a pole knocked down is a
+street furniture hitch, since it rebuilds the whole map's overhead wires at
+once (`Decor._build_wires`). It isn't. Timed headless on the map itself
+(temporary lines, not committed: a `Decor` built from the map's own entries,
+the rebuild run six times), 2048 m map: seed 3, 97 spans of wire (5,580
+points, 181 poles), 0.98 to 1.30 ms; seed 4, 102 spans (6,000 points), 0.63
+to 0.98 ms. Too small to be the 31.9 ms frame at 29.7 s on CI; that one is
+more likely a chunk still being built in slices. No change made.
+
+Looked on 25 December (main at b36c389): the late game and the missions.
+Cloud machine, 2 cores, 8 GB, native extension built with the installed
+cargo, `--fixed-fps 30`, one run each, two at a time.
+- `--aivai --seed=3 --perf-at=600 --perf-ticks=9000 --perf-details`: worst
+  tick 12.03 ms at 897 s (AI commanders 9.46), p95 3.15 ms, nothing over
+  16.7 ms. Seed 6, same window: worst 9.61 ms at 837 s (a route, 6.71), p95
+  2.35 ms.
+- `--mission=beachhead` and `--mission=kingpin`, seed 3, 300 s from 2 s:
+  worst 6.66 and 4.84 ms. Missions are too small to stall.
+- Main's hitch guard on CI (b36c389): worst frames scenery construction 64.2
+  ms at 23.6 s, vehicle models 41.3 ms at 4.9 s, everything else under 13
+  ms; 7 frames over 33 ms, 4 over 50. The three runs before it put
+  scenery construction's worst at 25.7, 45.4 and 54.1 ms at different times
+  each, so it still can't be pinned to one piece from CI's tally alone.
+
+What the AI commanders' slow turns are made of (temporary timers round each
+step of `CommanderAI.tick`, not committed; seeds 3 and 6 to 905 s; turns
+over 3 ms, 45 of them): mostly `economy.tick`, the base building, at 4 to
+7.6 ms a turn and again and again from about 250 s on, in both seeds and
+both sides; once `_military` at 9.1 ms (the 897 s tick above) and 6.4 ms at
+627 s. The first turns at 3 to 4 s cost 8 to 9.5 ms in all, spread over the
+steps. None of it makes a tick over 16.7 ms on this machine, so nothing was
+changed. Next: time inside `CommanderEconomy.tick` to find which part grows
+with the base (where to build, likely), and spread it over turns or keep its
+answer, if a bigger battle shows it reaching a whole frame.
+
+Looked on 25 December, early (main at 841d895): what wasn't measured yet.
+Cloud machine, 2 cores, 7 GB, native extension built with the installed
+cargo, `--fixed-fps 30`, one run each, alone on the machine.
+- `--aivai --seed=7 --perf-at=5 --perf-ticks=9000 --perf-details`: worst
+  tick 10.07 ms, p50 1.10 ms, p95 2.04 ms, nothing over 16.7 ms.
+- `--mission=skyhook` and `--mission=ambush`, 300 s from 2 s: worst 5.94
+  and 6.80 ms (longest route 3.2 and 4.1 ms). Every mission has now been
+  measured, and none comes near a frame.
+- The hitch guard's battle, 40 s, `--hitch-ms=20`, twice: every frame here
+  is 20 to 30 ms, spread over all the view systems at once, and from about
+  15 s on the machine stalls (the effects and the sky 105 to 107 ms in one
+  run, nothing like it in the other). Before that, each system's worst
+  frame: street furniture 11.1 and 15.7 ms (27 to 37 ms on CI in four of
+  six runs), vehicle models 8.4 ms, scenery construction 126 and 18.9 ms.
+  So the view hitches CI shows can't be reproduced on this machine.
+- Main's hitch guard on CI, last six runs: street furniture's worst is 27 to
+  37 ms in four of them, always in the first 30 s (1.8, 10.6, 18.7, 29.7 s),
+  the one view hitch that repeats. Scenery construction's worst (15.9 to
+  64.2 ms) and vehicle models' (8.7 to 41.3 ms) land at a different time in
+  each run. Next, on a machine that can draw the battle: find what street
+  furniture does in its worst early frame (the hitch log names the frame;
+  Tracy names the piece).
+
+Looked on 25 December, 04:30 (main at 841d895): street furniture in the
+hitch guard's battle. Main's hitch guard on CI put its worst frame at 67.65
+ms at 44.9 s (4 frames over 16 ms); the three runs before at 31.3, 34.8 and
+42.6 ms, at 16.9, 21.3 and 10 s. Here (cloud machine, 2 cores, 7 GB) the
+hitch guard's own battle ran the whole 60 s this time, without CI's malloc
+settings, `--hitch-ms=30 --quit-after=60`, `FL_DEBUG_DECOR=1`, with temporary
+timers round each part of `Decor._process_inner` (not committed): street
+furniture worst 17.0 ms at 45.4 s, one frame over 16 ms. Every slow part was
+building chunks still to do (`_build_some`, 1,288 chunks at 0.4 s and still
+340 to go at 45 s); no piece was knocked down by a blast or crushed by a
+vehicle in those 60 s, and the street lights never came on. The only steps
+over 8 ms after loading were the merged meshes (`Mats._emit_cut`, 8.4 to 11.1
+ms, six times; `_emit_proxy` 8.3 to 9.1 ms, twice). Those run on the main
+thread only because the hitch guard draws with the dummy renderer
+(`Mats.async_meshes` is off there); on a graphics card the same steps go to a
+worker (`MeshJob`). So much of street furniture's tally on CI is likely the
+dummy renderer's, not a player's stutter. No change made. Next: run the
+battle on a machine with a real renderer (the reference PC) and see whether
+street furniture still has a frame over 16 ms there; if not, the hitch
+guard's street furniture budget is measuring the test, not the game.
+
+Looked on 25 December, 05:35 (main at 841d895): what hadn't been measured for
+its worst ticks. Cloud machine, 2 cores, 7 GB, Godot 4.8 headless, native
+extension built with the installed Rust, `--fixed-fps 30 --perf-details`, one
+run each, two at a time:
+
+- `--aivai --map-size=3072 --seed=8`, 300 s from 2 s: worst tick 13.79 ms,
+  p95 1.80 ms, nothing over 16.7 ms (longest route 12.6 ms).
+- `--aivai --seed=9`, 300 s from 1 s: worst 12.88 ms at 48 s (a route,
+  11.48), p95 1.60 ms, nothing over 16.7 ms.
+- `--mission=bridgehead --seed=3`, 300 s from 2 s: worst 10.76 ms, nothing
+  over 16.7 ms. Every mission has now been measured.
+- `--scenario=nuke --seed=1`, 50 s from 1 s: worst 19.6 to 28.4 ms over six
+  runs, 1 to 5 ticks over 16.7 ms, all as the bomb goes off (10.03 to 10.3 s),
+  most of it "terrain + cleanup". Timed inside it (temporary timers, not
+  committed): `TerrainMap.tick` writing back the cover map, 1,417 cells in
+  the first tick and 340 to 900 a tick for the next eight, and almost all of
+  that the routes being told of every cell (`Nav._recompute`, 5.4 us a
+  cell). That's the scenario's own map: its cells were never weighed
+  (`_nav_weighed` false), so `tell_all` is on and every cell is told. In a
+  generated battle the same bomb (set off by a temporary hook on the
+  harbour at 60 s, `--aivai --seed=3`, 30 s from 55 s) gave a worst tick of
+  14.52 ms, and no write-back told the routes of more than 100 cells. So
+  it's no player's stutter. Tried telling the routes only when a cell's
+  rubble or trench comes or goes (they weigh nothing finer): no gain in the
+  scenario, since `tell_all` skips that test, and nothing to gain in the
+  battle. Not kept.
+
+Nothing in the simulation reaches a 16.7 ms tick in any battle or mission
+measured here. What's left is in the views, and needs a machine that can
+draw the battle.
+
+### The hitch guard's battle, first seconds (main at aad6913, 25 Dec)
+
+Cloud machine, 2 cores, 7 GB, Godot 4.8, native extension built with the
+installed cargo. The hitch guard's own battle under `xvfb-run` and the dummy
+renderer (`--local-server --map-size=2048 --team=-1 --seed=3`,
+`--hitch-ms=30`, `FL_DEBUG_MODELS=1`), two runs, 60 s and 14 s. Only the
+first ~12 s can be read: from about 13 s every view system's frame grows to
+0.2 to 1 s together, and in the second run the kernel killed a process for
+lack of memory. In those first seconds:
+
+- run 1: vehicle models 103 ms in one frame at 7.1 s; scenery construction
+  112 and 119 ms at 7.5 and 7.7 s; resource drawing 109 ms at 8.2 s; fx
+  104 ms at 12.2 s.
+- run 2: none of these. Worst view frame 95 ms at 5.0 s (grass 8 ms, the
+  rest unnamed); nothing over 60 ms from a single system.
+
+The vehicle models frame has no `MODELSTEP` line in either run, so it isn't
+a scenery vehicle's sliced build (`StructureView._build_vehicles` with jobs);
+the spare models (`VehicleModels.step_spares`) are the other thing timed
+under that name. One run in two isn't enough to measure a fix by, so nothing
+changed. Next, on the reference PC: whether `step_spares` overruns
+`SPARE_BUDGET_US` with a real renderer, and the fx frame (a first use?).
+
+Looked on 25 December, 13:45 (main at d94b67e): the missions and the
+scenarios with one big moment in them (a strike, a blast, a landing), for
+their worst ticks. Cloud machine, 2 cores, 7 GB, Godot 4.8 headless, native
+extension built with the installed Rust, `--fixed-fps 30 --perf-details`, one
+run each, alone on the machine. Main's hitch guard on CI (the run for
+d94b67e): worst frame 20.6 ms (scenery construction at 150 s), one frame over
+33 ms, none over 50.
+
+| run | worst tick | at | what | p99 frame | ticks over 16.7 ms |
+| --- | --- | --- | --- | --- | --- |
+| `--mission=beachhead --seed=3`, 200 s from 5 s | 12.20 ms | 42 s | soldiers 11.29 (one man's `_weapon_tick`, 10.0) | 4.80 ms | 0 |
+| `--mission=kingpin --seed=3`, 200 s | 5.67 ms | 94 s | rules + fog 4.89 | 3.42 ms | 0 |
+| `--mission=skyhook --seed=3`, 200 s | 3.02 ms | 120 s | soldiers 1.43 | 1.77 ms | 0 |
+| `--mission=bridgehead --seed=3`, 200 s | 11.23 ms | 137 s | pathing 6.03 | 3.95 ms | 0 |
+| `--mission=ambush --seed=3`, 200 s | 8.59 ms | 113 s | pathing 5.49 | 2.21 ms | 0 |
+| `--scenario=nuke --seed=1`, 50 s from 2 s | 21.75 ms | 10.1 s | terrain + cleanup 12.49 | 2.91 ms | 3 |
+| `--scenario=airdef --seed=1`, 50 s | 11.47 ms | 6.2 s | rules danger 10.58 | 6.08 ms | 0 |
+| `--scenario=fleet --seed=1`, 50 s | 10.05 ms | 17.2 s | vehicles+projectiles 9.59 | 1.94 ms | 0 |
+| `--scenario=bridge_blow --seed=1`, 50 s | 7.27 ms | 45.6 s | structures 7.07 | 0.66 ms | 0 |
+
+Under 6 ms at worst: paradrop, shelling, firemission, fire, towers, air,
+support, navy, town, breach, heli, drone, cram, convoy.
+
+- **The nuke's ticks over 16.7 ms are the scenario's, not a battle's.** With
+  temporary timers round `TerrainMap.tick` (not committed): the strike queues
+  some 4,000 cells of cover to work out again, 2,500 a tick. The cover jobs
+  take 2.3 ms for 1,417 cells, laying out the structures near them 1.7 ms, and
+  writing the results back 7.9 ms, nearly all of it telling the routes of
+  every cell (`_nav_refresh`). A scenario's map is never weighed by the routes
+  (`_nav_weighed` false), so it tells them of every cell; a battle's map
+  tells them only of the cells whose rubble or trench came out otherwise. Not
+  measured in a full battle with a nuke: that's next if anyone wants it.
+- **The side's danger map, once a second** (`Rules._danger_maps`), is airdef's
+  worst tick: each of the three route graphs takes about 1 ms per side for
+  some 45 to 110 hot clusters. Timed inside `HNav._danger_cell` (temporary):
+  of each 0.7 ms, 0.15 to 0.2 ms is building the cluster's id list
+  (`PackedInt64Array` from its nodes and its mids' keys) and 0.4 to 0.6 ms the
+  native `scale_from` over about 1,600 ids (some 0.3 us an id). Caching the id
+  lists would take a fifth off a tick that is under 12 ms already, so not
+  done; if it ever matters, doing all three graphs in one native call is the
+  bigger part.
+- Nothing above is over 16.7 ms in a battle a player plays, so no change was
+  made. Rendered spikes were not measured: no reference PC was reachable from
+  this run.
+
+Looked on 25 December, 15:40 (main at 04607e3): two battles not measured
+before, and the hitch guard's view hitches again. Cloud machine, 2 cores,
+8 GB, Godot 4.8 headless, native extension built with the installed Rust,
+`--fixed-fps 30 --perf-details`, one run each, alone on the machine:
+
+| run | worst tick | at | what | p99 tick | ticks over 16.7 ms |
+| --- | --- | --- | --- | --- | --- |
+| `--aivai --seed=10`, 300 s from 5 s | 9.62 ms | 305 s | rules + fog 7.23 (the danger map) | 3.24 ms | 0 |
+| `--aivai --map-size=2048 --seed=11`, 300 s | 8.98 ms | 50 s | pathing 7.76 (one route) | 2.54 ms | 0 |
+
+Main's hitch guard on CI (1279935 and 115e164): street furniture 57.6 and
+45.2 ms, scenery construction 49.0 and 51.4 ms, and once "ovl symbols"
+(the squad symbols on the map, `_nato_markers`) 37.8 ms at 92.2 s, a single
+frame. The hitch guard's battle here (40 s, `FL_DEBUG_DECOR=1`) again swamps
+the machine from about 26 s (frames of seconds in every view), and before
+that street furniture's slowest frames after loading were 8 to 10.6 ms, its
+slowest steps the merged meshes (`_emit_cut` 8.2 to 10.1 ms, `_emit_proxy`
+10.2 ms). Nothing reproducible over 16 ms, so no change.
+
+- **The Mac takes the hitch guard's slow path, and more.** project.godot draws
+  on the main thread on macOS (`thread_model.macos=1`). There
+  `Mats.async_meshes` is off, so every merged mesh of street furniture and
+  scenery is packed on the main thread, as on the dummy renderer; and
+  `SlicedBuild.allowed()` is false (`RenderingServer.is_on_render_thread()`),
+  so a chunk's pieces aren't laid out in slices either: a fence bay was
+  40 to 90 ms of one frame on the PC before slices. The note of 04:30 above
+  (street furniture's tally "likely the dummy renderer's, not a player's
+  stutter") holds for Windows and Linux only. Next, on the Mac under Tracy:
+  the hitch guard's battle, for street furniture's and scenery construction's
+  worst frames. A fix would have to make meshes off the main thread with the
+  renderer on it, which can't be tried without a Mac.
+- Rendered spikes were not measured: no reference PC was reachable from this
+  run.
+
+**Christmas Day, on main at 8cac0b9.** Cloud machine, 2 cores, 8 GB, Godot
+4.8 headless, native extension built with the installed cargo, one run at a
+time, `--fixed-fps 30 --perf-at=1 --perf-details`:
+
+| run | battle time | worst tick | made of | ticks over 16.7 / 20 / 33 ms | p99 |
+| --- | --- | --- | --- | --- | --- |
+| `--aivai --map-size=2048 --seed=3` | 2,500 s | 22.0 ms at 2483.8 s | rules + fog 8.0, terrain + cleanup 5.8 | 5 / 1 / 0 | 7.2 ms |
+| the same again (temporary timers in) | 2,490 s | 17.3 ms at 2337.6 s | pathing 11.8 (one route) | 4 / 0 / 0 | 6.2 ms |
+| `--aivai --map-size=2048 --seed=7` | 2,000 s | 17.7 ms at 1638.0 s | pathing 8.0 | 1 / 0 / 0 | 4.4 ms |
+| `--mission=beachhead`, `skyhook`, `kingpin` (seed 3) | 300 s each | 11.4, 3.2, 6.8 ms | soldiers 10.8 at 42 s (the landing), AI commanders, rules | 0 / 0 / 0 | 3.2, 1.2, 3.2 ms |
+
+No tick over 33 ms anywhere, so no change. The 22 ms tick of the first run
+was 13.4 ms in the second (same tick, same events): a town changing hands.
+Temporary timers (not committed) put a capture at 5 to 9 ms in the town's
+own tick (`Rules.capture_town`, which lays the town's road then; not split further), then 3.7 and 5.4 ms of
+`rules.tick` in the next two ticks (the two sides' supply roads laid again,
+as `_rebuild_in` spreads them), with `terrain.tick` (the cover map's work,
+2,500 a tick) at 2 to 3.6 ms beside them. The one cost that comes back in
+every battle is a single long route: 8 to 14 ms, most often a squad's first
+route across the map (seed 7 at 46.7 s: pathing 14.0 of a 15.5 ms tick).
+That is the next one, and needs the abstract search itself made cheaper
+without changing which route it finds.
+
+Main's hitch guard on CI (8cac0b9): 14,145 frames over 240 s, 3 over 33 ms
+and none over 50 ms; worst per view system scenery construction 19.5 ms,
+street furniture 14.7, vehicle models 13.5, grass 11.4, soldiers 10.2. All
+well within budget. Rendered spikes were not measured: no reference PC was
+reachable from this run.
+
+**Christmas night, on main at 6a36334.** Cloud machine, 2 cores, 8 GB,
+Godot 4.8, native extension built with the installed cargo, one run at a
+time.
+
+- `--aivai --map-size=2048 --seed=7 --perf-at=5 --perf-ticks=1800
+  --perf-details`, `--fixed-fps 30`, 60 s: worst tick 7.18 ms at 53 s
+  (pathing 6.1, one route), p99 1.98 ms, nothing over 16.7 ms.
+- The hitch guard's battle on a 1024 m map (its own flags otherwise, dummy
+  renderer under `xvfb-run`, `FL_DEBUG_SLOW_BUILD=1`, 150 s): 8,550 frames,
+  76 over 33 ms and 3 over 50 ms, but no view system's worst frame over
+  24 ms (grass 24.0 at 8 s, scenery construction 22.8 at 8.3 s, vehicle
+  models 18.4 at 13.4 s). The frames over 33 ms are the machine: their view
+  time is spread over every system at once.
+- The same at 2048 m: clean for 43 s (scenery construction 35.9 ms at 26 s,
+  its parts spread over in view, slicing and hiding), then gaps of 100 ms
+  between two marks with no work between them, and at 50 s a 525 ms frame
+  as memory ran out. Stopped there.
+- One wreck built in the battle at 41 s took 14.9 ms, 7.2 of it under
+  "vehicle copied". Timed on their own (a temporary unit test, not
+  committed), a burnt hulk's copy takes 0.2 to 0.75 ms (tank 77 nodes,
+  0.32 to 0.75 ms; IFV, old tank and truck less). So that 7.2 ms was the
+  machine too, and copying hulks ahead would gain nothing.
+
+Main's hitch guard on CI, the last eight runs: scenery construction is the
+worst view system in seven of them, 23 to 77 ms, and most often late in the
+battle (90 to 145 s), not while it loads; street furniture is the other,
+30 to 66 ms at 15 to 42 s. CI keeps only the tally, so what those frames are
+made of can't be read back. The next step that can tell: the hitch guard's
+battle run with `FL_DEBUG_SLOW_BUILD=1` on a machine that can hold it (the
+reference PC, or a CI run whose log is read), to see which part of
+scenery construction (merging, slicing, in view, in turn, hiding) the late
+frames are. No code change. Rendered spikes were not measured: no reference
+PC was reachable from this run.
+
+### Scenery blocks merged mid-battle, split by step (main at 8723e54, 26 Dec)
+
+CI's hitch guard on main still names scenery construction as its worst view
+system: 47 ms at 100 s, 67 ms at 198 s and 21 ms at 28 s in the last three
+runs. Here (2-core cloud VM, 7 GB, Godot 4.8, dummy renderer under xvfb, the
+hitch guard's battle: `--local-server --map-size=2048 --team=-1 --seed=3`,
+`FL_DEBUG_SLOW_BUILD=1`, 150 s) a temporary timer inside
+`StructureView._step_batch` (not committed) split a block's merge, the part
+done on the main thread:
+
+- taking one piece's triangles (`_take_triangles`, i.e. `Mats.collect` of its
+  model) is never cut short: one piece was 9 to 16 ms (a tree, a house wall,
+  a floor, a low wall). House walls (56) and trees (35) are most of those over 3 ms.
+- hanging the finished meshes (`_hang_meshes`: a MeshInstance3D a material,
+  then the shadow proxies) 3 to 9 ms for a block of 4 to 52 materials, and
+  `_finish_batch` another 1.5 to 3.9 ms, both in the same frame.
+- listing the meshes' arrays before the worker (`_begin_meshes`) up to 7.6 ms
+  for a block of 117 pieces.
+
+So a block can put 10 to 13 ms in one frame from hanging and finishing alone.
+Candidates for the next run: hang a few of the block's meshes a frame (the
+holder stays hidden till the last), and cut a big piece's collect short.
+Neither was tried: the numbers can't be trusted here. The battle runs a host
+and a client, which together fill the VM's memory (6.5 of 7 GB from 90 s; the
+first try was killed for memory at 185 s), and from then frames of 100 to 165
+ms land on whichever part of the scenery's frame is running (in view, in turn,
+slicing, hiding), so no before and after could be told apart. This needs a
+machine with more memory, or the reference PC. Rendered spikes were not
+measured: no reference PC was reachable from this run.
+
+### Street furniture's frame at about 25 s: a slice that won't hand back (main at 34a99b9, 28 Dec)
+
+CI's hitch guard on main names street furniture at the same moment in both of
+the last two runs: 19.64 ms at 25.8 s (34a99b9) and 54.75 ms at 25.6 s
+(da1b55c). The hitch guard's own battle here (cloud machine, 2 cores, 8 GB,
+`--local-server --map-size=2048 --team=-1 --seed=3`, dummy renderer under xvfb,
+`--hitch-ms=30`, 40 s, `FL_DEBUG_DECOR=1`) reproduced it in the one run that
+finished: street furniture's worst frame 18.71 ms at 23.7 s, printed as
+`DECOR slow frame 18.5 ms at 23.7 s (606 chunks to go)`.
+
+Temporary timers (not committed) round each part of `_build_some` put it all in
+one place: the chunk's pieces laid out in slices (`SlicedBuild.slice`). Given
+2 ms (the idle budget) or 6 ms (in view), a slice routinely takes 5 to 16 ms,
+and 104 to 108 ms when the machine stalls (a run later killed for memory).
+Merged-mesh steps (`_emit_cut`, `_emit_proxy`) were 6 to 10 ms each, the same
+as before, but none of the slow frames after 10 s was one. Mood, commit_steps
+and laying out without slices were never over 3 to 5 ms.
+
+A slice hands back only where the work calls `Mats.breathe()` (each part a
+piece is made of, and merging), so a piece with one heavy part, or with parts
+that never breathe, runs past its slice. Next: in `_lay_out`, print the piece
+kind and time even when it's sliced (the `DECOR slow piece` print skips sliced
+pieces today), find which kinds run over, and add breathing points in their
+builders (or make their heavy part cheaper). That fixes Mac players' frames
+too where the slice is on the main thread's clock.
+
+Note for runs on this machine: the hitch guard's battle starts a host
+(`--managed-server`) that outlives a client killed by `timeout` or for memory.
+Three such hosts held 3.6 GB here and made the next battles run out of memory;
+`pkill -f managed-server` after each run. No code change. Rendered spikes were
+not measured: no reference PC was reachable from this run.
+
+### The AI battle's worst routing ticks are mostly the measurement (main at 1a6c959, 28 Dec)
+
+An earlier run (main at 301d422, notes in the pull request only) put the AI
+battle's worst ticks, 32 to 40 ms at 3236.6 s, in `Nav.take_paths`: the main
+thread waiting in the planner's `finish` for routes sent at the end of the tick
+before, then waiting again in the "at once" round for one more.
+
+Cloud machine, 2 cores, 8 GB, Godot 4.8 headless, native extension built with
+the installed cargo. `--aivai --map-size=2048 --seed=3 --perf-at=5
+--perf-details`, `--fixed-fps 30`, temporary timers round the two waits (not
+committed), printed when over 4 ms:
+
+| run | battle time | worst tick | ticks over 16.7 / 20 / 33 ms | waits at the tick's start over 4 / 10 ms | "at once" waits over 4 ms |
+| --- | --- | --- | --- | --- | --- |
+| as CI and earlier runs measure | 2,000 s | 23.9 ms at 1903.5 s (pathing 21.7) | 3 / 1 / 0 | 16 / 3 (worst 14.1) | 7 (worst 7.5) |
+| a 25 ms pause after each tick that sent routes | 1,920 s | (the pause itself counts) | | 1 / 0 (4.3) | 5 (worst 7.7) |
+
+The 23.9 ms tick was 14.1 ms waiting for 5 routes sent the tick before plus
+7.5 ms in the "at once" round for one 2 km route. With `--fixed-fps` the next
+tick starts the moment the last one ends, so the planner's threads get no time
+between ticks, which a game played at 30 ticks a second gives them (about 30 ms
+less the tick and the frame). With that time given back (the temporary pause,
+which changes nothing in the battle), the wait at the start of a tick all but
+goes. What a player can still get is the "at once" round: one long route
+searched while the tick waits, 4 to 7.7 ms here, so ticks of about 12 ms at
+worst, none over 16.7 ms.
+
+So `--fixed-fps` battles overstate routing stalls; judge them by the "at once"
+round's wait. Ways to cut that one were thought through, not tried: keeping a
+route asked for by a side with no player out of the round changes when AI men
+set off (one tick later), and taking the round's answers later in the same tick
+would have the planner's threads read the hierarchy while `update_hier` repairs
+it. No code change. Rendered spikes were not measured: no reference PC was
+reachable from this run.
+
+Also seen again: every `--aivai` run on main prints thousands of `SCRIPT
+ERROR`s for a freed target (2,811 in `Soldier._target_valid`, 736 from
+`Soldier._scan_work` into `Combat.search`), so such a run exits `TESTRUN
+failed`.
+
+## A long route's search, made cheaper in memory but not enough (28 December 2026, midday)
+
+Main at 8080b3f. Cloud machine, 2 cores, 8 GB, Godot 4.8 headless, native
+extension built with the installed cargo. `--aivai --map-size=2048 --seed=12
+--perf-at=5 --perf-ticks=18000 --perf-details`, `--fixed-fps 30`: worst tick
+18.23 ms at 46.8 s (pathing 16.9), one tick over 16.7 ms, none over 20, p99
+2.44 ms. A shorter run of the same: 19.01 ms at 46.8 s again. A temporary
+timer in the planner (not committed) put the slowest single route at 11.4 ms,
+10.2 of it the abstract search: 12,354 steps over a graph of 181,625 points,
+about 0.8 us a step, from (948, 41) to (1274, 1972). The ends' entrance lists
+were 8 to 11 long.
+
+The hitch guard's battle at 1024 m (dummy renderer under xvfb, `--hitch-ms=30`,
+240 s) swamps this machine again (median frame 16.5 ms). Its one frame made
+of game logic was the AI commanders at 3.2 s, 30 ms; headless the same step
+(the river crossing check's way across the map, step 2) is 5 ms, so most of
+that was the machine.
+
+Tried, in the threads' search (`Graph::between`), all giving the same steps
+and the same route (step counts the same to the one, determinism test passed):
+each point's cost, parent and generation kept in one slot; the entrances
+linked to the ends marked rather than looked for in their lists at every link;
+what is left only worked out for a step that's taken; and a point's two links
+kept in the point itself. Timed on the same routes, the search repeated 15
+times (warm, least of them):
+
+| route | main | slots and marks | and links in the point |
+| --- | --- | --- | --- |
+| 1 (2,043 cells) | 5.17, 5.58 ms | 4.38, 4.63 ms | 4.37 ms |
+| 4 (2,148 cells) | 3.36, 3.37 ms | 2.73, 2.90 ms | 2.68 ms |
+
+About a fifth off, short of taking the worst tick under 16.7 ms, so no pull
+request. The change is on the branch `perf/stutter-route-search-memory` for a
+later run to build on. What's left is the search's size: 7,000 to 13,000 steps
+for a route across the map, which only a tighter estimate would cut, and that
+changes which of equal-cost ways is found. Rendered spikes were not measured:
+no reference PC was reachable from this run.
+
+## Nothing to fix in the simulation, and the views are all under open pull requests (28 December 2026, evening)
+
+Main at a3449768. Cloud machine, 2 cores, 7 GB, Godot 4.8 headless, native
+extension built with the installed cargo, `--fixed-fps 30 --perf-details`, one
+run at a time, alone on the machine. A temporary print of every tick over
+12 ms and of every AI commander step over 4 ms (not committed):
+
+| run | battle time | worst tick | made of | ticks over 16.7 / 20 / 33 ms | p99 |
+| --- | --- | --- | --- | --- | --- |
+| `--aivai --map-size=1024 --seed=3` | 1 to 480 s | 10.10 ms | | 0 / 0 / 0 | 3.21 ms |
+| the same, longer | 1 to 1,110 s | 45.1 ms at 1067.7 s | pathing 38.0 | 5 / 3 / 2 | 5.84 ms |
+| `--aivai --map-size=2048 --seed=13` | 5 to 1,100 s | 16.07 ms at 467.3 s | AI commanders 14.8 | 0 / 0 / 0 | 3.39 ms |
+| the same again, timers in the commander's steps | 5 to 525 s | 7.48 ms | | 0 / 0 / 0 | 3.28 ms |
+
+The first supply truck's tick that #1368 left (20 to 25 ms on seed 3 at
+1024 m) didn't come back: nothing over 10.1 ms in the first 480 s. The 45 ms
+tick at 1067.7 s is the planner's threads finishing late under `--fixed-fps`
+(see "the routing stalls are mostly the measurement" above). Seed 13's 14.8 ms
+commander tick did not come back when run again: no commander step over 5.5 ms
+(the bases' `carry_on`, step 4) in the same stretch, so it was the machine.
+
+The view hitches CI names (scenery construction, vehicle models, the spare
+models) are all in `structure_view.gd`, which #1378 changes, and the street
+furniture lead (#1340's hand-back in `Mats._append`) waits on #1278's change to
+`mats.gd`. So no code change. Next, once those are in: the vehicle models'
+42.5 ms frame at 152.6 s in CI's hitch guard on a3449768. Rendered spikes were
+not measured: no reference PC was reachable from this run.
+
+### Update: main at fff518e (28 December 2026, late evening)
+
+Cloud machine, 2 cores, 8 GB, Godot 4.8 headless, native extension built with
+the installed cargo, one run alone on the machine:
+
+| run | battle time | worst tick | made of | ticks over 16.7 / 20 / 33 / 50 ms | p95 | p99 |
+| --- | --- | --- | --- | --- | --- | --- |
+| `--aivai --map-size=2048 --seed=12 --perf-at=5 --perf-ticks=9000 --perf-details`, `--fixed-fps 30` | 5 to 305 s | 14.91 ms at 46.8 s | pathing 13.37 | 0 / 0 / 0 / 0 | 1.68 ms | 2.19 ms |
+
+The worst tick is again one squad's first long route. CI's hitch guard on the
+last four commits of main (b4437bc, a344976, 600fa54, fff518e): frames over
+33 ms 5, 14, 20, 2; none over 100 ms. Scenery construction is the worst view
+system in all four (32.9, 47.7, 42.0, 30.9 ms, at 83, 111, 66 and 40 s), then
+vehicle models (27.9, 42.5, 23.5 ms; 6.5 ms on fff518e). The vehicle models'
+42.5 ms frame named as next above did not come back. Scenery construction's
+frames can't be reproduced here (the hitch guard's battle swamps this machine,
+as noted above), so no code change. Next: scenery construction in the hitch
+guard on a machine that can draw the battle. Rendered spikes were not
+measured: no reference PC was reachable from this run.
+
+### Update: main at fff518e (29 December 2026, early)
+
+Cloud machine, 2 cores, 8 GB, Godot 4.8, native extension built with the
+installed cargo, one run at a time, alone on the machine.
+
+| run | battle time | worst tick | ticks over 16.7 ms | p50 | p95 |
+| --- | --- | --- | --- | --- | --- |
+| `--aivai --map-size=2048 --seed=21 --perf-at=5 --perf-ticks=9000 --perf-details`, `--fixed-fps 30` | 5 to 305 s | 13.28 ms | 0 | 1.08 ms | 1.60 ms |
+
+No script errors in it. CI's hitch guard on fff518e: frames over 33 / 50 / 100
+ms 2 / 0 / 0, scenery construction worst (30.94 ms at 39.5 s), street
+furniture next (17.53 ms at 28 s), everything else under 10 ms. Most of the
+earlier lead on a block's merge is already on main (meshes hung and pieces
+hidden over several frames), so what's left of the 30.9 ms frame is unknown.
+The hitch guard's battle with `FL_DEBUG_SLOW_BUILD=1`, 75 s, swamped this
+machine again: 202 frames over 33 ms, the worst 7.3 s, and every `SLOW
+SCENERY` line came while loading (in view and in turn, 40 to 736 ms). So
+the 39.5 s frame could not be split into parts here. No code change. Next:
+the same breakdown on a machine that can play the battle (16 GB or more, or
+the reference PC). Rendered spikes were not measured: no reference PC was
+reachable from this run.
+
+### Update: scenery's slices overrun in the battle (main at 52921ba, 30 December 2026)
+
+Cloud machine, 2 cores, 7 GB, Godot 4.8, native extension built with the
+installed cargo. The hitch guard's battle at 1024 m (2048 m runs out of memory
+here): `--rendering-driver dummy --audio-driver Dummy --resolution 640x360 --
+--local-server --map-size=1024 --team=-1 --seed=3 --hitch-ms=30
+--quit-after=95`, under xvfb, `FL_DEBUG_SLOW_BUILD=1`, one run at a time.
+
+CI's hitch guard on main's last two runs: scenery construction 22.4 and 58.35
+ms (at 209.6 and 35.7 s), street furniture 29.4 and 44.2 ms (22.6 and 32.4 s).
+Here, after loading, scenery construction's worst frames were 35.8 ms at 6 s
+(in view 15.8, slicing 11.7, merging 7.1) and then 15 to 24 ms, the slow part
+"in view" (a piece built as it comes into view) or "slicing" (a piece built a
+slice a frame).
+
+A temporary timer (not committed) round each slice of a piece's build: once
+the battle is on, slices of 6 to 14 ms come every few seconds against a budget
+of 1.5 to 5 ms, nearly all house walls and rubble, some roofs, floors and
+trees (house wall 14.1 ms at 74.6 s, rubble 12.3 ms at 65.4 s, tree 12.0 ms at
+50.9 s). With `SlicedBuild`'s gap report lowered to 4 ms (temporary), the
+stretches with no hand-back in them, after loading, end in two places:
+
+- `Mats` `Bake.commit` writing out the merged meshes (`_emit`): 9 stretches,
+  up to 7.7 ms
+- `BuildingKit.part_with` / `part` adding a part (`Mats` `part`): 8 stretches,
+  up to 8.0 ms
+
+Each is a few ms over budget, not a big spike, and none reached 10 ms, so the
+slices' remaining overrun is spread across a frame's other work. No code
+change: there wasn't time in this run to split `_emit` and measure it. Next:
+let `Bake.commit` hand back between the meshes it writes (`Mats.breathe`, as
+the truck tilt does) and time each slice before and after, as #1381 did.
+Rendered spikes were not measured: no reference PC was reachable from this run.
+
+## Update: scenery construction's CI spikes are spread over the battle (main at 82a5d89, 31 December, morning)
+
+**The hitch guard on CI**, the last 14 battles: scenery construction's worst
+frame was 57 to 92 ms in 11 of them, and it came at a different moment each
+time (27, 35, 51, 66, 66, 76, 105, 114, 116, 160, 193, 197, 232 and 236 s).
+So no single moment of the battle explains it. Street furniture's worst was
+41 to 68 ms in 8 of them, always in the first 60 s (#1401 works on that).
+Vehicle models reached 37 to 55 ms three times (4.3 s, 176 s, 210 s).
+
+**On this machine** (cloud, 2 cores, 8 GB, Godot 4.8, native extension built
+with the installed stable cargo), the hitch guard's battle at 1024 m,
+`--local-server --map-size=1024 --team=-1 --seed=3 --hitch-ms=30
+--quit-after=200`, dummy renderer under xvfb, the hitch guard's memory
+settings, `FL_DEBUG_SLOW_BUILD=1`, one run. It reached only 142 s in nine
+minutes:
+
+| battle time | worst scenery frame | made of |
+| --- | --- | --- |
+| 2 to 131 s | 21.0 ms at 10.6 s | in view 19.6 |
+| 131.3 s | 114.0 ms | slicing 107.5: one `SLICE GAP` of 103.8 ms between `Bake.commit`'s `_emit` and a shadow proxy's `lod_surface` |
+| 131.6 to 142 s | every view system at once, frames up to 97 s | the machine out of memory |
+
+The 104 ms stretch came 0.3 s before the memory swamp, like the 117 ms frame
+at 178 s on 30 December (seven seconds before its swamp). So both are most
+likely this machine, not the code, and neither was changed. No code change.
+Next: CI's spikes need CI's own log (`FL_HITCH_LOG`, uploaded only when the
+guard fails) or a machine with the memory for the 2048 m battle, run with
+`FL_DEBUG_SLOW_BUILD=1`, to see which kind of piece or step each 60 ms frame
+is. Rendered spikes were not measured: no reference PC was reachable from
+this run.
+
+### Update: main at b4a2ee9 (31 December 2026, early)
+
+No code change. CI's hitch guard on main's last four battles:
+
+| commit | frames over 33 / 50 / 100 ms | scenery construction | street furniture | vehicle models |
+| --- | --- | --- | --- | --- |
+| abadec3 | 3 / 0 / 0 | 24.1 ms at 38.8 s | 11.3 ms at 29.4 s | 11.2 ms at 224 s |
+| 82a5d89 | 14 / 6 / 0 | 63.9 ms at 231.9 s | 45.0 ms at 29.7 s | 8.3 ms at 3.1 s |
+| b7bc1ad | 11 / 7 / 0 | 65.5 ms at 35 s | 43.4 ms at 10.7 s | 44.6 ms at 5.2 s |
+| 1e706ab | 13 / 11 / 1 | 92.3 ms at 236.2 s | 65.3 ms at 15.2 s | 6.6 ms at 214.9 s |
+
+The only change between the last two is the camera's smoothing (#1410), so
+abadec3's quiet battle is most likely the runner's luck, not a fix: one clean
+run settles nothing. Scenery construction is still the worst view system
+and still comes at a different moment each battle. The lead named on 30
+December (let `Bake.commit`'s `_emit` hand back between the meshes it writes)
+is in `mats.gd`, which #1401 changes, so it waits for #1401. Street furniture
+is #1401's. This machine (cloud, 2 cores, 8 GB) can't play the hitch guard's
+battle without swamping, as noted above, so nothing new was measured here.
+Rendered spikes were not measured: no reference PC was reachable from this run.
+
+### Update: 73 Easting, the new mission (main at b4a2ee9, 31 December 2026, morning)
+
+No code change. The mission released in v2.11.0 had not been measured. Cloud
+machine, 2 cores, 7 GB, Godot 4.8 headless, native extension built with the
+installed cargo. `--mission=easting --perf-at=2 --perf-ticks=9000
+--perf-details`, `--fixed-fps 30` (300 s of battle), one run at a time:
+
+| seed | worst tick | made of | ticks over 16.7 / 20 / 33 ms | p95 | p99 |
+| --- | --- | --- | --- | --- | --- |
+| 3 | 18.9 ms at 248.1 s | pathing 15.0 | 1 / 0 / 0 | 5.81 ms | 7.75 ms |
+| 4 | 22.5 ms at 223.9 s | pathing 18.1 | 10 / 6 / 0 | 6.58 ms | 9.52 ms |
+| 4 again, with timers | 22.1 ms at 260.2 s | pathing 19.5 | 4 / 1 / 0 | | |
+
+Temporary timers round the planner's `finish` in `Nav._hand_out` (not
+committed): every pathing tick over 4 ms is the main thread waiting for 10 to
+20 tracked vehicles' routes (60 to 380 m each) sent together the tick before.
+They come every 32 s (seed 4: 127, 159, 191, 224, 256, 292 s), and some
+vehicles ask for the same distance twice running without having moved. The
+cause is the mission's own driver (`EastingMission.drive`, used only with
+nobody in command: tests and an abandoned game): `_line_up` re-orders every
+tank and scout through `_once(..., 30.0)`, so the whole troop is sent again
+every 30 s. A player gives such orders when they choose to, and a burst of
+14 to 20 routes sent at once is already counted as overstated under
+`--fixed-fps` (28 December: the threads get none of the time between ticks).
+So this isn't a player's stutter, and changing the driver would change how
+the mission's tests play. Left alone. The mission's p99 (7.8 to 9.5 ms) is
+higher than the other missions' (1 to 3 ms) but spread over vehicles,
+projectiles and soldiers every tick: the `cpu` lane's, not this one's.
+Rendered spikes were not measured: no reference PC was reachable from this run.
+
+### Update: the hitch guard's battle played long (main at b4a2ee9, 31 December 2026, midday)
+
+No code change. The `structures` tick named as the next one on 23 December
+("The nearest water, found without searching dry land") was looked for again.
+Cloud machine, 2 cores, 8 GB, Godot 4.8 headless, native extension built with
+the installed cargo. `--aivai --map-size=2048 --seed=3 --perf-at=5
+--perf-duration=235 --perf-details`, `--fixed-fps 30` (about 2,400 s of
+battle, 71,600 ticks), alone on the machine, with temporary timers (not
+committed) round each structure's `sim` and round `Nav.take_paths`:
+
+| | worst tick | made of | ticks over 16.7 / 20 / 33 ms | p95 | p99 |
+| --- | --- | --- | --- | --- | --- |
+| run 1 | 29.4 ms at 2418.6 s | pathing 19.7 | 12 / 3 / 0 | 5.40 ms | 7.75 ms |
+| run 2 | (timers only) | pathing in every tick over 17 ms | | | |
+
+No structure's `sim` took over 4.7 ms in either run (a medic tent, an ammo
+cache and gun nests at 3 to 4.6 ms, once each), so the 27 to 32 ms structures
+tick of 23 December is gone. Every tick over 18 ms is pathing; the timers put
+4 to 13 ms of it in the wait for routes sent at the end of the tick before,
+which `--fixed-fps` overstates (28 December, above), and 2 to 8.6 ms in the
+"at once" round. The worst ticks without pathing are soldiers, 11 to 12 ms at
+2373 to 2418 s, in a fight. Nothing here is a stutter a player would see, so
+nothing was changed. Rendered spikes were not measured: no reference PC was
+reachable from this run.
+
+## The spare vehicle models' slices run past their budget (main at c75463b, 1 January 2027)
+
+On CI's hitch guard, vehicle models had a 34.6 ms frame at 3.4 s on main at
+c75463b and a 55.6 ms frame at 4.2 s on a branch the same evening, in 2 of the
+last 7 battles (60.6 ms at 6.8 s on 30 December). Earlier runs timed only the
+models the scenery waits for (`MODELSTEP`) and found nothing over 4.7 ms.
+
+Cloud machine, 2 cores, 8 GB, the hitch guard's battle at 1024 m
+(`--local-server --map-size=1024 --team=-1 --seed=3 --hitch-ms=30`, dummy
+renderer under xvfb, the hitch guard's memory settings, `FL_DEBUG_MODELS=1`),
+with a temporary timer round `VehicleModels.step_spares` and the piece report
+in `Build.step` lowered from 8 to 3 ms (neither committed):
+
+| run | vehicle models, worst | spare steps over 4 ms (budget 2 ms) | slowest piece in battle |
+| --- | --- | --- | --- |
+| 60 s | 13.4 ms at 31.4 s | 10: 4.0 to 13.3 ms, at 4.4 to 5.0 s and 31.4 to 33.5 s | 8.2 ms, armor, merging (stage 1) |
+| 40 s | 9.1 ms at 5.9 s | 10: 4.0 to 6.3 ms, at the same moments | 4.7 ms, automotive, distant mesh gathering (stage 2) |
+
+The worst vehicle models frame here is always the spares, built in the gaps
+while no scenery waits for a model. Their early cluster (4.4 to 5.0 s) is the
+moment CI's 35 to 61 ms frames come. Each overrun is one piece of 3 to 8 ms:
+a slice of a holder's merge (stage 1) or of its distant mesh's gathering
+(stage 2), which hands back only where the work calls `Mats.breathe`. The
+budget in `structure_view.gd` can't help, since a step always does at least
+one piece. The fix is in `vehicle_models.gd` (more hand-back points in the
+merge and the gathering, or a spare's step skipped in a frame the scenery has
+already spent), and #1407 changes that file, so no code change this run. Next:
+that change once #1407 is settled, with a before and after of the spare steps
+timed as above. Rendered spikes were not measured: no reference PC was
+reachable from this run.
+
+### Also tried, no gain shown: a spare vehicle model waits for a quiet frame (main at a994f1d, 1 January 2027)
+
+The other half of the lead above, which needs only `structure_view.gd`: a
+spare's step skipped while the scenery has already spent 3 ms of the frame,
+but never more than 15 frames running (so a busy town can't starve the
+spares, and a vehicle never finds none and builds its model at once).
+
+Cloud machine, 2 cores, 7 GB, Godot 4.8, native extension built with the
+installed cargo. The hitch guard's battle at 1024 m (`--local-server
+--map-size=1024 --team=-1 --seed=3 --hitch-ms=30 --quit-after=60`, dummy
+renderer under xvfb, the hitch guard's memory settings, `FL_DEBUG_SLOW_BUILD=1
+FL_DEBUG_MODELS=1`), one run each, one at a time:
+
+| | worst frame | frames over 33 / 50 ms | vehicle models, worst | frames with vehicle models over 3 ms among those over 30 ms |
+| --- | --- | --- | --- | --- |
+| main | 46.0 ms at 4.4 s (vehicle models 11.4, scenery 7.0, street furniture 6.4) | 11 / 0 | 11.4 ms at 4.4 s | 3: 40.2, 46.0, 35.3 ms |
+| the spare waits | 46.2 ms at 20.4 s (vehicle models 13.0, scenery 12.5) | 14 / 0 | 13.0 ms at 20.4 s | 3: 46.2, 35.2, 37.4 ms |
+
+On main the battle's two worst frames are a spare's step on top of the
+scenery's, as expected. But with the wait, the stretch the scenery is busy
+for runs past 15 frames, so the spare is let in at the end of it, again on
+top of a busy frame: the same worst frame, later. Dropped, no code change. A
+wait only helps if the spare's piece itself is made smaller (the hand-back
+points in `vehicle_models.gd` named above, which #1407 still changes).
+Rendered spikes were not measured: no reference PC was reachable from this
+run.
+
+## The early battle on seed 12: one route is the worst tick (main at ea77869, 1 January 2027)
+
+Cloud machine, 2 cores, 7 GB, Godot 4.8 headless, native extension built with
+the installed stable cargo, one run alone on the machine:
+`--aivai --map-size=2048 --seed=12 --perf-at=5 --perf-ticks=5850
+--perf-details --quit-after=200`, `--fixed-fps 30`.
+
+| worst tick | made of | ticks over 16.7 / 20 / 33 / 50 ms | p95 | p99 |
+| --- | --- | --- | --- | --- |
+| 17.88 ms at 46.8 s | pathing 16.03, soldiers 1.06 | 1 / 0 / 0 / 0 | 1.74 ms | 2.32 ms |
+
+The longest wait for a route was 36 ms over 3 ticks. Nothing else in the
+200 s came near: the squads' worst step was an assault at 0.99 ms, the
+supply rules 0.40 ms. So on this seed too, the one tick over 16.7 ms is a
+single long route early in the battle, the same cost as on seeds 3, 4, 7 and
+9 above. Main's hitch guard on CI (a994f1d and c75463b): 4 and 8 frames over
+33 ms in 240 s, 0 and 2 over 50 ms, worst view systems scenery construction
+20.0 and 41.6 ms, vehicle models 14.6 and 34.6 ms.
+
+No code change. The next step stays the abstract route search itself (its
+estimate per metre sits under what routes really cost, so it opens many more
+nodes than it needs), but any change to it must give the very same routes.
+Rendered spikes were not measured: no reference PC was reachable from this
+run.
