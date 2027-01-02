@@ -3050,8 +3050,16 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   muffled far-off thump (`far_boom_*`, one bang with the hills answering), fading in over the last stretch of that
   reach and out by two kilometres. A rifle or machine-gun round passing within 6 m of the player, zoomed in closer
   than the usual view or through someone's eyes, cracks overhead before its shot is heard (`Fx._near_miss`,
-  `snap_*`: a supersonic N-wave and a tearing hiss). The film's buses keep their own microphone timing.
+  `snap_*`: a supersonic N-wave and a tearing hiss). On foot he hears each round of a burst for itself (`Sfx.pass_by`): a slap
+  within 2 m (`crack_*`), then the air it tore going away on its far side (`whiz_*`); slow rounds only hiss. The film's buses keep their own microphone timing.
   `FL_DEBUG_SOUND=1` prints each battle sound, how far off it's heard and how long it takes to arrive.
+- Under fire on foot (`UnderFire`, one screen pass, `under_fire.gdshader`, drawn only while something is the matter): enemy rounds
+  passing within 6 m press on him (his sight narrows and blurs at the edges, his head ducks from each, his breath comes hard);
+  a round going in within 4.5 m, or a shell that stuns him, spatters the glass with that ground's earth; a hit blinks red and
+  wets it with blood (`assets/vfx/lens/spatter.png`, drawn by `tools/vfx/lens_spatter.py`); under half health his sight drains
+  and closes in with his heartbeat; a shell beyond stunning range shakes the ground as its sound arrives. It is this
+  computer's picture and sound alone: aim, speed and health are untouched, and the middle of the view stays clear but
+  for shell shock. Camera shake off in the settings leaves only the blood, the red and the earth.
 - Camera shake (`RtsCamera.shake`) is trauma: blasts add to it and the view moves by its square on smooth noise,
   sideways, up and a little roll, so a grenade nudges and a heavy shell close by throws the view about, and it dies
   away quickly. The ground wave arrives with the bang (`shake(amount, delay)`), a heavy shell is felt further off

@@ -61,6 +61,7 @@ const FILES: Array[String] = [
 	"res://assets/vehicles/abrams-numbers.png",
 	"res://assets/vfx/gun/smoke_0.png",
 	"res://assets/vfx/gun/smoke_1.png",
+	"res://assets/vfx/lens/spatter.png",
 ]
 
 static var _held: Dictionary[String, Texture2D] = {}

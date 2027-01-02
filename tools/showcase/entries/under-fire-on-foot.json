@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/under-fire-on-foot.md",
+  "summary": "On foot, passing rounds crack, whiz and press on the player's sight, near strikes and shells spatter the lens, and wounds show as blood and a closing heartbeat.",
+  "medium": "text",
+  "stage": "text",
+  "rationale": "A clip recorded at Cinematic on a real graphics card (--scenario=underfire) replaces this once it's made.",
+  "source_ref": "HEAD",
+  "sources": [],
+  "output": null
+}
