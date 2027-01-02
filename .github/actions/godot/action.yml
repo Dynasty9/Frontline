@@ -24,14 +24,14 @@ runs:
         path: |
           bin/native
           frontline_sim.gdextension
-        key: native-${{ runner.os }}-${{ hashFiles('native/Cargo.lock', 'native/Cargo.toml', 'native/rust-toolchain.toml', 'native/src/**', 'tools/build_native.py') }}
+        key: native-checks-${{ runner.os }}-${{ hashFiles('native/Cargo.lock', 'native/Cargo.toml', 'native/rust-toolchain.toml', 'native/src/**', 'tools/build_native.py') }}
 
     - name: Build the simulation extension
       if: steps.cache-native.outputs.cache-hit != 'true'
       shell: bash
       run: |
         rustup toolchain install 1.94.0 --profile minimal
-        if [ "$RUNNER_OS" = Windows ]; then python tools/build_native.py; else python3 tools/build_native.py; fi
+        if [ "$RUNNER_OS" = Windows ]; then python tools/build_native.py --checks; else python3 tools/build_native.py --checks; fi
 
     - name: Cache Godot
       id: cache-godot
