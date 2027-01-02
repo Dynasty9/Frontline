@@ -5900,6 +5900,34 @@ the rows on screen 100, which squads are alive 27), drawing the sheet when it
 changed about 190. The layout's squad symbols and the rows' states are what
 is left.
 
+## A walled-in man asks again seldom as the danger moves on (1 January 2027)
+
+In the AI battle at 2048 m, seed 4, three men of one squad stand inside a
+building that went up round them at their base, about (-155, -984), from
+160 s on, under orders across the map. #1166 kept them from asking for their
+route every tick, but they still asked again each time their side's picture
+of the danger moved on: about once a second while there's fighting anywhere.
+Each time it was the same 2 km route, one of them searched at the start of
+the tick itself (6 to 7 ms, `Nav.take_paths`' rounds at once) and two beside
+it, for the rest of the battle. What walls them in is the ground, so for the
+danger alone a walled-in man now asks again only every 10 s
+(`Soldier.WALLED_IN_DANGER_WAIT`); a change to the ground, or repairs
+waiting, still has him ask at once.
+
+Cloud machine, 2 cores, 8 GB, Godot 4.8 headless, native extension built
+with the installed cargo, against main at ea77869. `--aivai --map-size=2048
+--seed=4 --perf-at=5 --perf-ticks=45000 --perf-details`, `--fixed-fps 30`
+(1,500 s of battle), one run at a time, four of each:
+
+| | ticks over 12 ms | over 16.7 ms | over 20 ms | worst tick (ms) | p99 (ms) |
+| --- | --- | --- | --- | --- | --- |
+| main | 230, 121, 145, 129 | 77, 22, 34, 12 | 19, 5, 5, 0 | 34.9, 27.8, 22.4, 19.4 | 9.05, 8.31, 9.03, 8.44 |
+| this | 82, 74, 94, 90 | 11, 16, 13, 19 | 0, 1, 1, 2 | 19.4, 26.8, 20.1, 26.0 | 7.93, 7.85, 7.92, 8.11 |
+
+Between 380 and 400 s, when the danger moves every second: 13 to 15 ticks
+over 12 ms on main, 2 here. The battle's worst tick is still a route, now
+one squad's own first route across the map, the next one to look at.
+
 
 
 
