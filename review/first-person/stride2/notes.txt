@@ -1,0 +1,47 @@
+Crawl, slide, barracks window, ladder, shotgun and parachute cloth, commit 1170f09e9, Cinematic, 1600x900. Seconds of each take: crawl 18.2-26, slide 19-25.05, window 18-24, ladder 18.5-30, shotgun 17.5-34.4, canopy 16.5-22.3. ladder-grab-every-frame starts at 20.10 s. canopy-fall-sheet is every 2nd frame from 17.0 s.
+GPU ms a frame: standing at the line-up 24.48 (main d1e7856b5: 24.50), lying prone in the tall grass 22.12 (main: 21.84).
+
+[crawl2]
+python3 tools/launch.py film --timeout 1800 --engine=--write-movie --engine=build/fp/crawl2.avi --engine=--fixed-fps --engine=60 -- --scenario=lineup --seed=3 --play --drop=0,20 --nohud --pilot-view=Eyes "--pilot-track=at:0,throttle:0,lift:0,aim:0,point:0/at:18.5,throttle:0,lift:0,aim:0.7,point:0/at:18.51,throttle:0,lift:-1,aim:0.7,point:0/at:19.5,throttle:0,lift:-1,aim:0.7,point:0/at:19.51,throttle:1,lift:-1,aim:0.7,point:0/at:24,throttle:1,lift:-1,aim:0.7,point:0/at:24.01,throttle:0,lift:-1,aim:0.7,point:0/at:25,throttle:0,lift:-1,aim:0.7,point:0/at:25.01,throttle:0,lift:0,aim:0.7,point:0/at:60,throttle:0,lift:0,aim:0.7,point:0" --quit-after=26.4
+
+[slide2]
+python3 tools/launch.py film --timeout 1800 --engine=--write-movie --engine=build/fp/slide2.avi --engine=--fixed-fps --engine=60 -- --scenario=lineup --seed=3 --play --drop=0,20 --nohud --pilot-view=Eyes "--pilot-track=at:0,throttle:0,lift:0,aim:0,point:0/at:19,throttle:0,lift:0,aim:0.7,point:0/at:19.01,throttle:1,lift:1,aim:0.7,point:0/at:22,throttle:1,lift:1,aim:0.7,point:0/at:22.001,throttle:1,lift:-0.5,aim:0.7,point:0/at:23.2,throttle:1,lift:-0.5,aim:0.7,point:0/at:23.21,throttle:0,lift:0,aim:0.7,point:0/at:24.2,throttle:0,lift:0,aim:0.7,point:1/at:25.5,throttle:0,lift:0,aim:0.7,point:0/at:60,throttle:0,lift:0,aim:0.7,point:0" --quit-after=29.4
+
+[window3]
+python3 tools/launch.py film --timeout 1800 --engine=--write-movie --engine=build/fp/window3.avi --engine=--fixed-fps --engine=60 -- --scenario=attack --scenario-barracks --seed=5 --play --drop=16,58 --nohud --pilot-view=Eyes "--pilot-track=at:0,throttle:0,aim:0/at:18,throttle:0,aim:0/at:18.01,throttle:1,aim:0/at:60,throttle:1,aim:0" --quit-after=24.4
+
+[ladder3]
+python3 tools/launch.py film --timeout 1800 --engine=--write-movie --engine=build/fp/ladder3.avi --engine=--fixed-fps --engine=60 -- --scenario=towers --seed=1 --play --drop=-11.6,50 --nohud --pilot-view=Eyes "--pilot-track=at:0,aim:0/at:20,use:0/at:20.1,use:1/at:40,use:1" --quit-after=30.4
+
+[sgF]
+python3 tools/launch.py film --timeout 1800 --engine=--write-movie --engine=build/fp/sgF.avi --engine=--fixed-fps --engine=60 -- --scenario=hidden --play --team=0 --seed=3 --barracks=24,-79 --barracks-at=0.6 --pilot-aim=20.4-26.2/30.8-34.4 --pilot-swing=5 --mood=golden --static "--barracks-track=1.3:weapon=1/1.6:go" --pilot-view=Eyes "--pilot-track=at:1.00,aim:3.14/at:17.90,aim:3.14,fire:1/at:18.10,aim:3.14/at:18.75,aim:3.14,fire:1/at:18.95,aim:3.14/at:19.60,aim:3.14,fire:1/at:19.80,aim:3.14/at:21.00,aim:3.14,fire:1/at:21.45,aim:3.14/at:22.00,aim:3.14,fire:1/at:22.45,aim:3.14/at:23.00,aim:3.14,fire:1/at:23.45,aim:3.14/at:23.70,aim:3.14,ads:1/at:24.70,aim:3.14,ads:1,fire:1/at:25.15,aim:3.14,ads:1/at:25.70,aim:3.14,ads:1,fire:1/at:26.15,aim:3.14,ads:1/at:26.50,aim:3.14/at:31.30,aim:3.14,fire:1/at:31.90,aim:3.14/at:32.00,aim:3.14,ads:1/at:32.80,aim:3.14,ads:1,fire:1/at:33.25,aim:3.14,ads:1/at:36.00,aim:3.14,ads:1" --quit-after=34.4
+
+[canopy3]
+python3 tools/launch.py film --timeout 1800 --engine=--write-movie --engine=build/fp/canopy3.avi --engine=--fixed-fps --engine=60 -- --scenario=towers --seed=1 --play --drop=20,50 --nohud --pilot-view=Eyes "--pilot-track=at:0,aim:0/at:15.4,aim:0,pitch:0/at:16.6,aim:-1.95,pitch:-0.25/at:22,aim:-1.95,pitch:-0.25" --quit-after=22.6
+
+[gpulineup]
+python3 tools/launch.py film --timeout 900 -- --scenario=lineup --seed=3 --play --drop=0\,20 --pilot-view=Eyes --nohud --pilot-track=at:0\,aim:0/at:60\,aim:0 --gpu-bench=r2-stride3/gpulineup.json --gpu-bench-at=20 --gpu-bench-only=ssao
+
+[gpuprone]
+python3 tools/launch.py film --timeout 900 -- --scenario=lineup --seed=3 --play --drop=0\,20 --pilot-view=Eyes --nohud --pilot-track=at:0\,throttle:0\,lift:0\,aim:0/at:18.5\,throttle:0\,lift:0\,aim:0.7/at:18.51\,throttle:0\,lift:-1\,aim:0.7/at:60\,throttle:0\,lift:-1\,aim:0.7 --gpu-bench=r2-stride3/gpuprone.json --gpu-bench-at=22 --gpu-bench-only=ssao
+
+sha256
+da9a300a246d84f64a1656c9d7a3618e44ebe7a44cc2fb21a593b65f1edd51b4  canopy-fall-sheet.jpg
+eee3c511c551a2e27dd686f009b85278ef9633112e676c5ac9b1c8e30625eb68  canopy.jpg
+5f0bf6efb1c9a3c48ce77d3abf987fb571fbedb87128a84050f950ad755d2819  canopy.webm
+6c217b5dc376e9ac4e9908fc16b303d8a3b5d96ace078ffee55a22b9b06b816a  crawl-sheet.jpg
+b9044ac6aa09d6254974e608abdfe922a1dab4226ad0ba4259728dcf0eabaf68  crawl.jpg
+8541b883caa70fc09bdf72acd72bdd9f6588a2685459e26eadce38de087d8601  crawl.webm
+fd456348cf4215691c2d04dd9df6d40947260d18ea8f2eba670a8ee5f396539b  ladder-cut-off-arm.jpg
+0416f7c4903b9022055ee31fd98ac0336de890e3018cb68dcffed2dd3ef1314d  ladder-grab-every-frame.jpg
+bc49d52fd8a7c6806c34e5b831be789e8353a07dcee228c8c41cbda07269d088  ladder.webm
+5ac182dbeb46cc277504fcfb90dd786f878ee218aec7147d61023df8655da5d8  shotgun-sag-old-top-new-bottom.jpg
+36383f0ae1fe8fd1e7adbf4dd1e7f32d7db493b7b13aee11261fc2df253d40f3  shotgun.webm
+f5076d9a099378dfdbc1637c5e7cadabbe099040ecc6990636f356c2c9326e53  slide-sheet.jpg
+dc0202c653dff5c8a678ce9db07ddde6771fac08e801a023f7f9b5c9b69e86b9  slide.webm
+f21967e7516d73108dafbdf256d554332ce6773647be523c27de3e7e80f6780d  window-19.jpg
+f49009648a49ef8d340da35e068e19b3a2dfd17009f3f33e87bc2beedde39027  window-20.jpg
+db99f25e711c8e0ce1888e0dfc59a7ce26a4547739d7aee42314f62a13ddcff5  window-21.jpg
+f1e34ea5e87abd2834fa872568a2cd68c88a2d765e8fa5192398aabd24a9c43e  window-23.jpg
+e3579c9b681e5d920e1a328c8001ba75f760e5671668dedfa3c9a56126f8900d  window-sheet.jpg
+9b78a3fe1d65864385128a40450bbc900e8baa7ff7349033b6f6d4074b99e829  window.webm
