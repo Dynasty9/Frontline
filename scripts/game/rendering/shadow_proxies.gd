@@ -114,9 +114,11 @@ static var SHADOW_LOD_BIAS := float(OS.get_environment("FL_SHADOW_LOD_BIAS")) if
 const DISTANT_SHADOW_LOD_BIAS := 0.1
 
 
-## The same for a block's trees. FL_LEAF_SHADOW_LOD_BIAS: another, to
-## measure; 1 has them cast for themselves, every leaf of them.
-static var LEAF_SHADOW_LOD_BIAS := float(OS.get_environment("FL_LEAF_SHADOW_LOD_BIAS")) if OS.has_environment("FL_LEAF_SHADOW_LOD_BIAS") else 0.25
+## The same for a block's trees: the shade under them measured the same at a
+## quarter and at this, and only this is lighter from far off too.
+## FL_LEAF_SHADOW_LOD_BIAS: another, to measure; 1 has them cast for
+## themselves, every leaf of them.
+static var LEAF_SHADOW_LOD_BIAS := float(OS.get_environment("FL_LEAF_SHADOW_LOD_BIAS")) if OS.has_environment("FL_LEAF_SHADOW_LOD_BIAS") else 0.06
 
 
 ## A merged mesh that can't go into a proxy of plain triangles (leaves are cut
