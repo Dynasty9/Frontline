@@ -20,6 +20,7 @@ on:
       - scripts/test/shader_book.gd
       - tools/shader_archive.py
       - scripts/autoload/compiled_shaders.gd
+      - addons/first_shaders/*
 
 concurrency:
   group: mac-shader-bake-${{ github.ref }}
@@ -132,13 +133,13 @@ jobs:
         run: |
           python3 -m venv "$RUNNER_TEMP/venv"
           "$RUNNER_TEMP/venv/bin/pip" install -q zstandard==0.26.0
-          time "$RUNNER_TEMP/venv/bin/python" tools/shader_archive.py build/baked.pck assets/compiled_shaders/metal.shaders
-          "$RUNNER_TEMP/venv/bin/python" tools/shader_archive.py --check "$GODOT" build/baked.pck assets/compiled_shaders/metal.shaders
+          time "$RUNNER_TEMP/venv/bin/python" tools/shader_archive.py build/baked.pck assets/compiled_shaders
+          "$RUNNER_TEMP/venv/bin/python" tools/shader_archive.py --check "$GODOT" build/baked.pck assets/compiled_shaders
 
       - uses: actions/upload-artifact@v7
         with:
           name: mac-shaders
-          path: assets/compiled_shaders/metal.shaders
+          path: assets/compiled_shaders
           retention-days: 30
           compression-level: 0
 
@@ -152,6 +153,7 @@ jobs:
           grep -qx 'application/bundle_identifier="io.github.dynasty9.frontline.trial"' export_presets.cfg
           rm -rf .godot/exported
           time "$GODOT" --headless --path . --export-release "macOS" build/Frontline-macos-trial.zip > app.log 2>&1 || { tail -50 app.log; exit 1; }
+          grep -E "First shaders: [1-9]" app.log
           ls -la build
 
       - uses: actions/upload-artifact@v7

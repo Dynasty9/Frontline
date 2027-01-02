@@ -7,8 +7,11 @@ copies of each other: opened up, laid side by side and compressed together they
 take about 100 MB. The game puts the same files back once, at its first start
 after an update (scripts/autoload/compiled_shaders.gd, which says how).
 
-    python3 tools/shader_archive.py baked.pck assets/compiled_shaders/metal.shaders
-    python3 tools/shader_archive.py --check GODOT baked.pck assets/compiled_shaders/metal.shaders
+The few the engine needs before any script runs go beside the archive as they
+are, in first/, and into the export itself (addons/first_shaders).
+
+    python3 tools/shader_archive.py baked.pck assets/compiled_shaders
+    python3 tools/shader_archive.py --check GODOT baked.pck assets/compiled_shaders
 
 The second has the game unpack the archive and compares every file.
 Needs the zstandard module. Blocks are at most 128 MB opened up: Godot opens
@@ -18,6 +21,7 @@ import concurrent.futures
 import hashlib
 import json
 import pathlib
+import shutil
 import struct
 import subprocess
 import sys
@@ -31,6 +35,12 @@ VERSION = 1
 BLOCK = 126 << 20
 WINDOW = 27
 FRAME = b"\x28\xb5\x2f\xfd"
+ARCHIVE = "metal.shaders"
+# The shaders of the 3D world's materials, which are nearly all of it. The rest
+# are the engine's own, and it makes those as it starts.
+WORLD = "SceneForwardClusteredShaderRD/"
+# ...as it does these of the world's, its own materials (by their text's hash)
+STARTING = ("188dbcfb", "d405ec8e", "a7847977")
 LIBRARY = b"MTLB"  # (where a compiled library starts, after its source)
 
 
@@ -136,6 +146,10 @@ def archive(files: dict[str, bytes]) -> bytes:
     return MAGIC + head + body
 
 
+def is_first(name: str) -> bool:
+    return not name.startswith(WORLD) or name.rsplit("/", 1)[1].startswith(STARTING)
+
+
 def check(godot: str, pack: pathlib.Path, made: pathlib.Path) -> int:
     with tempfile.TemporaryDirectory() as scratch:
         script = pathlib.Path(scratch) / "unpack.gd"
@@ -143,10 +157,11 @@ def check(godot: str, pack: pathlib.Path, made: pathlib.Path) -> int:
                           "\tvar a := OS.get_cmdline_user_args()\n"
                           "\tprint(load('res://scripts/autoload/compiled_shaders.gd').unpack(a[0], a[1]))\n\tquit()\n")
         cache = pathlib.Path(scratch) / "cache"
-        subprocess.run([godot, "--headless", "--path", str(ROOT), "-s", str(script), "--", str(made.resolve()), str(cache)],
+        subprocess.run([godot, "--headless", "--path", str(ROOT), "-s", str(script), "--", str((made / ARCHIVE).resolve()), str(cache)],
                        check=True, timeout=300)
         files = read_pack(pack)
-        wrong = [name for name, data in files.items() if not (cache / name).is_file() or (cache / name).read_bytes() != data]
+        found = {name: (made / "first" if is_first(name) else cache) / name for name in files}
+        wrong = [name for name, path in found.items() if not path.is_file() or path.read_bytes() != files[name]]
     print(f"{len(files) - len(wrong)} of {len(files)} files came back the same")
     return 1 if wrong or not files else 0
 
@@ -159,11 +174,17 @@ def main() -> int:
     files = read_pack(pathlib.Path(sys.argv[1]))
     if not files:
         sys.exit("the pack holds no compiled shaders")
-    data = archive(files)
+    first = {name: data for name, data in files.items() if is_first(name)}
+    data = archive({name: data for name, data in files.items() if name not in first})
     out = pathlib.Path(sys.argv[2])
-    out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_bytes(data)
-    print(f"{len(files)} files, {sum(map(len, files.values())) / 1e6:.0f} MB, packed into {len(data) / 1e6:.0f} MB: {out}")
+    shutil.rmtree(out, ignore_errors=True)
+    for name, plain in first.items():
+        (out / "first" / name).parent.mkdir(parents=True, exist_ok=True)
+        (out / "first" / name).write_bytes(plain)
+    out.mkdir(parents=True, exist_ok=True)
+    (out / ARCHIVE).write_bytes(data)
+    print(f"{len(files)} files, {sum(map(len, files.values())) / 1e6:.0f} MB: {len(files) - len(first)} packed into"
+          f" {len(data) / 1e6:.0f} MB, {len(first)} as they are, {sum(map(len, first.values())) / 1e6:.0f} MB")
     return 0
 
 
