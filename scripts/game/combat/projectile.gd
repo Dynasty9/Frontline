@@ -67,6 +67,7 @@ var claim := 0  # (host, a SAM) the aircraft it's counted against (AirDefence.mi
 var _lure := Vector3.INF  # (host, a SAM) the flares it has gone for instead
 var _lure_t := 0.0
 var _aborted := false  # (host, a sortie) hit too hard to go on: heading home
+var _hand_off := Vector3.ZERO  # (view) how far from its real way a grenade just out of the player's own hand is drawn
 var _visual_launch_offset := Vector3.ZERO
 var _visual_launch_bound := false
 
@@ -179,8 +180,15 @@ func on_spawned() -> void:
 		elif ptype in [ProjectileKind.ROCKET, ProjectileKind.ATGM, ProjectileKind.RECOILLESS, ProjectileKind.SAM]:
 			Sfx.play("launch", position, -2.0)
 			_unlit = _ignite_after() > 0.0  # (kicked out of its tube dark: see _burning)
-		elif ptype == ProjectileKind.FRAG and thrower_id != 0 and not _from_these_hands():
-			_spoon_off()
+		elif ptype == ProjectileKind.FRAG and thrower_id != 0:
+			if _from_these_hands():
+				# (drawn on from where he last saw it, and eased onto its real way)
+				var hands := world.pilot.cview.grenade_hands
+				if hands.visible:
+					_hand_off = (hands.handed_over() - position).limit_length(2.0)
+					ProjectileModels.as_thrown(self, hands.likeness())
+			else:
+				_spoon_off()
 
 
 func sim(dt: float) -> void:
@@ -1062,6 +1070,8 @@ func _build_model() -> void:
 const GRENADE_DRAWN := 1.7
 var _tumbler: Node3D  # the grenade itself, turning inside `model`
 var _tumble_axis := Vector3.RIGHT
+var _from_hand := -1.0  # (view) how long since it left the player's own hand (s; -1: it didn't), where it's drawn life size at first
+const GROWS := 0.7  # and how long till it's drawn as large as any other (s)
 var _seen_at := Vector3.INF  # (view) where it was drawn last frame,
 var _seen_vel := Vector3.ZERO  # how fast it was seen to be going,
 var _bounce_wait := 0.0  # and how long since it was last heard to land
@@ -1095,6 +1105,18 @@ func _grenade_view(dt: float) -> void:
 		model.position = vel * ((world.simulation_fraction() - 1.0) * World.SIMULATION_STEP * Engine.time_scale)
 	else:
 		model.position = Vector3.ZERO
+	if _hand_off != Vector3.ZERO:
+		model.position += _hand_off
+		_hand_off = _hand_off.move_toward(Vector3.ZERO, dt * 3.0)
+	if _from_hand >= 0.0:
+		if _from_hand == 0.0:
+			# (new here: nothing to smear it across the picture from)
+			for part: MeshInstance3D in _tumbler.find_children("*", "MeshInstance3D", true, false):
+				RenderingServer.instance_teleport(part.get_instance())
+		_from_hand += dt
+		_tumbler.basis = _tumbler.basis.orthonormalized().scaled(Vector3.ONE * lerpf(1.0, GRENADE_DRAWN, smoothstep(0.0, GROWS, _from_hand)))
+		if _from_hand > GROWS:
+			_from_hand = -1.0
 	var at := model.global_position
 	var gy := world.ground_y(at)
 	var seen := Vector3.ZERO
@@ -1126,7 +1148,7 @@ func _grenade_view(dt: float) -> void:
 				_wisp_t = 0.1
 			for i in n:
 				var on := at - came * (float(i) / float(maxi(n, 1))) + Vector3(0, 0.05, 0)
-				world.fx.gunfx.puff(on, GunFx._jit(0.06), 0.03, randf_range(0.08, 0.12), randf_range(0.55, 0.9), Color(0.82, 0.82, 0.8, 0.28), 3.0, 0.22, 0.0, 0.7)
+				world.fx.gunfx.puff(on, GunFx._jit(0.06), 0.03, randf_range(0.08, 0.12), randf_range(0.55, 0.9), Color(0.7, 0.7, 0.68, 0.07), 3.0, 0.22, 0.0, 0.7)
 	elif smoke_r > 0.0 and smoke_r < 6.4:
 		# a smoke grenade burning: the pop, then the jet from its vents, the can
 		# skittering round on the ground from the thrust of it

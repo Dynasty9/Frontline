@@ -34,6 +34,7 @@ var sprint_pose: Array = SPRINT
 var aim_z := AIM_Z
 var reload_dip: Array = RELOAD_DIP
 var lowered_pose: Array = LOWERED
+var gone_at := 0.64  # how far down (`lowered`) the last of it leaves the picture
 ## A magnified optic (the M4's ACOG): looking through it the view is the
 ## scope's picture (`CommanderView.scoped`), not the back of its body.
 var optic := true
@@ -352,7 +353,9 @@ func _pistol_poses() -> void:
 	aim_z = -0.36
 	hip_pose = [Vector3(0.082, -0.182, -0.4), Vector3(0.03, 0.07, -0.04)]
 	sprint_pose = [Vector3(0.12, -0.23, -0.3), Vector3(0.75, 0.3, 0.12)]
-	lowered_pose = [Vector3(0.12, -0.33, -0.18), Vector3(-1.0, 0.1, 0.25)]
+	# (it comes out of its holster muzzle up and tipped over to his left, and levels off)
+	lowered_pose = [Vector3(0.15, -0.34, -0.25), Vector3(1.25, 0.45, 0.5)]
+	gone_at = 0.86
 
 
 ## And a plain one, for the build that leaves the modelled guns out.
@@ -519,7 +522,7 @@ func pose(dt: float, aim: float, sprint: float, reload: float, step: float, stri
 		at += turned[0] * (1.0 - aim * 0.7)
 		rot += turned[1] * (1.0 - aim * 0.7)
 	elif change != null:
-		var turned := change.turn(reload)
+		var turned := change.turn(reload, dt)
 		at += turned[0]
 		rot += turned[1]
 	if first != null:
@@ -581,7 +584,7 @@ func pose(dt: float, aim: float, sprint: float, reload: float, step: float, stri
 		look_over.work()
 	if first != null and reload < 0.0:
 		first.work()
-	if pistol != null and reload < 0.0 and look_over.much <= 0.0:
+	if pistol != null and reload < 0.0 and look_over.much <= 0.0 and change.much <= 0.0:
 		pistol.join(maxf(lowered, blow))  # (a blow with it is struck one-handed)
 	_work(dt, reload, aim)
 	WallHand.work(self, over)

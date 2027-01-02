@@ -172,7 +172,7 @@ static func revive(s: Soldier, full := false) -> void:
 	if s.position.y < s.world.ground_y(s.position):
 		s.position.y = s.world.ground_y(s.position)
 	if s.wdef.is_empty() and Defs.WEAPONS.has(s.udef.weapon):
-		s.side_out = false
+		Sidearm.put_by(s)
 		s.wdef = s.own_weapon()
 		s.mag = int(s.wdef.mag)
 		s.reserve = 0

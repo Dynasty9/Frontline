@@ -336,19 +336,21 @@ func take_in_hand(pistol: bool) -> void:
 	_shot_t = maxf(_shot_t, Sidearm.takes(pistol_out))
 
 
-## The one goes down out of sight, and the other comes up in its place.
+## The one goes down out of sight, and the other comes up in its place at once:
+## none of the time it takes him is spent on an empty picture.
 func _swap(dt: float) -> void:
 	var coming := _side_hands if pistol_out else _long_hands
 	if hands != coming:
-		hands.lowered = move_toward(hands.lowered, 1.0, dt / Sidearm.PUT_BY)
-		if hands.lowered < 1.0:
+		hands.lowered = move_toward(hands.lowered, hands.gone_at, dt * hands.gone_at / Sidearm.PUT_BY)
+		if hands.lowered < hands.gone_at:
 			return
+		hands.lowered = 1.0
 		hands.visible = false
 		hands = coming
-		hands.lowered = 1.0
+		hands.lowered = hands.gone_at
 		s.view_muzzle = hands.flash
 		Sfx.own_works("own_mag_out" if pistol_out else "own_action")
-	hands.lowered = move_toward(hands.lowered, 0.0, dt / (Sidearm.DRAW if pistol_out else Sidearm.SHOULDER))
+	hands.lowered = move_toward(hands.lowered, 0.0, dt * hands.gone_at / (Sidearm.DRAW if pistol_out else Sidearm.SHOULDER))
 	_changing = hands.lowered > 0.0
 
 

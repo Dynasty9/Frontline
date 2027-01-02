@@ -1,5 +1,5 @@
 {
-  "entry": "changelog/unreleased/explosions-and-smoke.md",
+  "entry": "changelog/v2.12.0/explosions-and-smoke.md",
   "summary": "Fireballs now climb, roll over and leave a column of black smoke drifting off on the wind, and everything that burns sends up one thick, continuous column instead of a string of puffs.",
   "medium": "motion",
   "rendered_on": "MacBook Pro M4 Pro, Forward+ (Metal), Cinematic",
@@ -12,11 +12,11 @@
   ],
   "sources": [
     {
-      "file": "changelog/unreleased/explosions-and-smoke/strikes-poster.jpg",
+      "file": "changelog/v2.12.0/explosions-and-smoke/strikes-poster.jpg",
       "sha256": "8b4d77eb0af291c6d981e0dbb1aca7b90cb949fe5d7a50ed3d89435a1d0c601d"
     },
     {
-      "file": "changelog/unreleased/explosions-and-smoke/strikes.webm",
+      "file": "changelog/v2.12.0/explosions-and-smoke/strikes.webm",
       "sha256": "a630037420a2b4022530917424200e643299638433be03fe60ceff724a73a676"
     }
   ],
