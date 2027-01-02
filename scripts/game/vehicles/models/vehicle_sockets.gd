@@ -1,7 +1,7 @@
 class_name VehicleSockets
 extends RefCounted
 ## Baked from model markers by tests/fixtures/vehicle-sockets.gd. Authority
-## never constructs a rendered model to find a barrel. Tests keep this data in
+## never constructs a rendered model to find a barrel. tests/unit/vehicle_sockets.gd keeps this data in
 ## step with model geometry, including scaled and off-centre aircraft guns.
 const DATA = preload("res://scripts/game/vehicles/models/vehicle_socket_data.gd")
 

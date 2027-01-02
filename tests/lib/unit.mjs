@@ -4,8 +4,9 @@
 //
 // They're split between four Godots, so that they run side by side and no one
 // of them holds CI up: every other file (HALVES) in unit.test.mjs and
-// unit-half.test.mjs, and the slow few (building every vehicle's materials,
-// crewing every gun) in unit-slow.test.mjs. A file that grows slow joins SLOW.
+// unit-half.test.mjs, and the slow few (those that look over every vehicle's
+// model, which they share: RosterModels) in unit-slow.test.mjs. A file that
+// grows slow joins SLOW.
 // The few that check building in slices on a thread of its own (SLICED) run
 // in the fourth, unit-sliced.test.mjs, with the render thread left on: the
 // others run with the renderer on the main thread, where slicing is off.
@@ -14,7 +15,7 @@ import assert from "node:assert/strict";
 import { readdirSync } from "node:fs";
 import { run } from "./scene.mjs";
 
-export const SLOW = ["vehicle_materials", "gun_crews", "model_lod"];
+export const SLOW = ["vehicle_materials", "gun_crews", "model_lod", "vehicle_sockets"];
 export const SLICED = ["vehicle_stock", "client_loading", "decor_box_grid", "sliced_packing", "sliced_bases", "vehicles_ahead"];
 
 /** The rest, dealt out by name to two Godots: a new file lands in one or the other by itself. */
