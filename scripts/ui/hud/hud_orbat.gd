@@ -250,10 +250,9 @@ func _signature() -> Array:
 				continue
 			var st: Dictionary = hud.squad_state(sid, mem)
 			_states[sid] = st
-			var lives := PackedInt32Array()
-			for s: Soldier in mem:
-				lives.append(s.life)
-			sig.append_array([lives, String(st.code), int(st.vet), bool(st.low_ammo), bool(st.pinned), bool(st.contact), int(st.get("mstate", 0))])
+			var sel: bool = sid in inp.sel_squads
+			var look: bool = sel or _is_hovered(Rect2(0, float(line[1]), W, ROW_H)) or sid == hud.focus_sid
+			sig.append_array(_row_shows(st, mem, look, sel))
 		elif kind == Line.VEHICLE:
 			var v: Vehicle = line[2]
 			sig.append_array([v.eid, v.team, inp.is_mine(v), v.vkind])
@@ -589,7 +588,30 @@ func _squad_row(y: float, sid: int, mem: Array, top: float, bottom: float) -> fl
 		x += 5.0 + UiKit.caps_at(_paper, Vector2(x + 5.0, y + 17), tag, 10, UiKit.FAINT)
 	if int(st.vet) > 0:
 		x += 6.0 + MapSymbols.vet_chevrons(_paper, x + 6.0, y + 12.0, int(st.vet), -1.0)
+	var shows := _row_shows(st, mem, look, sel)
 	# strength: a pip per man, at the end
+	var alive: int = shows[0]
+	var hurt: int = shows[1]
+	var pw := mem.size() * 5.0 - 2.0
+	UiKit.pips(_paper, Vector2(W - pw - 2.0, y + 8), alive, hurt, mem.size() - alive - hurt)
+	# what it's doing, as a code, cut to fit
+	var cx := maxf(x + 12.0, 128.0)
+	var code: String = shows[3]
+	var maxw := W - pw - 12.0 - cx
+	while code.length() > 3 and UiKit.mono_w(code, 12) > maxw:
+		code = code.substr(0, code.length() - 2)
+	UiKit.mono_at(_paper, Vector2(cx, y + 17), code, 12, shows[4])
+	return y + ROW_H
+
+
+## What a squad's row shows of how it stands (_squad_row), and so all the
+## comparison (_signature) needs of it: [men up, men down, veterancy, its code
+## before it's cut to fit, the code's colour]. The whole code under the hand,
+## else only an alarm. (The comparison took every man's life and every part
+## of the squad's state, most of which a row not looked at never shows: a man
+## going to ground or a new grid in a code nobody sees drew the list again,
+## nearly half the times it was compared in a 500-man fight.)
+func _row_shows(st: Dictionary, mem: Array, look: bool, sel: bool) -> Array:
 	var alive := 0
 	var hurt := 0
 	for s: Soldier in mem:
@@ -597,22 +619,13 @@ func _squad_row(y: float, sid: int, mem: Array, top: float, bottom: float) -> fl
 			hurt += 1
 		elif s.life != Soldier.Life.DEAD:
 			alive += 1
-	var pw := mem.size() * 5.0 - 2.0
-	UiKit.pips(_paper, Vector2(W - pw - 2.0, y + 8), alive, hurt, mem.size() - alive - hurt)
-	# what it's doing, as a code, cut to fit: the whole of it under the hand,
-	# else only an alarm
-	var cx := maxf(x + 12.0, 128.0)
 	var code := String(st.code) if look else squad_alarm(st)
 	if st.low_ammo and look:
 		code += " · LOW AMMO"
-	var maxw := W - pw - 12.0 - cx
-	while code.length() > 3 and UiKit.mono_w(code, 12) > maxw:
-		code = code.substr(0, code.length() - 2)
 	var cc := _code_col(st, sel)
 	if not look:
 		cc = {"ROUTING": UiKit.BAD, "PINNED": UiKit.WARN, "LOW AMMO": UiKit.WARN}.get(code, UiKit.TEXT)
-	UiKit.mono_at(_paper, Vector2(cx, y + 17), code, 12, cc)
-	return y + ROW_H
+	return [alive, hurt, int(st.vet), code, cc]
 
 
 func _vehicle_row(y: float, v: Vehicle, top: float, bottom: float) -> float:
