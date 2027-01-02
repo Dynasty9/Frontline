@@ -98,6 +98,56 @@ class QueueTest(unittest.TestCase):
 		self.assertEqual(r.stdout.strip(), "encode")
 
 
+class TurnTest(unittest.TestCase):
+	"""Whose turn it is, from the queue's files (every process here is this one, so alive)."""
+
+	def setUp(self) -> None:
+		self.dir = tempfile.TemporaryDirectory()
+		env = {"FL_QUEUE_DIR": self.dir.name}
+		self.env = patch.dict(os.environ, env)
+		self.env.start()
+		self.locks: list[machine_queue._FileLock] = []
+
+	def tearDown(self) -> None:
+		for lock in self.locks:
+			lock.release()
+		self.env.stop()
+		self.dir.cleanup()
+
+	def info(self, kind: str, since: float, **more: object) -> dict:
+		cpu = machine_queue.KINDS[kind]["cpu"]
+		return {"pid": os.getpid(), "label": f"{kind} {since:.0f}", "since": since, "kind": kind, "cpu": cpu, **more}
+
+	def waits(self, kind: str, since: float, **more: object) -> dict:
+		me = self.info(kind, since, **more)
+		machine_queue._write_json(Path(self.dir.name) / f"wait-{kind}-{since:.0f}.json", me)
+		return me
+
+	def runs(self, kind: str) -> None:
+		lock = machine_queue._FileLock(Path(self.dir.name) / f"{kind}-0.lock")
+		self.assertTrue(lock.try_acquire())
+		self.locks.append(lock)
+		machine_queue._write_json(Path(self.dir.name) / f"{kind}-0.json", self.info(kind, 1))
+
+	def test_the_longest_waiting_job_goes_next_whatever_its_kind(self):
+		build = self.waits("build", 10)  # (it hasn't looked yet, so it has said nothing about why it waits)
+		render = self.waits("render", 20)
+		self.assertIn("build 10", machine_queue.cpu_short(50, render))
+		self.assertEqual(machine_queue.cpu_short(40, build), "")
+
+	def test_a_job_whose_own_slot_is_taken_holds_nobody_up(self):
+		self.runs("encode")
+		self.waits("encode", 10)  # its turn is after the running encode
+		self.assertEqual(machine_queue.cpu_short(50, self.waits("render", 20)), "")
+
+	def test_a_job_waiting_for_memory_nobody_here_will_free_holds_nobody_up(self):
+		self.waits("render", 10, no_room=True)
+		sim = self.waits("sim", 20)
+		self.assertEqual(machine_queue.cpu_short(15, sim), "")  # nothing runs: only the computer's user can free it
+		self.runs("encode")
+		self.assertIn("render 10", machine_queue.cpu_short(15, sim))  # the encode's end may make room
+
+
 class RoomTest(unittest.TestCase):
 	def test_waits_for_memory(self):
 		with patch.dict(os.environ, {"FL_QUEUE_RENDER_FREE_GB": "8", "FL_QUEUE_RENDER_FREE_VRAM_GB": "0"}), \
