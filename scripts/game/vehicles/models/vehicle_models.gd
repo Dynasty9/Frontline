@@ -24,6 +24,8 @@ var gun_mount: Node3D
 var gun_tip: Node3D  # the main gun's muzzle
 var weapon_tips := {}  # named gunship weapons (ac25/ac40/ac105), not one shared point
 var rotor: Node3D
+var rotor_blades := 4
+var tail_blades := 4
 var tail_rotor: Node3D
 var blur: MeshInstance3D
 var blades: Node3D

@@ -130,6 +130,7 @@ static var filmed := false:
 		if value != filmed:
 			RenderingServer.global_shader_parameter_set(&"unit_marks", 0.0 if value else 1.0)
 			SmokeColumn.film(value)
+			VehicleRotors.film(value)
 		filmed = value
 static var _shader: Shader
 static var _mats := {}

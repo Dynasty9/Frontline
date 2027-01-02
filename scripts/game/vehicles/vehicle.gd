@@ -1780,10 +1780,10 @@ func _rotor_view(dt: float) -> void:
 		var rpm := _rotor_spd / 30.0
 		_rotor_snd.pitch_scale = (0.55 + 0.45 * rpm) * (1.0 + load_v * 0.08)
 		_rotor_snd.volume_db = _rotor_vol + (rpm - 1.0) * 9.0 + load_v * 6.0
-	rotor.rotation.y += dt * _rotor_spd
+	rotor.rotation.y += VehicleRotors.turned(_rotor_spd, dt, _vm.rotor_blades)
 	var fast := _rotor_spd > 18.0
 	if tail_rotor:
-		tail_rotor.rotation.x += dt * _rotor_spd * 2.6
+		tail_rotor.rotation.x += VehicleRotors.turned(_rotor_spd * 2.6, dt, _vm.tail_blades)
 		# (the tail rotor's blades turn 2.6 times as fast: they blur with the main ones)
 		if _tail_blur:
 			_tail_blur.visible = fast
