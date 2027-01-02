@@ -1,5 +1,5 @@
 +++
-title = "Shells sound huge, and danger stands out"
+title = "Shells cut through the gunfire, and danger stands out"
 summary = "A shell burst now pushes everything else down for a moment, far-off fighting thumps and rolls, and on foot the rifles aimed at you are the ones you hear."
 kind = "improved"
 +++

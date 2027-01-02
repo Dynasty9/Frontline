@@ -70,11 +70,11 @@ func fit() -> void:
 	# the automatic gain: a moment late, so the crack of the shot gets through
 	# before it clamps down, and slow to let go again
 	var gain := AudioEffectCompressor.new()
-	gain.threshold = -20.0
-	gain.ratio = 2.8
+	gain.threshold = -18.0
+	gain.ratio = 2.2
 	gain.attack_us = 10000.0
 	gain.release_ms = 450.0
-	gain.gain = 10.5
+	gain.gain = 7.5
 	# what got through overloads the capsule
 	var overload := AudioEffectDistortion.new()
 	overload.mode = AudioEffectDistortion.MODE_ATAN

@@ -3063,7 +3063,7 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
 - The mix is a window on loudness (`Loudness`), as Battlefield's is. Every battle sound has a loudness as it is for
   real (`Loudness.BASE`), less what it loses on the way to the ear. The window rides up to the loudest: a shell bursts
   and the rifles sink under it, by up to 14 dB, and come back over the next second. What is 45 dB under the loudest
-  isn't played. With all 32 players busy, the faintest sound gives up its place, where the oldest used to.
+  isn't played, and a big bang close by is played up by as much as 6 dB. With all 32 players busy, the faintest sound gives up its place, where the oldest used to.
 - On foot, a gun or a bang more than 110 m off goes through the `Distance` bus: the crack is lost and a low thump
   arrives with the country's long answer behind it. An enemy's shot aimed the player's way is up to 6 dB louder than
   one aimed elsewhere (`Fx._threat`).

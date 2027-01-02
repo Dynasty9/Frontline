@@ -35,6 +35,9 @@ const ROOM := 10.0  # this far under the loudest, a sound is as loud as ever
 const YIELD := 0.5  # past that, how much of the difference it gives up
 const MOST := 14.0  # and never more than this (dB)
 const LOST := 45.0  # this far under, it isn't heard at all
+const BIG := 104.0  # louder than this at the ear, a sound is played up as well: speakers should work for it
+const LIFT := 0.6
+const LIFT_MOST := 6.0
 const HOLD := 0.12  # the window stays up this long after a bang (s)
 const FALL := 24.0  # then comes down at this rate (dB/s)
 
@@ -63,6 +66,11 @@ func tick(dt: float) -> void:
 ## What a sound this loud is turned down by now (dB, 0 or less).
 func gain(loud: float) -> float:
 	return -minf(MOST, YIELD * maxf(0.0, top - loud - ROOM))
+
+
+## What a really big one close by is played up by (dB, 0 or more).
+static func lift(loud: float) -> float:
+	return clampf(LIFT * (loud - BIG), 0.0, LIFT_MOST)
 
 
 func lost(loud: float) -> bool:

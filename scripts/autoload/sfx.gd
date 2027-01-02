@@ -598,11 +598,11 @@ func _free_player(loud: float) -> int:
 	return faintest if loud >= _loud[faintest] else -1
 
 
-## What player i's sound gives up to the louder ones. The ambience keeps its
+## What player i's sound gives up to the louder ones, or gains for being a big one. The ambience keeps its
 ## own level (`duck`), and so do a film's buses.
 func _yield(i: int) -> float:
 	var b := (pool[i] as AudioStreamPlayer3D).bus
-	return loudness.gain(_loud[i]) if b == &"Effects" or b == FieldMix.WALLS or b == FieldMix.DISTANCE else 0.0
+	return loudness.gain(_loud[i]) + Loudness.lift(_loud[i]) if b == &"Effects" or b == FieldMix.WALLS or b == FieldMix.DISTANCE else 0.0
 
 
 ## The sounds still playing sink as something louder goes off, and come back.

@@ -25,6 +25,12 @@ func test_a_shell_pushes_the_rifles_down_and_they_come_back() -> void:
 	eq(l.gain(rifle), 0.0, "a second and a half later it's back")
 
 
+func test_only_a_big_one_close_by_is_played_up() -> void:
+	check(Loudness.lift(Loudness.at_ear("explosion", 2.0, 30.0)) > 3.0, "a shell at 30 m")
+	eq(Loudness.lift(Loudness.at_ear("explosion", 2.0, 250.0)), 0.0, "not one far off")
+	eq(Loudness.lift(Loudness.at_ear("rifle", -4.0, 10.0)), 0.0, "nor a rifle")
+
+
 func test_what_nobody_could_hear_is_not_played() -> void:
 	var l := Loudness.new()
 	var step := Loudness.at_ear("step", -14.0, 1.6)
