@@ -47,3 +47,16 @@ func test_he_rolls_the_way_hes_thrown() -> void:
 func test_he_hears_from_where_he_is() -> void:
 	for path: String in ["res://scripts/game/player/commander_view.gd", "res://scripts/game/player/pilot_view.gd"]:
 		check("Sfx.ear = Vector3.INF" in FileAccess.get_file_as_string(path), path)
+
+
+## Getting up is one heave: no stopping half way.
+func test_he_gets_up_in_one() -> void:
+	var it := BlastThrow.new()
+	it.run(0.4, true)
+	it.run(DT, false)
+	var last := it.sunk()
+	while it.down_t < BlastThrow.UP - 0.12:
+		it.run(DT, false)
+		if it.down_t > 0.56:
+			check(last - it.sunk() > 0.008, "still rising at %.2f s (%.3f m)" % [it.down_t, last - it.sunk()])
+		last = it.sunk()

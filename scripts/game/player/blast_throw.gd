@@ -24,8 +24,9 @@ const DOWN := [
 	[0.07, 1.12, Vector3(0.34, 0.06, 0.42), BLOW],
 	[0.17, 1.02, Vector3(0.22, 0.03, 0.34), AWAY],
 	[0.45, 1.06, Vector3(0.12, -0.02, 0.26), EASE],
-	[0.8, 0.5, Vector3(-0.16, -0.04, -0.07), EASE],
-	[UP, 0.0, Vector3.ZERO, EASE],
+	# (pushed up in one heave: he doesn't stop half way)
+	[0.8, 0.52, Vector3(0.055, -0.01, 0.12), BLOW],
+	[UP, 0.0, Vector3.ZERO, AWAY],
 ]
 const LOWEST := 0.34  # his eyes off the ground at the least (m)
 
