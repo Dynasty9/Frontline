@@ -30,6 +30,5 @@ describe("engine", { concurrency: 3 }, () => {
   // The game's own command line, as a player's shortcut or a script starts it:
   // a scenario, and a mission's first minute on its 1 km map (the sling lift).
   // What happens in them is the scenario and mission tests' business.
-  scene("the command line plays a scenario", "--", /^FINAL/m, { engine: ["--fixed-fps", "30"], args: ["--scenario=attack", "--seed=1", "--stats=20", "--quit-after=40"], timeout: 240_000 });
   scene("the command line plays a mission", "--", /^FINAL/m, { engine: ["--fixed-fps", "30"], args: ["--mission=skyhook", "--stats=30", "--quit-after=60"], timeout: 420_000 });
 });

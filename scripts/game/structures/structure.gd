@@ -483,6 +483,8 @@ func set_view_active(value: bool) -> void:
 	for wf: Variant in _window_fires:
 		if is_instance_valid(wf):
 			wf.visible = value
+	if _blaze != null:
+		_blaze.visible = value
 	for v: Variant in _vents:
 		if is_instance_valid(v[0]):
 			v[0].visible = value
@@ -2351,6 +2353,10 @@ func _burn_view() -> void:
 		for wf: Variant in _window_fires:
 			world.fx.vfx.fire_views.smoulder(wf, 25.0, false)
 		_window_fires.clear()
+		for blaze: Variant in _blazes:
+			if is_instance_valid(blaze):
+				(blaze as WindowBlaze).set_burn(0.0)
+		_blazes.clear()
 
 
 ## (view, a roof) The house under a burning roof is burning too: once it's
@@ -2359,6 +2365,8 @@ func _burn_view() -> void:
 ## own flames carry the light; these add none). As the roof dies down so do
 ## they.
 var _window_fires: Array = []
+var _blazes: Array = []  # (view) the rooms burning behind those (WindowBlaze, each its wall's own)
+var _blaze: WindowBlaze  # (view, a house wall) the room behind its window burning, or burnt black
 var _windows_lit := false
 ## (view, a burning pitched roof) Where the fire burns through the roof: one
 ## vent and then another opening in the slopes as the fire under them takes
@@ -2392,7 +2400,8 @@ func _vents_view() -> void:
 			_vents.append([null, 0.05 + 0.6 * float(i) / float(n) + rng.randf_range(0.0, 0.08), at, rng.randf_range(0.7, 1.15)])
 	for v: Variant in _vents:
 		var open := clampf((_char - float(v[1])) / 0.25, 0.0, 1.0)
-		if open <= 0.0:
+		# (the tiles go first: with the hole still a crack, its smoke stood on a sound roof)
+		if open <= 0.25:
 			continue
 		if v[0] == null:
 			var r: float = v[3]
@@ -2454,15 +2463,38 @@ func _window_fires_view() -> void:
 		# (a few of them: the fire breaks out of one window here and another there)
 		found.sort_custom(func(a: Structure, b: Structure) -> bool: return absi(hash(a.eid * 31 + eid)) < absi(hash(b.eid * 31 + eid)))
 		for st: Structure in found.slice(0, WINDOW_FIRES):
-			var head := 1.75 if st.variant == 2 else 1.85
-			var wf: Node3D = world.fx.vfx.fire_views.make_fire(Vector3(0.45, 0.3, 0.1), Vfx.SMOKE_WOOD)
+			# (as wide as it is, up from the sill, or from half way up a door)
+			var gap: Rect2 = st._openings()[0]
+			var sill := maxf(gap.position.y + 0.25, gap.end.y - 1.0)
+			var wf: Node3D = world.fx.vfx.fire_views.make_fire(Vector3(gap.size.x * 0.18, 0.35, 0.1), Vfx.SMOKE_WOOD)
 			wf.set_meta(&"unlit", true)
 			world.fx.vfx.add_child(wf)
-			wf.global_transform = Transform3D(Basis(Vector3.UP, st.yaw), st.to_global(Vector3(0, head, 0.32)))
+			wf.global_transform = Transform3D(Basis(Vector3.UP, st.yaw), st.to_global(Vector3(0, sill, 0.26)))
+			# (its smoke rolls out from under the head of the window and up past the
+			# eaves, not through them and out of the tiles)
+			var smoke: Node3D = wf.get_node(^"Smoke")
+			if smoke is SmokeColumn:
+				smoke.position = Vector3(0, gap.end.y - sill - 0.45, -0.06)
+				var out := Basis(Vector3.UP, st.yaw).z
+				(smoke as SmokeColumn).out_of = out
+				# (where the wind blows in, it takes the smoke in with it: drawn
+				# outside, it went through the end of the roof and out of the tiles)
+				if out.dot(Fires.WIND) < -0.25:
+					(smoke as SmokeColumn).mesh = null
+			else:
+				smoke.position += Vector3(0, gap.end.y - sill - 0.35, 0.7)
 			_window_fires.append(wf)
+			if st._blaze == null:
+				st._blaze = WindowBlaze.new(gap, world.fx.vfx.noise_tex)
+				st.add_child(st._blaze)
+			_blazes.append(st._blaze)
+	var out_of_it := clampf((burn - 0.3) * 1.4, 0.0, 1.0)
 	for wf: Variant in _window_fires:
 		if is_instance_valid(wf):
-			world.fx.vfx.fire_views.set_fire(wf, clampf((burn - 0.3) * 1.4, 0.0, 1.0))
+			world.fx.vfx.fire_views.set_fire(wf, out_of_it)
+	for blaze: Variant in _blazes:
+		if is_instance_valid(blaze):
+			(blaze as WindowBlaze).set_burn(out_of_it)
 
 
 ## (view) In the snow, the heat of its own fire melting the snow off it
@@ -3126,6 +3158,9 @@ func _build_model() -> void:
 	_bake = Mats.Bake.new() if skind in BAKED or (skind == StructureKind.BUNKER and not log_built()) or skind == StructureKind.RESEARCH else null
 	_body = []
 	_ruined = _ruin_wall()
+	if _ruined and _blaze != null:
+		_blaze.queue_free()  # (its window is a hole in a burnt-out wall now)
+		_blaze = null
 	_crown_parts = []
 	var rng := RandomNumberGenerator.new()
 	rng.seed = (absi(share) if share != 0 else look if look > 0 else eid) * 7919 + variant

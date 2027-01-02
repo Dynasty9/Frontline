@@ -53,10 +53,10 @@ whether it moves with the turret, preserving scale and off-centre mounts.
 Regenerate after changing a weapon model (from the repository root):
 
 ```sh
-godot --headless --path . res://tests/fixtures/vehicle-sockets.tscn -- --write-sockets
+godot --headless --path . res://tests/fixtures/vehicle-sockets.tscn
 ```
 
-Normal tests compare all baked sockets against actual model markers, including
+The unit test `vehicle_sockets` compares all baked sockets against actual model markers, including
 nonzero hull yaw, turret yaw, pitch and roll. Vehicle bullets and tank shells use
 these positions. Each AC-130/Blackfish gun has its own named 25/40/105 mm socket;
 the old shared point underneath the fuselage is gone. Gunship shells retain their

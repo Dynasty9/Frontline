@@ -161,7 +161,7 @@ func _ground_fire_flames(h: Node3D, r: float, fuel: float, oily: bool) -> void:
 		var burn: MeshInstance3D = h.get_meta(&"burn")
 		var at := h.global_position
 		film.position.y = -0.25
-		film.creep(r, 0.25 + 0.4 * fuel if fuel >= GRASS_FLAME_FUEL else 0.0, 0.5 + 2.2 * fuel if fuel >= GRASS_FLAME_FUEL else 0.7, burn.material_override as ShaderMaterial, func(way: Vector2) -> float:
+		film.creep(r, 0.25 + 0.4 * fuel if fuel >= GRASS_FLAME_FUEL else 0.3, 0.8 + 2.2 * fuel if fuel >= GRASS_FLAME_FUEL else 1.2, burn.material_override as ShaderMaterial, func(way: Vector2) -> float:
 			var out := Vector3(way.x, 0.0, way.y) * r
 			return (vfx.world.ground_y(at + out) - vfx.world.ground_y(at)) / r if vfx.world else 0.0)
 		return
@@ -232,11 +232,18 @@ func _ground_fire_smoke(h: Node3D, r: float, fuel: float, oily: bool) -> void:
 		# (and gone while they still hang together: further up, so few of them
 		# drifted off one by one, a string of black balls across the sky)
 		sm.set(&"lifetime", 3.6)
-		Vfx.pm_set(sm, &"scale_curve", vfx._curve([Vector2(0, 0.6), Vector2(0.3, 1.0), Vector2(1, 2.4)]))
+		Vfx.pm_set(sm, &"scale_curve", vfx._curve([Vector2(0, 0.9), Vector2(0.3, 1.4), Vector2(1, 2.7)]))
 	else:
 		# (small where it leaves the grass, opening out into a broad drifting
 		# haze as the wind lays it over: the puffs overlap into one veil)
-		Vfx.pm_set(sm, &"scale_curve", vfx._curve([Vector2(0, 0.3), Vector2(0.3, 1.0), Vector2(1, 3.2)]))
+		Vfx.pm_set(sm, &"scale_curve", vfx._curve([Vector2(0, 0.45), Vector2(0.3, 1.2), Vector2(1, 3.4)]))
+	# (and hardly there as it leaves the fire: thick from the first, each young
+	# puff was a ball of cotton wool sitting on the front, or of coal on the pool)
+	var look: Dictionary = Vfx.SMOKE_LOOKS[Vfx.SMOKE_FUEL if oily else Vfx.SMOKE_GRASS]
+	var young: Color = look.c0
+	var aged: Color = look.c1
+	var peak := float(look.peak) * (0.6 if oily else 1.0)
+	Vfx.pm_set(sm, &"color_ramp", vfx._ramp([0.0, 0.12, 0.38, 0.65, 1.0], [Color(young, 0.0), Color(young, peak * 0.22), Color(young, peak * 0.85), Color(young.lerp(aged, 0.6), peak * 0.5), Color(aged, 0.0)]))
 	# (thin over open grass; brush and scrub, with more to burn and more of
 	# it green, put up more, and browner)
 	Mats.set_inst(sm, &"smoke_density", 1.0 if oily else float(Vfx.SMOKE_LOOKS[Vfx.SMOKE_GRASS].dens) * (0.7 + 0.6 * fuel))
