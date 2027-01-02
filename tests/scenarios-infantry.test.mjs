@@ -150,6 +150,17 @@ scenarioTests([
     },
   },
   {
+    scenario: "wounds",
+    seed: 1,
+    secs: 14,
+    does: "a squad walking in the open is shot on cue: each man is hurt and fights on, then goes down or dies",
+    check: async (f) => {
+      f.atLeast("soldier_hit_reaction", 10, "each of the five felt both rounds");
+      f.atLeast("downed", 3, "most were put down");
+      f.atLeast("killed", 2, "and some were killed");
+    },
+  },
+  {
     scenario: "gdrill",
     seed: 1,
     secs: 60,

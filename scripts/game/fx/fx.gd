@@ -191,14 +191,15 @@ func play(ev: Array, blast_bus := &"Effects") -> void:
 		DIE:
 			var ds := world.entity(int(ev[1])) as Soldier
 			if ds and world.phys:
-				world.phys.ragdoll(ds, ev[2], int(ev[3]), ev[4] if ev.size() > 4 else Vector3.ZERO)
+				world.phys.ragdoll(ds, ev[2], int(ev[3]), ev[4] if ev.size() > 4 else Vector3.ZERO, int(ev[5]) if ev.size() > 5 else -1)
 		UNIT_HIT:
 			var victim := world.entity(int(ev[1]))
 			var man := victim as Soldier
 			if man and man.model and man.visible:
 				man.model.motion.react(man.global_basis.inverse() * (ev[2] as Vector3), float(ev[3]))
 				if man.model.skinned:
-					man.model.skinned.hit(ev[2], float(ev[3]))
+					var roll := NervousSystem.roll(man.eid, int(float(ev[3]) * 1000.0))
+					man.model.skinned.hit(ev[2], float(ev[3]), NervousSystem.pick(NervousSystem.HURT, roll))
 					world.stat("skinned_hit")
 			elif victim is Vehicle and victim.visible:
 				(victim as Vehicle).impact_react(ev[2], float(ev[3]))

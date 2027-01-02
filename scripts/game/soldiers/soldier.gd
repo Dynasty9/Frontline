@@ -605,6 +605,8 @@ var act_data: Dictionary = {}
 var fling_v := Vector3.ZERO
 var _hit_dir := Vector3.ZERO  # the last thing that hit him, for how he falls
 var _hit_kind := ""
+var shot_in_head := false  # the last round that hit him did (a player's own, aimed there)
+var _posed_ms := 0  # when his own model was last posed (drawing only)
 var flinging := false:
 	set(v):
 		flinging = v
@@ -3826,7 +3828,10 @@ func _death_fx() -> void:
 		kind = 0
 		imp = d * 0.8
 	# fling_v already contains the ballistic velocity; don't add running twice.
-	world.fx_event([Fx.DIE, eid, imp, kind, Vector3.ZERO if flinging else _death_velocity])
+	var event := [Fx.DIE, eid, imp, kind, Vector3.ZERO if flinging else _death_velocity]
+	if shot_in_head and _hit_kind == "bullet":
+		event.append(NervousSystem.Part.HEAD)
+	world.fx_event(event)
 
 
 func _release_all() -> void:
@@ -4439,6 +4444,12 @@ func _pose_model(pdt: float, station: Structure, at_pit: bool, cm: Structure) ->
 	var ladder_target := task_ent if srv else world.entity(doing_ent)
 	model.ladder = ladder_target if is_instance_valid(ladder_target) and ladder_target is Structure and ladder_target.skind == StructureKind.WATCHTOWER and view_act == Act.CLIMB else null
 	var pose_started := Time.get_ticks_usec()
+	# (only if he was seen on his feet a moment ago: not a man long down whom the
+	# camera has just come up to)
+	var now := Time.get_ticks_msec()
+	if model.put_down(life) and now - _posed_ms < 1000 and view_act in [Act.IDLE, Act.PISTOL] and world.phys != null:
+		world.phys.collapse(self)
+	_posed_ms = now
 	model.pose(pdt, life, posture, view_act, _view_speed, back, (flags & F_SHOOTING) != 0)
 	if model._baked:
 		body.set_model_rests(true)

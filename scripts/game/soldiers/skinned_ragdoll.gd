@@ -18,6 +18,8 @@ const PARTS := [
 	["RightLeg", "RightUpLeg", "RightFoot", 4.0, 0.065],
 	["RightFoot", "RightLeg", "RightToeBase", 1.0, 0.065],
 ]
+const AXES: Array[Vector3.Axis] = [Vector3.AXIS_X, Vector3.AXIS_Y, Vector3.AXIS_Z]
+const LIES_STILL := 30.0  # a wounded man stirs no longer than this (s)
 var actor: SkinnedRifleman
 var bodies := {}
 ## The joints between the parts, made on the physics server itself: a joint
@@ -37,6 +39,10 @@ var elapsed := 0.0
 var collision_layer := 2
 var collision_mask := 1
 var prop_query := PhysicsShapeQueryParameters3D.new()
+## What his nerves are still doing with him (none: he's only a body).
+var reflexes: BodyReflexes
+var _grip := RID()  # his trigger hand on the rifle, until he lets it go
+var _gone_for := 0.0  # since the last of his nerves went
 var _moved := true  # the physics has stepped since the skin was last posed
 var _posed_at := Transform3D()  # where the skeleton stood then: the pose is worked out against it
 
@@ -44,6 +50,7 @@ var _posed_at := Transform3D()  # where the skeleton stood then: the pose is wor
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_PREDELETE:
 		# (before the bodies they join go)
+		if _grip.is_valid(): PhysicsServer3D.free_rid(_grip)
 		for rid: RID in joints: PhysicsServer3D.free_rid(rid)
 		joints.clear()
 
@@ -53,7 +60,7 @@ func _ready() -> void:
 	process_priority = -200
 
 
-func build(character: SkinnedRifleman, travel: Vector3, impulse: Vector3, kind := 1) -> void:
+func build(character: SkinnedRifleman, travel: Vector3, impulse: Vector3, kind := 1, nerves: NervousSystem = null) -> void:
 	actor = character
 	top_level = true
 	var poses := {}
@@ -253,8 +260,51 @@ func build(character: SkinnedRifleman, travel: Vector3, impulse: Vector3, kind :
 		magazine_body.linear_velocity = ImpactResponse.death_velocity(travel, impulse, kind, "magazine") + actor.limb_velocity.get("magazine", Vector3.ZERO) + magazine_body.angular_velocity.cross(magazine_body.global_basis * magazine_shape.position)
 		magazine_body.add_collision_exception_with(weapon_body)
 		for body: Variant in bodies.values(): magazine_body.add_collision_exception_with(body)
+	# Most men die at the end of a game tick, when the physics is about to step
+	# and Godot has already passed on everything that moved: tell it where the
+	# parts are now, or it starts them from the pose his joints were measured in
+	# and he's upside down a step later.
+	for body: Node in get_children():
+		if body is RigidBody3D: (body as RigidBody3D).force_update_transform()
+	if nerves != null:
+		for body: RigidBody3D in bodies.values(): body.can_sleep = false
+		if actor.weapon.visible and not nerves.arm_hit(1) and nerves.part != NervousSystem.Part.HEAD:
+			_hold_weapon()
+		reflexes = BodyReflexes.new(self, nerves, impulse if kind == 0 else Vector3.ZERO)
+		if kind == 1: reflexes.thrown()
 	if OS.has_environment("FL_DEBUG_MOCAP"):
 		print("SKIN_RAGDOLL handoff_error=", handoff_error)
+
+
+## The rifle stays in his trigger hand for as long as he's up to holding it.
+func _hold_weapon() -> void:
+	var arm: RigidBody3D = bodies["RightForeArm"]
+	var at := actor.joint("RightHand").origin
+	_grip = PhysicsServer3D.joint_create()
+	PhysicsServer3D.joint_make_generic_6dof(_grip, arm.get_rid(), Transform3D(arm.global_basis.inverse(), arm.to_local(at)),
+		weapon_body.get_rid(), Transform3D(weapon_body.global_basis.inverse(), weapon_body.to_local(at)))
+	for axis: Vector3.Axis in AXES:
+		PhysicsServer3D.generic_6dof_joint_set_flag(_grip, axis, PhysicsServer3D.G6DOF_JOINT_FLAG_ENABLE_LINEAR_LIMIT, true)
+		PhysicsServer3D.generic_6dof_joint_set_flag(_grip, axis, PhysicsServer3D.G6DOF_JOINT_FLAG_ENABLE_ANGULAR_LIMIT, true)
+		PhysicsServer3D.generic_6dof_joint_set_param(_grip, axis, PhysicsServer3D.G6DOF_JOINT_LINEAR_LOWER_LIMIT, 0.0)
+		PhysicsServer3D.generic_6dof_joint_set_param(_grip, axis, PhysicsServer3D.G6DOF_JOINT_LINEAR_UPPER_LIMIT, 0.0)
+		PhysicsServer3D.generic_6dof_joint_set_param(_grip, axis, PhysicsServer3D.G6DOF_JOINT_ANGULAR_LOWER_LIMIT, -0.15)
+		PhysicsServer3D.generic_6dof_joint_set_param(_grip, axis, PhysicsServer3D.G6DOF_JOINT_ANGULAR_UPPER_LIMIT, 0.15)
+
+
+func holding_weapon() -> bool:
+	return _grip.is_valid()
+
+
+func let_go() -> void:
+	if _grip.is_valid():
+		PhysicsServer3D.free_rid(_grip)
+		_grip = RID()
+
+
+## Whether his nerves are still at work (what the budget counts).
+func driven() -> bool:
+	return reflexes != null and not reflexes.done
 
 
 ## Poses the skin on its bodies, if either has moved since it last was. The
@@ -305,11 +355,21 @@ func _physics_process(dt: float) -> void:
 		queue_free()
 		return
 	elapsed += dt
-	_release_contacts(weapon_body)
+	if driven():
+		reflexes.step(dt)
+		# (he lets the rifle go as he hits the ground, or as he goes)
+		if holding_weapon() and (reflexes.phase == BodyReflexes.GROUND or reflexes.nerves.awake() < 0.35): let_go()
+		if reflexes.done:
+			let_go()
+			for body: RigidBody3D in bodies.values(): body.can_sleep = true
+	else:
+		_gone_for += dt
+	if not holding_weapon(): _release_contacts(weapon_body)
 	if is_instance_valid(tool_body): _release_contacts(tool_body)
 	if is_instance_valid(magazine_body): _release_contacts(magazine_body)
 	_moved = true  # (drawn once the frame's steps are done)
-	if elapsed > 9.0: finish()
+	# (a dead man has settled by then; a wounded one lies still at last)
+	if _gone_for > (9.0 if reflexes == null else 4.0) or elapsed > LIES_STILL: finish()
 
 
 func _release_contacts(prop: RigidBody3D) -> void:
@@ -343,6 +403,7 @@ func update(_dt: float, _alpha: float) -> void:
 
 func finish() -> void:
 	if done: return
+	let_go()
 	_moved = true  # (the last pose is the one he keeps)
 	draw()
 	done = true

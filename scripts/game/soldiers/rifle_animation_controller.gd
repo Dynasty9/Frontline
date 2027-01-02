@@ -345,6 +345,7 @@ func advance(dt: float, velocity: Vector3, crouching: bool, grounded: bool, relo
 	crouch_drop = move_toward(crouch_drop, settle, dt * 0.4)
 	if crouch_drop > 0.0:
 		_pose.sink(crouch_drop)
+	actor.rock_pelvis(phase)
 	if grounded and action != "rifle_jump":
 		var changing := actor._transition_time < actor._transition_duration
 		_pose.plant(speed, dt, crouch_weight, diagonal_weight, changing, actor.feet, actor.ground_height, actor.ground_normal, actor.ground_y)
@@ -366,7 +367,8 @@ func advance(dt: float, velocity: Vector3, crouching: bool, grounded: bool, relo
 	elif actor.equip_fraction < 1.0: grip_weight *= smoothstep(0.0, 1.0, actor.equip_fraction)
 	# Rising from prone needs the supporting hand to leave the ground before regripping.
 	if actor._transition_from_prone: grip_weight *= smoothstep(0.0, actor._transition_duration, actor._transition_time)
-	_hold_on(grip_weight)
+	_hold_on(grip_weight * (1.0 - actor.flinch.clutching()))
+	actor.clutch_wound()
 	_give_pose()
 	actor.weapon.visible = true
 	actor.magazine.update(action_time, action == "reloading")
@@ -454,7 +456,8 @@ func advance_prone(dt: float, velocity := Vector3.ZERO, act := Soldier.Act.IDLE,
 	actor.weapon.global_transform = actor.joint("RightHand") * actor.native_socket
 	if clip != entry and motion in ["Prone_Idle", "Prone_Firing_Rifle"]:
 		socket = actor.native_socket
-		_hold_on(smoothstep(0.0, actor._transition_duration, actor._transition_time))
+		_hold_on(smoothstep(0.0, actor._transition_duration, actor._transition_time) * (1.0 - actor.flinch.clutching()))
+		actor.clutch_wound()
 	_give_pose()
 	actor.weapon.visible = true
 	# shortcut: prone magazine events reuse standing timing until the new reload is calibrated.
