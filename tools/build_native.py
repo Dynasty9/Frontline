@@ -9,7 +9,11 @@ from its orders) comes out the same only where the same sums are done.
 --web builds the browser's instead, for whatever machine this is. It needs
 Emscripten's emcc, in the version Godot's web engine was compiled by (EMSCRIPTEN:
 the browser's console names it as the game starts) and a nightly Rust, since the
-standard library has to be built for it too."""
+standard library has to be built for it too.
+
+--checks keeps the checks on every call between the library and the engine, which
+the game goes without as they cost it a tenth of a big battle's tick (native/Cargo.toml):
+for the tests, and to find out why the library crashes. The sums are the same."""
 from pathlib import Path
 import argparse
 import os
@@ -24,8 +28,11 @@ WASM = "wasm32-unknown-emscripten"
 parser = argparse.ArgumentParser()
 parser.add_argument("--target", help="Optional Rust target triple for cross compilation")
 parser.add_argument("--web", action="store_true", help="Build the browser's copy")
+parser.add_argument("--checks", action="store_true", help="Check every call between the library and the engine (for tests)")
 args = parser.parse_args()
 base = ["cargo", "+1.94.0", "build", "--locked", "--release", "--manifest-path", str(ROOT / "native/Cargo.toml")]
+if args.checks:
+    base.append("--no-default-features")
 destination = ROOT / "bin/native"
 destination.mkdir(parents=True, exist_ok=True)
 mac = "apple" in args.target if args.target else sys.platform == "darwin"

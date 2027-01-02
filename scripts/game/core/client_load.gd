@@ -183,7 +183,7 @@ func _build_ent(id: int, kind: String, props: Dictionary) -> void:
 	e.apply_props(props)
 	e.name = "E%d" % id
 	w._register(e)
-	w.add_child(e)
+	w.house(e)
 	if e is Structure and w.structure_view != null:
 		(e as Structure).defer_view = true
 	e.on_spawned()
