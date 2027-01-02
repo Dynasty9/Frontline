@@ -13,7 +13,8 @@ turns instead of piling onto it, and every job is kept to a share of it.
 What a job gets:
 
 - **A turn.** Each kind of job has a few slots on the machine (render 1, encode 1,
-  build 1, sim 2). A job waits for a free one, first come first served, printing
+  build 1, sim 2). A job waits for a free one, first come first served across all
+  kinds (the job that has waited longest and has a slot free goes next), printing
   "queued behind <who>" while it waits. The slots are lock files in the system
   temp folder that the operating system unlocks when the holder exits, however
   it exits, so a crashed or killed job never leaves the queue stuck.
@@ -218,8 +219,9 @@ def cpu_in_use() -> tuple[float, list[dict]]:
 
 def cpu_short(mine: float, me: dict | None = None) -> str:
 	"""Why a job capped at `mine` % can't start yet for want of CPU ('' when it can): the
-	running jobs' caps and its own would pass the machine's total, or an older job of
-	another kind is already waiting for CPU (so a stream of small jobs can't starve it)."""
+	running jobs' caps and its own would pass the machine's total, or a job of another
+	kind has waited longer and could have the next turn (so nobody is overtaken: a
+	stream of renders can't starve the builds)."""
 	if mine <= 0:
 		return ""
 	used, busy = cpu_in_use()
@@ -228,9 +230,16 @@ def cpu_short(mine: float, me: dict | None = None) -> str:
 		return f"{used:.0f} % of the CPU is taken by {who}; all jobs together get {total_cpu():.0f} % at most"
 	if me is not None:
 		for kind in KINDS:
-			for w in waiters(kind):
-				if w.get("cpu_blocked") and (w["since"], w["pid"]) < (me["since"], me["pid"]):
-					return f"{w.get('label', 'a job')} has been waiting longer for CPU"
+			if kind == me.get("kind"):
+				continue
+			# (told from the queue's files, not from what the older job says of itself: it only
+			# looks every POLL_S, and this one may look first when a slot comes free)
+			turns = max(1, int(setting(kind, "slots"))) - len(holders(kind))
+			for w in waiters(kind)[:max(0, turns)]:
+				if w.get("no_room") and not busy:
+					continue  # no job here holds the memory it wants, so its turn may be long in coming
+				if (w["since"], w["pid"]) < (me["since"], me["pid"]):
+					return f"{w.get('label', 'a job')} has been waiting longer"
 	return ""
 
 
@@ -456,7 +465,7 @@ class Slot:
 		d = queue_dir()
 		cpu = setting(self.kind, "cpu") if self.low and self.caps else 0.0
 		me = {"pid": os.getpid(), "label": self.label, "cwd": os.getcwd(), "since": time.time(), "kind": self.kind,
-			"cpu": cpu}
+			"cpu": cpu, "cpu_blocked": cpu > 0}
 		self._wait_file = d / f"wait-{self.kind}-{os.getpid()}-{id(self)}.json"
 		_write_json(self._wait_file, me)
 		said = ""
@@ -470,8 +479,11 @@ class Slot:
 				if len(ahead) < slots - len(holders(self.kind)):
 					short = room_for(self.kind)
 					busy_cpu = "" if short else cpu_short(cpu, me)
-					if bool(busy_cpu) != bool(me.get("cpu_blocked")):
-						me["cpu_blocked"] = bool(busy_cpu)
+					if bool(short) != bool(me.get("no_room")):
+						# (cpu_blocked is for jobs from checkouts older than no_room: they give way to
+						# an older job only while it says this)
+						me["no_room"] = bool(short)
+						me["cpu_blocked"] = cpu > 0 and not short
 						_write_json(self._wait_file, me)
 					if busy_cpu:
 						mem_wait_since = None
