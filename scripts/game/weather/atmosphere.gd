@@ -2041,9 +2041,86 @@ var ground_lift := 1.0:
 			env.tonemap_exposure = base_exposure()
 
 
-## The exposure the time of day and the player's brightness give.
+## How far a man's eyes open in a room, seen through them: with its roof on
+## (Structure._roof_view) and the windows' light alone, it was near black by
+## day. By night they're open already, and a dark house stays dark. They take
+## ROOM_EASE seconds to it, and ROOM_LEAVE back in the daylight, which was
+## glaring white till they had.
+const ROOM_LIFT := {"night": 1.15, "rain_night": 1.15, "dusk": 1.7, "rain_dusk": 1.7, "sand_dusk": 1.7}
+const ROOM_LIFT_ELSE := 2.7  # (by day)
+const ROOM_EASE := 0.9
+const ROOM_LEAVE := 0.35
+const ROOM_AHEAD := 0.6  # (they close for the daylight this long before he's out in it: he sees the door coming)
+const ROOM_OUT := 1.5  # how long the lens meters the daylight afresh once he's out (s)
+var _in_room := 0.0  # 0 outside, 1 used to the room
+var _room_t := 0.0  # the next look at what's over him
+var _roofed := false
+var _room_out := 0.0  # 1 as he goes out, and down to 0 (ROOM_OUT)
+var _eye_was := Vector3.ZERO  # where his eyes were at the last look, and how long ago
+var _eye_age := 0.0
+
+
+## Whether `p` is in a room: inside a house's walls, under its roof.
+static func in_room(w: World, p: Vector3) -> bool:
+	for e: Structure in w.structures_near(p, 1.0):
+		if e.skind == StructureKind.ROOF and p.y < e.position.y + e.size.y \
+				and Defs.point_in_obb(Vector2(p.x, p.z), Vector2(e.position.x, e.position.z), Vector2(e.size.x, e.size.z) * 0.5, e.yaw):
+			return true
+	return false
+
+
+## Eases the eyes to the room or back to the daylight (never while a picture
+## is being taken: photo mode sets the exposure itself).
+func _ease_room(dt: float) -> void:
+	if world == null or (world.photo != null and world.photo.active):
+		return
+	_room_t -= dt
+	_eye_age += dt
+	if _room_t <= 0.0:
+		_room_t = 0.05 if _in_room > 0.0 else 0.15
+		var cam := get_viewport().get_camera_3d()
+		var was := _roofed
+		_roofed = cam != null and FogView.in_person(world) and in_room(world, cam.global_position)
+		if cam != null:
+			var at := cam.global_position
+			LightProbes.light_rooms(world, at, FogView.in_person(world))
+			var going := (at - _eye_was) / maxf(_eye_age, 0.001)
+			if _roofed and _in_room > 0.0 and going.length() < 12.0:
+				# (a wall in the way: he's only crossing the room)
+				var ahead := at + going * ROOM_AHEAD
+				_roofed = in_room(world, ahead) or (world.combat != null and world.combat.line_blocked(at, ahead))
+			_eye_was = at
+			_eye_age = 0.0
+		if was and not _roofed:
+			_room_out = 1.0
+	_room_out = 0.0 if _roofed else move_toward(_room_out, 0.0, dt / ROOM_OUT)
+	var to := move_toward(_in_room, 1.0 if _roofed else 0.0, dt / (ROOM_EASE if _roofed else ROOM_LEAVE))
+	if to != _in_room:
+		_in_room = to
+		env.tonemap_exposure = base_exposure()
+
+
+## How the lens meters what he sees (CinematicFx): 1 in a room, where it holds
+## what it had outside; below 0, to -1, as he comes out, when it takes the
+## daylight in at once; 0 as ever.
+func metering() -> float:
+	return 1.0 if _roofed else -_room_out
+
+
+## Is he looking out from a room, his eyes used to it?
+func eyes_in_room() -> bool:
+	return _in_room > 0.5
+
+
+## How much further his eyes are open for the room he's in.
+func room_lift() -> float:
+	return lerpf(1.0, by_mood(ROOM_LIFT, ROOM_LIFT_ELSE), smoothstep(0.0, 1.0, _in_room)) if _in_room > 0.0 else 1.0
+
+
+## The exposure the time of day, the player's brightness and the room he's in
+## give.
 func base_exposure() -> float:
-	return float(_d.exposure) * ground_lift * by_mood(EXPOSURE_LIFT, EXPOSURE_LIFT_ELSE) * float(Settings.get_v("brightness"))
+	return room_lift() * float(_d.exposure) * ground_lift * by_mood(EXPOSURE_LIFT, EXPOSURE_LIFT_ELSE) * float(Settings.get_v("brightness"))
 
 
 ## A part of the dents and craters map is on the graphics card (TerrainTexture):
@@ -2059,6 +2136,7 @@ func _deform_uploaded(rect: Rect2i) -> void:
 func _process(_dt: float) -> void:
 	var t0 := Time.get_ticks_usec()
 	_view_process(_dt)
+	_ease_room(_dt)
 	_ground_lod()
 	if ground_cache:
 		var cam := get_viewport().get_camera_3d()

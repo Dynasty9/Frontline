@@ -1152,6 +1152,9 @@ static func preview_parts(kind: String, sz: Vector3, v := 0) -> Array:
 
 
 var _roof_t := 0.0
+## (view) Men are in the house under this roof, whether it's lifted off them or
+## not (its lamp shows in the room: WindowLights.open_rooms).
+var men_under := false
 ## A house roof's form as its model was built, for what it keeps dry
 ## (RainCover): its pitch (degrees; 0 flat, -1 not built yet) and whether
 ## it's hipped rather than gabled.
@@ -1171,7 +1174,9 @@ var _snow_cap: MeshInstance3D
 ## comes back when they leave. While a man is up on it (a lookout gone up a
 ## roof ladder, Vantage) it stays, men inside or not: he stands on it. It
 ## stays through a mission's films too: nobody gives orders in one, and a
-## street of houses with their lids off looks like a doll's house.
+## street of houses with their lids off looks like a doll's house. And it stays
+## while the player sees the field through someone's own eyes: he stood in a
+## room open to the sky.
 func _roof_view(dt: float) -> void:
 	_roof_t -= dt
 	if _roof_t > 0.0:
@@ -1188,6 +1193,8 @@ func _roof_view(dt: float) -> void:
 			inside_v = false
 			break
 		inside_v = true
+	men_under = inside_v
+	inside_v = inside_v and not FogView.in_person(world)
 	if model.visible == inside_v:
 		model.visible = not inside_v
 	if world.atmo and world.atmo.snow_cover > 0.0 and not _roof_form.is_empty() and not burnt and (_snow_cap == null or not is_instance_valid(_snow_cap) or _snow_cap.get_parent() != model) and SnowRoof.turn():

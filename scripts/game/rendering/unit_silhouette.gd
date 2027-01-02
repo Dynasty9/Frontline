@@ -140,9 +140,11 @@ static var _ground_points := -1
 const SHAPE_NODE := "UnitShape"
 
 
-## Are the shapes drawn at the moment? Not in a photograph, nor in a film.
+## Are the shapes drawn at the moment? Not in a photograph, nor in a film, nor
+## through someone's own eyes: they're for finding men from above, and on foot
+## his friends shone blue through every wall and trunk.
 static func shown(world: World) -> bool:
-	return enabled and not filmed and not (world.photo != null and world.photo.active)
+	return enabled and not filmed and not (world.photo != null and world.photo.active) and not FogView.in_person(world)
 
 
 ## The material for a side's men (`vehicle` false) or vehicles, as seen by

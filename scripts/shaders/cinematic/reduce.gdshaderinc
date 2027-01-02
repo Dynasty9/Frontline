@@ -36,6 +36,21 @@ void main() {
 	if (t == 0u) {
 		vec4 st = A.state;
 		float avg = s_sum[0] / max(s_w[0], 1e-6);
+		// In a room his eyes stay as they were outside, and the lift the room
+		// gives them (Atmosphere.room_lift) is all that changes: left to run
+		// down to the room's own level they darkened it for as long as he
+		// stood there, and the daylight glared at him on the way out. One who
+		// starts in a room has the daylight's usual level to go by.
+		float room = max(P.rain.w, 0.0);
+		// ...and as he comes out it takes in the daylight at once, so what he last
+		// saw outside, or that usual level, can't leave it glaring for long.
+		float fresh = max(-P.rain.w, 0.0);
+		if (A.state.z < 2.0 && room > 0.5) {
+			avg = -2.8;
+			room = 0.0;
+		} else {
+			avg -= P.rain.z;
+		}
 		bool bad = !(abs(st.x) < 64.0) || !(abs(st.y) < 64.0);
 		if (!(abs(avg) < 64.0)) {
 			avg = bad ? 0.0 : st.x;
@@ -43,12 +58,12 @@ void main() {
 		if (st.z <= 0.0 || bad) {
 			st = vec4(avg, avg, 1e-3, avg);
 		} else {
-			float dt = clamp(P.tone.w, 0.0, 0.25);
-			float rate = avg > st.x ? P.adapt.x : P.adapt.y;
+			float dt = clamp(P.tone.w, 0.0, 0.25) * (1.0 - room);
+			float rate = (avg > st.x ? P.adapt.x : P.adapt.y) + fresh * 10.0;
 			st.x += (avg - st.x) * (1.0 - exp(-dt * rate));
 			// while the view settles (a battle drawing its first frames, a new
 			// mood) the long-term level goes with it, so nothing pumps
-			st.y = st.z < 2.0 ? st.x : st.y + (avg - st.y) * (1.0 - exp(-dt * P.adapt.z));
+			st.y = st.z < 2.0 ? st.x : st.y + (avg - st.y) * (1.0 - exp(-dt * (P.adapt.z + fresh * 6.0)));
 			st.z = min(st.z + dt, 10.0);
 			st.w = avg;
 		}

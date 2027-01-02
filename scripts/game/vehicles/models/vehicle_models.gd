@@ -562,6 +562,8 @@ class Sliced:
 	var ends_at := 0
 	var finished := false
 	var _tid := 0
+	var _ask := Callable()  # (see SlicedBuild.on_main)
+	var _answer: Variant = null
 
 	func _init(model: VehicleModels, make: Callable) -> void:
 		k = model
@@ -585,11 +587,25 @@ class Sliced:
 		Mats.slicer = self
 		go.post()
 		back.wait()
+		while _ask.is_valid():
+			_answer = _ask.call()
+			_ask = Callable()
+			go.post()
+			back.wait()
 		Mats.slicer = null
 		if finished:
 			SlicedBuild.let_end(thread)  # (joined later: SlicedBuild.reap)
 			k._slice = null
 		return finished
+
+	## (the work's thread) As SlicedBuild.on_main.
+	func on_main(ask: Callable) -> Variant:
+		_ask = ask
+		back.post()
+		go.wait()
+		var out: Variant = _answer
+		_answer = null
+		return out
 
 	## (the work's thread) Handed back to the main thread once the slice's time
 	## is up. Anyone else (a worker merging something of its own) goes on.

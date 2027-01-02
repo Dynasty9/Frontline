@@ -45,6 +45,8 @@ var pause := Callable()
 var resume := Callable()
 var end := Callable()
 var _tid := 0
+var _ask := Callable()  # what the work asks the main thread to do for it (on_main)
+var _answer: Variant = null
 
 
 func _init(work: Callable, on_pause := Callable(), on_resume := Callable(), on_end := Callable()) -> void:
@@ -81,6 +83,11 @@ func slice(budget_us: int) -> bool:
 	Mats.slicer = self
 	go.post()
 	back.wait()
+	while _ask.is_valid():
+		_answer = _ask.call()
+		_ask = Callable()
+		go.post()
+		back.wait()
 	Mats.slicer = outer
 	if finished:
 		let_end(thread)
@@ -121,6 +128,17 @@ func check() -> void:
 		Mats.slicer_tid = _tid
 		if resume.is_valid():
 			resume.call()
+
+
+## (the work's thread) `ask` done by the main thread, which is waiting for this
+## slice anyway, and its answer: for native code, which may only be called there.
+func on_main(ask: Callable) -> Variant:
+	_ask = ask
+	back.post()
+	go.wait()
+	var out: Variant = _answer
+	_answer = null
+	return out
 
 
 ## (the work's thread) Lets the main thread go on, the slice over, while the

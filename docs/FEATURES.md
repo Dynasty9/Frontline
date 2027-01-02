@@ -1095,7 +1095,9 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   walls, fences down the sides, vegetable patches, washing lines and trees; some have a drive with the car on it.
   Inside, the rooms are furnished (a wardrobe, a bookcase, a kitchen, a settee, a table and chairs) and the shops
   fitted out (shelving down the middle and along the walls stocked with goods, a cooler of drinks, a greengrocer's
-  crates, a counter and till), seen when the roof lifts as men go in. The floors above a ground floor are looks
+  crates, a counter and till), seen when the roof lifts as men go in. Through someone's own eyes the roof stays on,
+  and there is a beamed ceiling (a barn's trusses) over the room, his eyes opening to its dimmer light
+  (`Atmosphere.ROOM_LIFT`). The floors above a ground floor are looks
   only: they lift off with the roof when men go in, and come down when a wall under them is blown in.
 - The middle of town is built up as a high street (`TownGen._terrace`): along both main streets, from the
   crossroads out to the side streets, terraces of shops with flats over them and the odd house among them stand
@@ -2449,8 +2451,8 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   surfaces for a tank where its model is 150). Placing 500 men's shapes is about 1 ms of view time a frame (all of
   them shaped, the worst case); while any is on screen the renderer copies the depth buffer once a frame. Not on the
   dead, men riding, boats or ships, nor in photo mode. Both renderers (the browser's copies the depth texture too);
-  `FL_DEBUG_SILHOUETTE=0` turns it off and `=all` shapes everyone, for comparisons, and `--scenario=hidden` is its
-  stage.
+  through someone's own eyes there are none. `FL_DEBUG_SILHOUETTE=0` turns it off and `=all` shapes everyone, for
+  comparisons, and `--scenario=hidden` is its stage.
 - **Light from lit windows** (`window_lights.gd`): a house with a lamp on behind a window (Mats `window_lit`) lights
   the street outside it by dusk and night, as the lamplight curve (`Atmosphere.LAMPLIGHT`) has the glass glow. The
   builders record each lit window as they put it in (`BuildingKit.lamp`, kept as `Structure.lamps` in the model's
@@ -3048,7 +3050,7 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   seconds later, quieter the further off (`Atmosphere._gun_flash_tick`, the sky's `gunflash`;
   `FL_DEBUG_GUNFLASH=K` holds one up where the camera looks).
 - Sound travels (`Sfx.play`, `Sfx.travel_time`): a bang is heard when its sound reaches the player, at 343 m/s
-  from the ground the battle camera looks at (`Sfx.ear`, set by `RtsCamera`; from the camera itself in any other
+  from the ground the battle camera looks at (`Sfx.ear`, set by `RtsCamera`; from his own eyes on foot or in a seat, and from the camera itself in any other
   view), so a shell 300 m off flashes and is heard most of a second later. Closer than 25 m it's at once, and no wait
   is longer than 1.25 s. Big bangs (`Sfx.ROLLS_ON`) also roll on past the 300 m reach of the positional players as a
   muffled far-off thump (`far_boom_*`, one bang with the hills answering), fading in over the last stretch of that
