@@ -1,0 +1,12 @@
+Ladder grab, commit 1c9132d1c, Cinematic, 1600x900. ladder.webm is seconds 18.5 to 30. grab-every-frame-1 starts at 19.90 s, grab-every-frame-2 and hands-close-every-frame at 20.633 s. Rifle last seen 20.18, left hand first seen 20.63 and closed 20.70, right hand first seen 20.70 and closed about 20.88.
+
+[ladder4]
+python3 tools/launch.py film --timeout 1800 --engine=--write-movie --engine=build/fp/ladder4.avi --engine=--fixed-fps --engine=60 -- --scenario=towers --seed=1 --play --drop=-11.6,50 --nohud --pilot-view=Eyes "--pilot-track=at:0,aim:0/at:20,use:0/at:20.1,use:1/at:40,use:1" --quit-after=30.4
+
+sha256
+e3b66e73e705684c08e138757e69b7a16e0101c2a1d39e2c8dce6edc51e05544  grab-every-frame-1.jpg
+98bbb8623fecebf356219a14cfa85de3e457f8d556feb30c99ca782993ee0a6f  grab-every-frame-2.jpg
+fd24ca72ebed8501849838fde20030b66d2c73d22eb74827108a6d140873804c  hands-close-every-frame.jpg
+55c4e1f8ec8206384f56c9dcdcfcdd9897f99aaa8f2cb5ff5fb1f92a7774afd3  ladder.webm
+8200b9f7b1ba8a517d42317a5ba8f9e44339c43b8fa8338b17a0109644a62afe  left-hand-closes.jpg
+52b44c8656092ec4d8f01f0491c4c9bfbe7a8391f41ce894e2ebbc393239c685  no-hands-yet.jpg
