@@ -113,7 +113,7 @@ func work() -> void:
 	var there := on.at.translated(Vector3(0.0, 0.0, change.drawn * RifleReload.BOLT_DRAWN))
 	var way := lerpf(a[2], b[2], u) * much
 	hands.support.transform = CommanderHands.between(hands.holds.at, there, way, (a[1] as Vector3).lerp(b[1], u) * much)
-	hands.support.bend(hands.holds.toward(on, way).toward(FirstPersonArms.hold("open").mirrored(), lerpf(a[3], b[3], u) * much))
+	hands.support.bend(hands.holds.toward(on, way).toward(FirstPersonArms.hold("open"), lerpf(a[3], b[3], u) * much))
 
 
 func _beats(was: float) -> void:

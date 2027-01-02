@@ -75,15 +75,25 @@ func test_a_man_let_go_at_the_release_point_comes_down_on_the_spot() -> void:
 	check(miss < 6.0, "within a few metres of the spot without steering (%.1f m off after %.1f s)" % [miss, t])
 
 
-## A canopy on the ground is a low crumpled heap, not the dome pressed flat
-## into a smooth sheet.
+## A canopy on the ground is silk in folds, as wide as it was in the air but
+## for what the folds take up, its cords running back upwind of it.
 func test_a_landed_canopy_lies_in_folds() -> void:
 	var box := Paradrop.heaped().get_aabb()
-	check(box.size.y > 0.15 and box.size.y < 0.6, "It has some height to it, and not much: %s" % box.size)
-	check(box.position.y < -0.05, "and its rim is down on the ground")
+	check(box.size.y > 0.15 and box.size.y < 0.9, "It has some height to it, and not much: %s" % box.size)
+	check(box.size.x > Paradrop.CANOPY_R * 1.2 and box.size.x < Paradrop.CANOPY_R * 2.0, "and its own width")
+	check(box.position.y > -0.05 and box.position.y < 0.05, "down on the ground")
+	check(Paradrop.heaped_cords().get_aabb().position.x < box.position.x - 1.5, "with its cords out to where he let go of them")
 	var normals: PackedVector3Array = Paradrop.heaped().surface_get_arrays(0)[Mesh.ARRAY_NORMAL]
 	var tilted := 0
 	for n: Vector3 in normals:
 		if n.y < 0.9:
 			tilted += 1
 	check(tilted > normals.size() / 4, "Its folds catch the light: %d of %d" % [tilted, normals.size()])
+	# (spilled_silk.gdshader reads each bit's place on the open canopy off its UV)
+	var rim := 0.0
+	var mid := INF
+	for uv: Vector2 in (Paradrop.heaped().surface_get_arrays(0)[Mesh.ARRAY_TEX_UV] as PackedVector2Array):
+		rim = maxf(rim, (uv - Vector2.ONE * 0.5).length() / 0.495)
+		mid = minf(mid, (uv - Vector2.ONE * 0.5).length())
+	near(rim, 1.0, 0.01, "the cloth is the whole round of it")
+	check(mid < 0.01, "crown and all")

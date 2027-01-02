@@ -272,6 +272,19 @@ func test_his_hands_on_the_toggles() -> void:
 				var into := _into_picture(_far_end(arm), h._grips[i].transform * arm.transform * arm.sleeve.transform, wide, 16.0 / 9.0)
 				check(into <= -0.03, "%s: the sleeve's end is out of the picture (%.2f in at %.0f degrees)" % [turn[0], into, wide])
 	eq(opened.size(), 1, "it opened once")
+	# his boots down: the toggles fly up out of his hands, and those drop, in one go
+	var palm := func(i: int) -> Vector3: return h._grips[i].transform * h._arms[i].position
+	var before: Array[Vector3] = [palm.call(0), palm.call(1)]
+	var toggle: float = (hand.call(0) as Vector3).y
+	var frames := 0
+	while h.let_go(1.0 / 60.0) and frames < 120:
+		frames += 1
+		for i in 2:
+			check(before[i].distance_to(palm.call(i)) < 0.07, "letting go, his hand never jumps")
+			before[i] = palm.call(i)
+	check(frames > 12 and frames < 24, "gone in a quarter of a second (%d frames)" % frames)
+	check(before[0].y < -0.35 and (hand.call(0) as Vector3).y > toggle + 0.5, "his hand down and the toggle up")
+	check(not h.visible, "and nothing of it left in the picture")
 	h.queue_free()
 
 

@@ -170,6 +170,7 @@ func test_he_changes_the_magazine_by_hand() -> void:
 		check(hands.magazine.position.length() > 0.15, "out of the rifle halfway through")
 		hands.pose(0.016, 0.0, 0.0, 0.9, 0.0, 0.0, Vector2.ZERO)
 		eq(hands.magazine.transform, Transform3D.IDENTITY, "home before the end")
-		hands.pose(0.016, 0.0, 0.0, -1.0, 0.0, 0.0, Vector2.ZERO)
+		for i in 15:  # (eased back to it)
+			hands.pose(0.016, 0.0, 0.0, -1.0, 0.0, 0.0, Vector2.ZERO)
 		eq(hands.support.transform, hands.holds.at, "and his hand back on the rifle")
 	hands.free()

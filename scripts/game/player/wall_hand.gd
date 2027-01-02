@@ -51,7 +51,7 @@ static func work(hands: CommanderHands, at: float) -> void:
 	var off := lerpf(HAND[i - 1][3], HAND[i][3], u)
 	var there := hands.gun.transform.affine_inverse() * Transform3D(Basis.from_euler(way), where)
 	hands.support.transform = CommanderHands.between(hands.support.transform, there, off)
-	var flat := FirstPersonArms.hold("open").mirrored()
+	var flat := FirstPersonArms.hold("open")
 	flat.bones[0] = Quaternion(Vector3.RIGHT, WRIST)
 	hands.support.bend(hands.holds.toward(flat, off))
 

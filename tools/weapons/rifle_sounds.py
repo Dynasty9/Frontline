@@ -57,11 +57,15 @@ def main() -> None:
     # kit: dull and heavy, no ring to it; and a glove slapped down on stone with his weight coming on after it
     write("own_swing", lay(0.34, (rush(0.24, 350, 2600), 0, 1.0), (slowed(click, 0.8), 0.03, 0.12), (slowed(click, 0.65), 0.21, 0.1)), 0.5)
     blow = np.sin(2 * np.pi * (62 * t + 70 * 0.016 * (1 - np.exp(-t / 0.016)))) * np.exp(-t / 0.035)
-    write("own_butt", lay(0.34, (blow, 0, 1.0), (low(land, 1100), 0, 0.8), (slowed(clack, 0.7), 0, 0.3), (rush(0.16, 300, 2200), 0.01, 0.25)), 0.9)
+    write("own_butt", lay(0.34, (blow, 0, 1.0), (low(land, 1100), 0, 0.8), (slowed(clack, 0.7), 0, 0.3), (rush(0.16, 300, 2200), 0.01, 0.25)), 0.98)
     write("own_plant", lay(0.4, (rush(0.14, 300, 2400), 0, 0.35), (low(land, 2200), 0.11, 1.0), (scrape(0.12, 0.8), 0.16, 0.12)), 0.55)
     # his canopy filling: the silk running out of the pack, the crack as it snaps full, and it shivering after
     shiver = rush(0.5, 200, 1400) * (0.6 + 0.4 * np.sin(2 * np.pi * 17 * np.arange(int(0.5 * RATE)) / RATE))
     write("own_canopy", lay(1.0, (rush(0.3, 500, 4500), 0, 0.5), (low(slowed(read("land"), 0.55), 1600), 0.2, 1.0), (blow, 0.2, 0.7), (rush(0.12, 400, 5000), 0.19, 0.8), (shiver, 0.32, 0.35)), 0.85)
+    # and his boots on the ground under it, one and then the other, all his kit coming down on his shoulders after them, a
+    # buckle let go and the silk sighing down behind him
+    write("own_touchdown", lay(1.3, (blow, 0, 0.9), (low(land, 1500), 0, 1.0), (low(slowed(land, 0.86), 1900), 0.075, 0.9), (slowed(clack, 0.75), 0.1, 0.22), (rush(0.2, 300, 2400), 0.08, 0.4),
+        (slowed(click, 0.85), 0.34, 0.4), (slowed(clack, 1.5), 0.37, 0.16), (rush(0.75, 350, 3200), 0.45, 0.3)), 0.85)
 
 
 def rush(seconds: float, lowest: float, highest: float) -> np.ndarray:

@@ -29,7 +29,9 @@ const THROW_TAU := 0.45
 ## drawn, and how long it lies on the ground once he's out of it (s).
 const LINE := 6.2
 const CANOPY_R := 3.3
-const LINGER := 9.0
+const HIS_HARNESS := 0.7  # how long a man in a player's hands takes to get out of his (s)
+const LINGER := 24.0
+const SINKS_AWAY := 4.0  # and the last of that it takes to go down among the grass (s)
 
 
 ## Is this the squad a paradrop support carries? (false for a support that drops nobody)
@@ -37,47 +39,19 @@ static func is_drop(kind: String) -> bool:
 	return Defs.SUPPORT.get(kind, {}).has("drop")
 
 
-static var _heap: ArrayMesh
+const SILK := preload("res://assets/gear/parachute/silk.res")
+const CORDS := preload("res://assets/gear/parachute/cords.res")
 
 
-## A canopy down on the ground: the silk in folds and pockets of air, its rim
-## ragged where it fell over itself (radius 0.9, as FlareViews.canopy).
-static func heaped() -> ArrayMesh:
-	if _heap:
-		return _heap
-	var folds := FastNoiseLite.new()
-	folds.seed = 5
-	folds.frequency = 1.0
-	var cells := 64
-	# (a square of cloth drawn round into a disc: no point all its folds run to)
-	var at := func(x: int, z: int) -> Vector3:
-		var u := float(x) / cells * 2.0 - 1.0
-		var v := float(z) / cells * 2.0 - 1.0
-		var p := Vector2(u * sqrt(1.0 - v * v * 0.5), v * sqrt(1.0 - u * u * 0.5))
-		var r := minf(p.length(), 1.0)
-		var way := p.normalized()
-		p *= 0.9 * (1.0 + r * (0.2 * folds.get_noise_2d(way.x * 1.1, way.y * 1.1 + 9.0) + 0.05 * folds.get_noise_2d(way.x * 2.6, way.y * 2.6)))
-		# (long creases one way, finer ones across them, low pockets of air)
-		var crease := 1.0 - absf(folds.get_noise_2d(p.x * 9.0 + p.y * 3.0, p.y * 2.6)) * 2.4
-		var fine := 1.0 - absf(folds.get_noise_2d(p.x * 4.0 + 70.0, p.y * 11.0 - p.x * 4.0)) * 2.4
-		var pocket := 0.5 + folds.get_noise_2d(p.x * 1.6 + 40.0, p.y * 1.6)
-		var y := (0.03 + 0.05 * pow(clampf(crease, 0.0, 1.0), 3.0) + 0.035 * pow(clampf(fine, 0.0, 1.0), 2.0) + 0.08 * clampf(pocket, 0.0, 1.0)) * (1.0 - r * r * r)
-		y -= 0.09 * pow(r, 8.0)  # (its rim down on the ground, not hanging over it)
-		return Vector3(p.x, y, p.y)
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for x in cells:
-		for z in cells:
-			for corner: Vector2i in [Vector2i(0, 0), Vector2i(1, 0), Vector2i(1, 1), Vector2i(0, 0), Vector2i(1, 1), Vector2i(0, 1)]:
-				var v: Vector3 = at.call(x + corner.x, z + corner.y)
-				# (darker down in the folds)
-				var tint := clampf(0.62 + v.y * 2.6, 0.6, 1.0)
-				st.set_color(Color(tint, tint, tint))
-				st.add_vertex(v)
-	st.index()
-	st.generate_normals()
-	_heap = st.commit()
-	return _heap
+## A canopy down on the ground, full size: silk let fall in Blender's cloth
+## (tools/parachute_heap.py), downwind along its x; and its cords, strewn back
+## to where he stepped out of it.
+static func heaped() -> Mesh:
+	return SILK
+
+
+static func heaped_cords() -> Mesh:
+	return CORDS
 
 
 ## A transport on a drop run (alive, whoever's it is).
@@ -223,7 +197,8 @@ static func fall(s: Soldier, dt: float) -> void:
 			if s.life == Soldier.Life.ALIVE:
 				s.posture = Soldier.Post.STAND
 				s.next_cover_eval = 0.0
-				s.go_to(s.hold_pos, "slot", 1)
+				if s.ctl_peer == 0:  # (a man in a player's hands stays where he is till he's told)
+					s.go_to(s.hold_pos, "slot", 1)
 		return
 	s.chute += dt
 	if s.life == Soldier.Life.DEAD:
@@ -299,7 +274,8 @@ static func _touch_down(s: Soldier) -> void:
 		return  # shot on the way down: he lies where he fell
 	w.stat("para_landed")
 	s.posture = Soldier.Post.CROUCH
-	s.chute_cut = float(pd.harness)
+	# (a player's own man is out of it as his hands let go of the toggles)
+	s.chute_cut = float(pd.harness) if s.ctl_peer == 0 else HIS_HARNESS
 	if w.rng.randf() < risk:
 		# a bad landing: an ankle, a knee, a branch (it hurts him; it doesn't put him out of the fight)
 		var hurt := minf(w.rng.randf_range(12.0, 38.0), s.hp - 5.0)
@@ -375,6 +351,35 @@ static func cloth(team: int) -> StandardMaterial3D:
 	return _cloth[t]
 
 
+static var _gores: Array[ShaderMaterial] = [null, null]
+
+
+## The same cloth spilled and lying on the ground, near enough to see its gores and seams.
+static func lying_cloth(team: int) -> ShaderMaterial:
+	var t := 1 if team == 1 else 0
+	if _gores[t] == null:
+		var air := cloth(team)
+		var m := ShaderMaterial.new()
+		m.shader = preload("res://scripts/shaders/spilled_silk.gdshader")
+		m.set_shader_parameter("gores", load("res://assets/gear/parachute/gores.jpg"))
+		m.set_shader_parameter("colour", air.albedo_color)
+		m.set_shader_parameter("sunlit", air.backlight)
+		m.set_shader_parameter("wide", CANOPY_R / 0.9)
+		_gores[t] = m
+	return _gores[t]
+
+
+static var _strewn: ShaderMaterial
+
+
+## The cords as they lie strewn: the same nylon, dulled by the dirt.
+static func strewn() -> ShaderMaterial:
+	if _strewn == null:
+		_strewn = ThinLine.material(Color(0.5, 0.49, 0.43))
+		_strewn.set_shader_parameter("laid", 0.0035)
+	return _strewn
+
+
 static var _cord: ShaderMaterial
 
 
@@ -400,7 +405,9 @@ class Canopy extends Node3D:
 	var _lines: Array[MeshInstance3D] = []
 	var _ph := 0.0
 	var _sink_from := Vector3.ZERO
-	var _heaped := false
+	var _spilled := false
+	var _cords: MeshInstance3D
+	var _team := 0
 
 	static func make(s: Soldier) -> Canopy:
 		var c := Canopy.new()
@@ -415,6 +422,8 @@ class Canopy extends Node3D:
 		c._silk.mesh = FlareViews.canopy()
 		c._silk.material_override = Paradrop.cloth(s.team)
 		c._silk.position = Vector3(0, Paradrop.LINE, 0)
+		c._team = s.team
+		Paradrop.lying_cloth(s.team)  # (its picture read now, not as he lands)
 		c._hang.add_child(c._silk)
 		# the suspension lines, rim to risers
 		var k := Paradrop.CANOPY_R / 0.9
@@ -445,24 +454,50 @@ class Canopy extends Node3D:
 		if down_t > Paradrop.LINGER:
 			queue_free()
 			return
-		# spilled: it sinks, sliding off downwind, and goes flat on the ground
-		var k := Paradrop.CANOPY_R / 0.9
-		# (well clear of him: it lay round his feet like a lid)
+		# spilled: it sinks, sliding off downwind and crumpling as it comes, and
+		# goes flat on the ground (well clear of him: it lay round his feet like a lid)
 		var at := _sink_from + Fires.WIND * minf(down_t, 2.6) * 2.2
-		var floor_y: float = world.ground_y(at) + 0.12
-		at.y = maxf(_sink_from.y - 3.6 * down_t, floor_y)
-		var flat := clampf((at.y - floor_y) / Paradrop.LINE, 0.0, 1.0)
-		_hang.global_transform = Transform3D(Basis.IDENTITY, at)
+		var floor_y: float = world.ground_y(at) + 0.01
+		var lands := maxf(_sink_from.y - floor_y, 0.5) / SINKS
+		at.y = maxf(_sink_from.y - SINKS * down_t, floor_y)
+		if not _spilled:
+			_spill()
+		_silk.set_instance_shader_parameter("spilt", SPILT * minf(down_t / lands, 1.0) + (1.0 - SPILT) * clampf((down_t - lands) / SETTLES, 0.0, 1.0))
+		var sunk := 0.9 * smoothstep(Paradrop.LINGER - Paradrop.SINKS_AWAY, Paradrop.LINGER, down_t)
+		_hang.global_transform = Transform3D(Basis.IDENTITY, at).interpolate_with(_lie(at), smoothstep(0.0, lands, down_t)).translated(Vector3.DOWN * sunk)
+		_cords.visible = down_t > lands * 0.75
+		# (strewn on the ground from the first: let down with the silk, they swept across the eyes of the man who landed)
+		_cords.global_transform = _lie(Vector3(at.x, floor_y - 0.12 * (1.0 - smoothstep(lands * 0.75, lands * 0.75 + 0.4, down_t)) - sunk, at.z))
+
+	const SINKS := 3.6  # how fast it comes down with no one under it (m/s)
+	const SPILT := 0.55  # how far gone it is as it touches the ground
+	const SETTLES := 0.9  # and how long the last of its air takes to leave it, down (s)
+
+	## The air goes out of it: the cloth that will lie there, its cords back to him.
+	func _spill() -> void:
+		_spilled = true
+		_silk.mesh = Paradrop.heaped()
+		_silk.material_override = Paradrop.lying_cloth(_team)
+		_silk.custom_aabb = AABB(Vector3(-4, -0.5, -4), Vector3(8, 3.5, 8))
 		_silk.position = Vector3.ZERO
-		var gone_k := clampf((Paradrop.LINGER - down_t) / 1.5, 0.0, 1.0)
-		if flat < 0.25 and not _heaped:
-			_heaped = true
-			_silk.mesh = Paradrop.heaped()
-		if _heaped:
-			var settle := k * lerpf(0.72, 0.8, flat / 0.25)
-			_silk.scale = Vector3(settle, k * lerpf(0.45, 1.6, flat / 0.25), settle) * gone_k
-		else:
-			_silk.scale = Vector3(k * lerpf(0.74, 0.9, flat), k * 0.75, k * lerpf(0.74, 0.9, flat)) * gone_k
+		_silk.scale = Vector3.ONE
+		var cords := MeshInstance3D.new()
+		_cords = cords
+		cords.mesh = Paradrop.heaped_cords()
+		cords.material_override = Paradrop.strewn()
+		cords.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		cords.visibility_range_end = 30.0
+		_hang.add_child(cords)
+
+	## How it lies at `at`: downwind, along the slope of the ground.
+	func _lie(at: Vector3) -> Transform3D:
+		var down := Vector3(Fires.WIND.x, 0.0, Fires.WIND.z).normalized()
+		var across := Vector3.UP.cross(down)
+		var along := down * 4.0 + Vector3.UP * (world.ground_y(at + down * 2.0) - world.ground_y(at - down * 2.0))
+		var over := across * 3.0 + Vector3.UP * (world.ground_y(at + across * 1.5) - world.ground_y(at - across * 1.5))
+		var x := along.normalized()
+		var y := along.cross(over).normalized()
+		return Transform3D(Basis(x, y, x.cross(y)), at)
 
 	func _follow(dt: float) -> void:
 		age += dt
