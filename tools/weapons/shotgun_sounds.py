@@ -24,10 +24,11 @@ def read(name: str) -> np.ndarray:
         return np.frombuffer(w.readframes(w.getnframes()), "<i2").astype(float) / 32768
 
 
-def write(name: str, a: np.ndarray, peak: float) -> None:
+def write(name: str, a: np.ndarray, peak: float, loop: bool = False) -> None:
     # (soft at the top, as a loud thing is in a microphone, and never a click where it's cut)
     a = np.tanh(a / np.abs(a).max() * 1.6)
-    a[-400:] *= np.linspace(1, 0, 400)
+    if not loop:
+        a[-400:] *= np.linspace(1, 0, 400)
     a *= peak / np.abs(a).max()
     with wave.open(str(HERE / f"{name}.wav"), "wb") as w:
         w.setnchannels(1)

@@ -177,7 +177,10 @@ func on_spawned() -> void:
 		if ptype == ProjectileKind.SAM and float(AirDefence.missile(mk).ignite) > 0.0:
 			_unlit = true  # (thrown out before its motor lights: heard, and seen, when it does)
 		elif ptype in [ProjectileKind.ROCKET, ProjectileKind.ATGM, ProjectileKind.RECOILLESS, ProjectileKind.SAM]:
-			Sfx.play("launch", position, -2.0)
+			if _shouldered():
+				Sfx.play("rpg_fire", position, 4.0)
+			else:
+				Sfx.play("launch", position, -2.0)
 			_unlit = _ignite_after() > 0.0  # (kicked out of its tube dark: see _burning)
 		elif ptype == ProjectileKind.FRAG and thrower_id != 0:
 			_spoon_off()
@@ -491,6 +494,8 @@ func _rocket(dt: float) -> void:
 	if boom != Vector3.INF:
 		var at := 450.0 if ptype == ProjectileKind.RECOILLESS else 380.0
 		world.combat.explode(boom, {"dmg": 110.0, "radius": 4.0, "fling": 8.0, "at": at, "dir": vel.normalized(), "track": 0.25 if ptype == ProjectileKind.RECOILLESS else 0.2, "src": src, "team": team, "by": by, "size": 1.0, "struct_mult": 2.0})
+		if ptype == ProjectileKind.RECOILLESS or not src is Vehicle:
+			world.fx_event([Fx.ROCKET_HIT, boom, vel.normalized()])
 		world.despawn(self)
 		return
 	position = np
@@ -1000,8 +1005,14 @@ func _view_process(dt: float) -> void:
 				_atgm_view(dt)
 			if not _fins.is_empty():
 				_fin_view(dt)
-			if _burning(dt):
+			var burning := _burning(dt)
+			if _shouldered():
+				_corkscrew_view()
+				_pass_by()
+			if burning:
 				_motor_view()
+			elif _unlit and world.fx.gunfx:
+				_lay_smoke()  # (the booster's last smoke, from the tube to where the motor lights)
 		if _beacon:
 			_beacon.scale = Vector3.ONE * _beacon_r * (0.8 + 0.4 * randf())
 		if is_instance_valid(_wire):
@@ -1242,6 +1253,7 @@ var _body: Node3D  # (view) the round itself, inside `model`: an anti-tank missi
 var _beacon: MeshInstance3D  # (view) a missile's tracking flare, a recoilless round's tracer
 var _beacon_r := 0.0  # (view) its size, flickering about this
 var _wire: GuideWire  # (view) a guided missile's control wires, paid out behind it
+var _motor_hiss: AudioStreamPlayer3D  # (view) a shoulder-fired rocket's motor, heard from where it is
 var _flame_len := 1.0  # (view) its flame drawn this much longer: an RPG's streams back over its tail
 var _fins: Array[Node3D] = []  # (view) an RPG's folding fins, on their hinges
 var _rail := false  # (view) a helicopter's rocket: lit on the rail, not kicked out of a tube
@@ -1304,6 +1316,62 @@ func _ignite_after() -> float:
 	return 0.0
 
 
+## (view) Fired from a man's shoulder or a crew's tube and flying on its own
+## fins, with nothing steering it: an RPG, an AT4, a recoilless round.
+func _shouldered() -> bool:
+	return ptype in [ProjectileKind.ROCKET, ProjectileKind.RECOILLESS] and not _rail
+
+
+## (view) Nothing holds such a rocket quite straight. Its motor pushes a hair
+## off its middle while the canted fins turn it, so once it lights it screws
+## its way through the air round the line it was aimed along, and its smoke
+## hangs there afterwards drawn out in a loose spiral. How far off that line
+## it is `on` seconds after lighting (m, across and up), no two alike: a hand's
+## breadth or two, so it still goes in where it was fired at.
+const SCREW := 0.3
+static func corkscrew(on: float, salt: float) -> Vector2:
+	if on <= 0.0:
+		return Vector2.ZERO
+	var wide := SCREW * smoothstep(0.0, 0.3, on) * (0.72 + 0.28 * sin(on * 5.3 + salt * 2.1))
+	var a := salt + on * 27.0 + 0.8 * sin(on * 7.0 + salt)
+	return Vector2(cos(a), sin(a)) * wide
+
+
+func _corkscrew_view() -> void:
+	var off := corkscrew(_air_t - _ignite_after(), float(eid % 29) * 0.7)
+	_body.position = Vector3(off.x, off.y, 0.0)
+
+
+const PASS_PEAK := 0.42  # s into "rpg_by" that it is loudest: when the rocket is level with him
+const PASS_REACH := 16.0  # m: wider of him than this it's only heard going by
+var _pass_heard := false
+
+
+## (view) One going past close by: the rush of it, timed to be loudest as it
+## draws level, and a shudder in the view if it's very near. Not for the
+## man beside the tube, who has just heard it go.
+func _pass_by() -> void:
+	if _pass_heard or vel.length() < 1.0:
+		return
+	var ear := Sfx.ear_at()
+	if ear == Vector3.INF:
+		return
+	var due := (ear - model.global_position).dot(vel) / vel.length_squared()
+	if due > PASS_PEAK:
+		return  # (still coming)
+	_pass_heard = true
+	if due <= 0.0 or (_air_t < 0.05 and due < 0.15):
+		return
+	var at := model.global_position + vel * due
+	var miss := at.distance_to(ear)
+	if miss < PASS_REACH:
+		Sfx.rush(at, miss / PASS_REACH, PASS_PEAK - due)
+		if world.pilot and world.pilot.cview and world.pilot.cview.s != null:
+			world.pilot.cview.rocket_past(at, 1.0 - miss / PASS_REACH)
+		elif world.cam and Settings.get_v("shake"):
+			world.cam.shake(0.3 * pow(1.0 - miss / PASS_REACH, 2.0), due)
+
+
 ## (view) How long its motor burns once lit (s), 0 for the whole flight. An
 ## RPG's sustainer and a recoilless round's assist are spent in a second or
 ## so, and it flies the rest of the way dark on what they gave it; a pod
@@ -1359,6 +1427,8 @@ func _burning(dt: float) -> bool:
 			_flame.visible = false
 			if trail:
 				Vfx.set_emitting(trail, false)
+			if _motor_hiss:
+				_motor_hiss.stop()
 		return false
 	if ptype == ProjectileKind.SAM:
 		_ramp = clampf(on / maxf(float(AirDefence.missile(mk).ramp), 0.01), 0.2, 1.0)
@@ -1374,7 +1444,13 @@ func _burning(dt: float) -> bool:
 ## roar of it, after the bang of the launch.
 func _light_up(g: GunFx) -> void:
 	var p := _flame.global_position
-	Sfx.play("launch", p, -7.0, 1.2)
+	if _shouldered():
+		# (the motor's own hiss goes with it, rising as it comes and falling as it goes)
+		_motor_hiss = Sfx.make_loop_player("rpg_burn", 9.0, 0.0)
+		_motor_hiss.doppler_tracking = AudioStreamPlayer3D.DOPPLER_TRACKING_IDLE_STEP
+		_flame.add_child(_motor_hiss)
+	else:
+		Sfx.play("launch", p, -7.0, 1.2)
 	var d := vel.normalized() if vel.length() > 0.1 else Vector3.FORWARD
 	g.flash(p, 0.35 * _motor_sz, 0.05, GunFx.HOT)
 	g.flame(p, -d * 0.6, 0.18 * _motor_sz, 0.06, GunFx.HOT)
@@ -1418,6 +1494,8 @@ func _motor_view() -> void:
 		_motor_light.light_energy = _motor_e * (0.7 + 0.5 * f * f)
 	if world.fx.gunfx:
 		_lay_smoke()
+		if _shouldered():
+			_shed_fire()
 	elif trail:
 		_trail_along(_flame.position.z + 0.15)
 
@@ -1456,6 +1534,10 @@ func _lay_smoke() -> void:
 		return
 	var g: GunFx = world.fx.gunfx
 	var back := -came / step
+	if _shouldered():
+		_lay_rocket_smoke(g, came, step, back)
+		_motor_was = at
+		return
 	# (a Grad's thicker smoke takes fewer: a salvo has several burning at once,
 	# and the puffs are shared out of one ring. An anti-tank round's is a
 	# thin rope at the nozzle, so it takes finer puffs closer together; it
@@ -1468,6 +1550,61 @@ func _lay_smoke() -> void:
 		var on := _motor_was + came * ((float(i) + randf()) / float(n))
 		g.puff(on, back * randf_range(1.0, 3.0) + GunFx._jit(0.45), r0, randf_range(0.7, 1.1) * sz, randf_range(1.7, 2.9), Color(0.72, 0.72, 0.7, 0.4), 2.6, 0.22, 0.0, 0.85, 0.0, 0.05 if not fine else 0.025)
 	_motor_was = at
+
+
+## (view) A shoulder-fired rocket's smoke is what the eye remembers of it: a
+## thick white rope right behind the motor, and out of it a band that stays in
+## the air for seconds after the rocket has hit, slowly opening and sagging
+## off down the wind, tying the man who fired to what he fired at. Before the
+## motor lights there is only the booster's thin grey wisp. Skimming the
+## ground, it drags the dust up after it.
+func _lay_rocket_smoke(g: GunFx, came: Vector3, step: float, back: Vector3) -> void:
+	var lit := not _unlit
+	var thick := lerpf(0.7, 1.0, _ramp) if lit else 0.45
+	if lit:
+		var n := clampi(int(step / 0.17), 1, 40)
+		for i in n:
+			var on := _motor_was + came * ((float(i) + randf()) / float(n))
+			g.puff(on, back * randf_range(1.0, 4.0) + GunFx._jit(0.5), 0.13, randf_range(0.5, 0.8) * thick, randf_range(1.2, 2.0), Color(0.85, 0.84, 0.82, 0.5), 2.6, 0.2, 0.0, 0.85, 0.0, 0.035)
+	# (the band that stays: fewer, each its own slow drift, so it frays. Laid by
+	# the metre flown, not the frame, or a fast machine would lay it thicker)
+	_band += step / (0.34 if lit else 0.5)
+	var bands := mini(int(_band), 40)
+	_band -= float(int(_band))
+	for i in bands:
+		var on := _motor_was + came * ((float(i) + randf()) / float(bands))
+		g.trail_puff(on, back * randf_range(0.5, 2.5) + GunFx._jit(0.55), 0.17 * thick, randf_range(0.75, 1.25) * thick, randf_range(5.0, 9.5), Color(0.84, 0.83, 0.81, randf_range(0.34, 0.5) * thick), 1.7, 0.05)
+	var gy := g.ground_y(_motor_was)
+	if _motor_was.y - gy < 2.2 and world.fx._cam_d(_motor_was) < 120.0:
+		_dust += step / 1.5
+		while _dust >= 1.0:
+			_dust -= 1.0
+			var on := _motor_was + came * randf()
+			g._pick_ground(Vector3(on.x, gy, on.z))
+			g.trail_puff(Vector3(on.x, gy + 0.1, on.z), -back * randf_range(1.0, 4.0) + GunFx._jit(0.8), 0.25, randf_range(0.7, 1.2), randf_range(1.8, 3.2), Color(g._soil.r, g._soil.g, g._soil.b, 0.22), 2.2, 0.15)
+
+
+var _band := 0.0  # (view) lasting smoke still owed for the way it has flown
+var _dust := 0.0  # (view) and dust off the ground under it
+
+
+## (view) Its motor spits: burning grains blown out of the nozzles and left
+## behind, and a glare round the flame that makes it a light and not a spark.
+func _shed_fire() -> void:
+	var at := _flame.global_position
+	if world.fx._cam_d(at) > 160.0:
+		return
+	var g: GunFx = world.fx.gunfx
+	var d := vel.normalized()
+	g.flash(at - d * 0.1, 0.34 * _ramp, 0.02, GunFx.HOT)
+	g.flash(at, 0.95 * _ramp, 0.02, Color(1.0, 0.66, 0.34, 0.16))
+	_spit += get_process_delta_time() * 70.0
+	while _spit >= 1.0:
+		_spit -= 1.0
+		g.spark(at, d * randf_range(8.0, 34.0) + GunFx._jit(4.0), randf_range(0.15, 0.5), Color(1.0, 0.56, 0.2, 0.85), 0.013, 0.012, 2.4, 6.0, g.ground_y(at))
+
+
+var _spit := 0.0  # (view) grains still owed for the time since the last
 
 
 # --- eyes in the sky -------------------------------------------------------------------

@@ -95,6 +95,33 @@ func test_an_rpg_lights_its_motor_clear_of_the_firer_and_coasts_dark() -> void:
 		p.free()
 
 
+func test_an_rpg_screws_through_the_air_but_goes_where_it_was_aimed() -> void:
+	eq(Projectile.corkscrew(0.0, 2.0), Vector2.ZERO, "dead straight until its motor lights")
+	var widest := 0.0
+	var turned := 0.0
+	var was := Projectile.corkscrew(0.3, 2.0)
+	for i in 120:
+		var off := Projectile.corkscrew(0.3 + i / 120.0, 2.0)
+		widest = maxf(widest, off.length())
+		turned += was.angle_to(off)
+		was = off
+	check(widest > 0.2 and widest <= Projectile.SCREW + 0.001, "a hand's breadth or two off its line, never more (%.2f m)" % widest)
+	check(absf(turned) > TAU * 3.0, "going round several times a second (%.1f turns)" % (absf(turned) / TAU))
+	for kind: String in ["rocket", "recoilless"]:
+		check(_shoulder(kind, false), "%s: flies free" % kind)
+	check(not _shoulder("rocket", true), "a helicopter's rocket doesn't")
+	check(not _shoulder("atgm", false), "nor does a guided missile")
+
+
+func _shoulder(kind: String, rail: bool) -> bool:
+	var p := Projectile.new()
+	p.ptype = kind
+	p._rail = rail
+	var free_flying := p._shouldered()
+	p.free()
+	return free_flying
+
+
 func test_an_anti_tank_missile_burns_all_the_way_and_rolls() -> void:
 	var p := _round("atgm", 0)
 	ProjectileModels.rocket(p)

@@ -721,6 +721,15 @@ func blast_near(p: Vector3, size: float) -> void:
 	Sfx.shell_shock(k)
 
 
+## A rocket tearing past his head (Projectile._pass_by): he flinches away from
+## it. `k` 0..1, how near.
+func rocket_past(at: Vector3, k: float) -> void:
+	if not is_instance_valid(s) or s.life != Soldier.Life.ALIVE or not Settings.get_v("shake"):
+		return
+	var side := signf(Defs.flat(aim_dir()).cross(Vector3.UP).dot(at - s.global_position))
+	_punch += Vector3(0.02, side * 0.02, side * 0.035) * k * k
+
+
 ## The laser's dot, on the first thing the rifle points at: the way it points
 ## at the hip as at his eye, so it's where a round goes if it goes true.
 const LASER_REACH := 220.0

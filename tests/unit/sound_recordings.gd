@@ -3,7 +3,7 @@ extends UnitTest
 ## game knows, the beds loop and nothing else does, and a shell's whistle lasts
 ## as long as the time it's given before the shell lands.
 
-const LOOPS := ["drone", "rotor", "prop", "jet_engine", "falling_air", "wind", "rain", "fire"]
+const LOOPS := ["drone", "rotor", "prop", "jet_engine", "falling_air", "wind", "rain", "fire", "rpg_burn"]
 
 
 func _recorded() -> Array[String]:

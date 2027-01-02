@@ -558,6 +558,8 @@ FL_DEBUG_PILOT_SIGHT=ring|reflex|station|telescope (env)  a car's Sight view sho
                                                       ground it leaves: earth turned over, holes running together, soot (shell_landed)
 --scenario=strikes                                    a tank hit again and again, shells bursting overhead, a hulk brewing up and a
                                                       house losing its walls, on cue, to look at (shot_impact, collapse_dust)
+--scenario=rpgs                                       three RPG teams behind a field wall fire on a supply column crossing 60 m
+                                                      off, to see and hear rockets fired, fly and strike (rocket)
 --scenario=smoke                                      every kind of smoke and dust side by side, on cue, to look at: a grenade's, a
                                                       mortar bomb's and a heavy shell's bursts, a burning roof, a house's end wall
                                                       coming down, a technical brewing up and a smoke grenade's screen

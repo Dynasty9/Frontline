@@ -7,10 +7,10 @@ replaced and, for the loops, joined so the end runs into the start. None is take
 The player's own rifle (`own_m4_*`, `own_ak_*`, `own_action`, `own_tail`, `brass`) is made the same way; its shots are
 layered with the crack of `rifle` and a synthesised thump. `own_quiet_*` and `quiet` are `own_m4_*` and `rifle` again, cut short
 with the top taken off, as a suppressor does. The shotgun (`own_shotgun_*`, `shotgun`, `pump_*`, `shell_*`) is laid together from
-these same files by `tools/weapons/shotgun_sounds.py`.
+these same files by `tools/weapons/shotgun_sounds.py`, and the shoulder-fired rockets' (`rpg_*`) by `tools/weapons/rpg_sounds.py`.
 
 Godot compresses them on import (QOA). Loops (`drone`, `rotor`, `prop`, `jet_engine`, `falling_air`, `wind`, `rain`,
-`fire`) have their loop set in the `.import` file. `whistle` and `arty_whistle` last exactly 1.4 s and 2 s and are
+`fire`, `rpg_burn`) have their loop set in the `.import` file. `whistle` and `arty_whistle` last exactly 1.4 s and 2 s and are
 loudest just before their end, because they are started that long before the shell lands.
 
 The map pings, the objective chimes, the medal and the ringing in the ears are exact notes and stay synthesised.

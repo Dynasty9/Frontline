@@ -59,7 +59,7 @@ var _due: Array = []
 ## multiple of EFFECT_RANGE).
 const ROLLS_ON := {
 	"big_boom": Vector2(-5.0, 7.0), "ac105": Vector2(-6.0, 7.0), "explosion": Vector2(-8.0, 5.5),
-	"cannon": Vector2(-9.0, 5.0), "mortar": Vector2(-12.0, 4.0), "small_boom": Vector2(-15.0, 3.0),
+	"cannon": Vector2(-9.0, 5.0), "rpg_fire": Vector2(-12.0, 4.0), "mortar": Vector2(-12.0, 4.0), "small_boom": Vector2(-15.0, 3.0),
 }
 const FAR_BOOMS := 4
 var _snap_ms := 0
@@ -188,6 +188,10 @@ func _recipes() -> Array:
 		["hit_flesh", SynthBattle.hit_flesh],
 		["drone", SynthBattle.drone_loop],
 		["launch", SynthBattle.whoosh],
+		# a shoulder-fired rocket: the shot, its motor, and one going past close by (Projectile)
+		["rpg_fire", SynthBattle.bang.bind(1.2, 0.9, 85.0)],
+		["rpg_burn", SynthBattle.airflow_loop.bind(true)],
+		["rpg_by", SynthBattle.whoosh],
 		["thud", SynthBattle.thud],
 		["click", SynthUi.click_sound],
 		["geiger", SynthUi.geiger],
@@ -545,7 +549,21 @@ func snap(at: Vector3, miss: float) -> void:
 	_play_now(sound, at, lerpf(2.0, -10.0, clampf(miss / 6.0, 0.0, 1.0)), 1.0, &"Effects")
 
 
-func _play_now(sound: AudioStream, pos: Vector3, vol_db: float, pitch: float, bus: StringName) -> void:
+## A rocket going past close by, loudest as it draws level: `wide` 0 (by his
+## ear) to 1 (as far off as it's still a near thing), `skip` how much of the
+## sound's run-up is already behind it when it was fired from close to (s).
+func rush(at: Vector3, wide: float, skip := 0.0) -> void:
+	if not enabled:
+		return
+	var sound := stream("rpg_by")
+	if sound == null:
+		return
+	if _debug:
+		print("SOUND rush wide=%.2f skip=%.2f" % [wide, skip])
+	_play_now(sound, at, lerpf(6.0, -9.0, clampf(wide, 0.0, 1.0)), 1.0, &"Effects", maxf(skip, 0.0))
+
+
+func _play_now(sound: AudioStream, pos: Vector3, vol_db: float, pitch: float, bus: StringName, from := 0.0) -> void:
 	var p: AudioStreamPlayer3D = pool[pool_i]
 	pool_i = (pool_i + 1) % pool.size()
 	p.stream = sound
@@ -553,7 +571,7 @@ func _play_now(sound: AudioStream, pos: Vector3, vol_db: float, pitch: float, bu
 	p.global_position = pos
 	p.volume_db = vol_db
 	p.pitch_scale = pitch * randf_range(0.9, 1.1)
-	p.play()
+	p.play(from)
 
 
 ## Heard rather than placed: aircraft overhead, a gunship's guns two hundred

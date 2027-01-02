@@ -231,7 +231,7 @@ static func rocket(pr: Projectile) -> void:
 				nozzle = rail_rocket(pr)
 			else:
 				nozzle = at_grenade(pr)
-				pr._flame_len = 1.8
+				pr._flame_len = 2.4
 	pr._motor_sz = sz
 	add_motor(pr, nozzle, sz, true, side)
 

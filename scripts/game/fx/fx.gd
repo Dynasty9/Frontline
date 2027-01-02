@@ -34,6 +34,8 @@ const NUKE := 34  # a nuclear burst: [NUKE, ground zero] (Nuke, NukeFx)
 const NAVAL_GUN := 35  # a warship's gun fires: [NAVAL_GUN, muzzle, direction, size (1 a cruiser's 5-inch, 2 a battleship's 16-inch)] (Warship)
 const EMOTE := 33  # a feeling shows over someone's head for a few seconds: [EMOTE, eid, Personality.MOOD_*] (World.emote)
 
+const ROCKET_HIT := 36  # a shoulder-fired rocket goes off: [ROCKET_HIT, where, the way it was flying], after its EXPLODE (Projectile._rocket)
+
 const CANNON_TRACER_SPEED := 950.0
 ## A burst's flash in the volumetric fog, by day and by night (its
 ## light_volumetric_fog_energy): enough after dark for a soft glow in the damp
@@ -214,6 +216,9 @@ func play(ev: Array, blast_bus := &"Effects") -> void:
 			Sfx.play(String(ev[1]), ev[2], -6.0)
 		LAUNCH:
 			_launch(ev[1], ev[2], world.entity(int(ev[3])) if ev.size() > 3 else null)
+		ROCKET_HIT:
+			if _visible_at(ev[1]):
+				gunfx.rocket_strike(ev[1], -(ev[2] as Vector3), _cam_d(ev[1]))
 		MELEE:
 			Sfx.play("thud", ev[1])
 			_puff("dust", ev[1])
@@ -690,10 +695,26 @@ func _launch(from: Vector3, dir: Vector3, src: Variant) -> void:
 	if src is Soldier and (src as Soldier).model:
 		(src as Soldier).model.fire_kick(1.6)
 	var cd := _cam_d(from)
-	if cd < 230.0:
+	if src is Soldier:
+		if cd < 230.0:
+			gunfx.shoulder_blast(from, dir, cd)
+		_back_blast_felt(from - dir * 1.5)
+	elif cd < 230.0:
 		gunfx.launch_blast(from, dir, cd)
 	if world.atmo:
 		world.atmo.heat.pulse(from - dir * 1.8, 0.7, -dir, 1.8, 0.9, 0.45, 2.0, 0.35)  # (the back-blast's)
+
+
+## A rocket fired off a shoulder is a thump in the chest to anyone beside it:
+## the view jolts for a commander looking on from close by, and for one on foot
+## near the back of the tube his ears go as well.
+func _back_blast_felt(p: Vector3) -> void:
+	if world.pilot and world.pilot.cview and world.pilot.cview.s != null:
+		world.pilot.cview.blast_near(p, 0.4)
+	if world.cam and Settings.get_v("shake"):
+		var d := world.cam.focus_pos.distance_to(p)
+		if d < 26.0:
+			world.cam.kick(p, 0.12 * pow(1.0 - d / 26.0, 1.5), Sfx.travel_time(p))
 
 
 ## An aircraft's decoy flares: two sticks of burning pellets kicked out below

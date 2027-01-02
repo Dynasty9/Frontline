@@ -3353,7 +3353,9 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   spout off water - shown when the round gets there, not when it's fired. Now and then one skips off steel, stone
   or the ground. A tank's gun throws out a fireball of burning gas that's full size within a frame or two and
   rolls into a cloud of smoke left hanging in front of the gun, with burning flecks and the blast driving dust
-  off the ground; a rocket's back-blast burns into a cloud behind the launcher. In flight an RPG round,
+  off the ground; a rocket's back-blast burns into a cloud behind the launcher, and one fired off a man's shoulder
+  (`GunFx.shoulder_blast`) throws a tongue of fire longer than he is out of the back of the tube and a cloud of smoke and
+  dust that hangs over the spot for seconds. In flight an RPG round,
   recoilless round, ATGM or SAM shows what real footage does (`Projectile._build_rocket`): a small white-hot
   flame flickering at the nozzle and a dense white trail laid along the whole path it flew each frame (so it's a
   line, not a string of puffs, at any frame rate), swelling to a metre or two as it hangs and thins on the wind. The
@@ -3366,7 +3368,12 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   probe, its wings and its two side nozzles, its tracking flare burning at the tail (`_build_atgm`). An RPG grenade
   is kicked out of the tube dark by its booster, lights its sustainer a dozen metres out with a spurt of flame, burns
   for about a second and flies on dark (`_ignite_after`, `_burn_for`), its folded fins springing out on their hinges in
-  the first couple of metres and spinning it (`_fin_view`); a recoilless round's assist lights about
+  the first couple of metres and spinning it (`_fin_view`). Nothing steers it, so it corkscrews a foot or so about its line
+  (`corkscrew`; drawn only, the round the host flies goes straight), spitting burning grains, and its smoke stays in the
+  air for up to nine seconds as a loose spiral from the man who fired to what he fired at (`_lay_rocket_smoke`, in a
+  ring of its own so gunsmoke can't wipe it out). Its motor hisses from where it is (`rpg_burn`, with Doppler), one
+  passing within 16 m of the listener tears past his ear (`_pass_by`, `Sfx.rush`), and it goes off in a fountain of
+  white-hot metal (`GunFx.rocket_strike`); a recoilless round's assist lights about
   twenty metres out; a pod rocket is lit on the rail; a small heat-seeker's motor is spent after a couple of seconds
   (AirDefence "burn", only how it looks), so a long shot coasts the last of the way at the end of its trail; an anti-tank missile's flight motor lights a few metres out
   and burns until it's there, and it rolls slowly and weaves a little about its line as the guidance corrects it
