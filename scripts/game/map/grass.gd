@@ -172,6 +172,28 @@ func set_deform(t: Texture2DArray) -> void:
 			material.set_shader_parameter("deform_tex", t)
 
 
+const CLOTHS := 4  # the most parachutes that press the grass down at once (the shader's `cloths`)
+var _cloths: Dictionary[int, Vector3] = {}
+
+
+## A parachute (`id`) lying at `at` with the grass under it, `flat` of the way
+## down (0: it's gone). Past the first four, the grass stands through them.
+func press(id: int, at: Vector3, flat: float) -> void:
+	var now := Vector3(at.x, at.z, snappedf(flat, 0.02))
+	if flat <= 0.0:
+		if not _cloths.erase(id):
+			return
+	elif _cloths.get(id, Vector3.ZERO) == now or (_cloths.size() >= CLOTHS and not _cloths.has(id)):
+		return
+	else:
+		_cloths[id] = now
+	var all := PackedVector3Array(_cloths.values())
+	all.resize(CLOTHS)
+	for m: ShaderMaterial in [mat, turf.mat, reed_mat]:
+		m.set_shader_parameter("cloths", all)
+		m.set_shader_parameter("cloth_n", _cloths.size())
+
+
 ## Snow drifted against walls and hedges (SnowDrift): the grass in a drift is buried.
 func set_drift(t: Texture2D) -> void:
 	mat.set_shader_parameter("drift_tex", t)
@@ -1892,6 +1914,8 @@ uniform float wind = 0.11;
 uniform float thin_from = 1.2;  // a blade is drawn at its real width nearer than this (m)
 uniform float thin_to = 4.0;  // and as broad as it's modelled, to show from a height, past this
 uniform float grass_reach = 75.0;  // where the last blades stand (Grass.GRASS_REACH)
+uniform int cloth_n = 0;  // how many parachutes lie on it (Grass.press), and
+uniform vec3 cloths[4];  // where (x, z) and how flat each has it by now (0 to 1)
 uniform sampler2DArray scar : filter_linear, repeat_disable;
 uniform sampler2D drift_tex : hint_default_black, filter_linear, repeat_disable;  // (SnowDrift)
 uniform sampler2D trench_mask : hint_default_black, filter_linear, repeat_disable;
@@ -2060,6 +2084,12 @@ void vertex() {
 		}
 		VERTEX.y *= 1.0 - burnt * 0.85;
 		VERTEX.xz *= 1.0 + burnt * 0.4;
+		// (a parachute lying on it: it came up through the silk)
+		for (int i = 0; i < cloth_n; i++) {
+			float under = cloths[i].z * (1.0 - smoothstep(2.2, 2.2 + 0.5, distance(o.xz, cloths[i].xy)));
+			VERTEX.y *= 1.0 - 0.9 * under;
+			VERTEX.xz *= 1.0 + 0.35 * under;
+		}
 		// snow buries the blades and weighs the rest down: all but buried where
 		// it lies deep, standing out of it in clumps where it's thin (by the
 		// ground's own rule, SnowLie, so they stand where the ground shows)

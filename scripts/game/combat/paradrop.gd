@@ -452,6 +452,7 @@ class Canopy extends Node3D:
 				l.visible = false
 		down_t += dt
 		if down_t > Paradrop.LINGER:
+			_press(Vector3.ZERO, 0.0)
 			queue_free()
 			return
 		# spilled: it sinks, sliding off downwind and crumpling as it comes, and
@@ -465,6 +466,7 @@ class Canopy extends Node3D:
 		_silk.set_instance_shader_parameter("spilt", SPILT * minf(down_t / lands, 1.0) + (1.0 - SPILT) * clampf((down_t - lands) / SETTLES, 0.0, 1.0))
 		var sunk := 0.9 * smoothstep(Paradrop.LINGER - Paradrop.SINKS_AWAY, Paradrop.LINGER, down_t)
 		_hang.global_transform = Transform3D(Basis.IDENTITY, at).interpolate_with(_lie(at), smoothstep(0.0, lands, down_t)).translated(Vector3.DOWN * sunk)
+		_press(at, smoothstep(lands * 0.8, lands + SETTLES, down_t) * (1.0 - smoothstep(Paradrop.LINGER - Paradrop.SINKS_AWAY, Paradrop.LINGER, down_t)))
 		_cords.visible = down_t > lands * 0.75
 		# (strewn on the ground from the first: let down with the silk, they swept across the eyes of the man who landed)
 		_cords.global_transform = _lie(Vector3(at.x, floor_y - 0.12 * (1.0 - smoothstep(lands * 0.75, lands * 0.75 + 0.4, down_t)) - sunk, at.z))
@@ -472,6 +474,11 @@ class Canopy extends Node3D:
 	const SINKS := 3.6  # how fast it comes down with no one under it (m/s)
 	const SPILT := 0.55  # how far gone it is as it touches the ground
 	const SETTLES := 0.9  # and how long the last of its air takes to leave it, down (s)
+
+	## The grass under it goes down with it, and gets up again as it goes.
+	func _press(at: Vector3, flat: float) -> void:
+		if world != null and world.atmo != null and world.atmo.grass != null:
+			world.atmo.grass.press(get_instance_id(), at, flat)
 
 	## The air goes out of it: the cloth that will lie there, its cords back to him.
 	func _spill() -> void:
