@@ -1089,7 +1089,9 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   walls, fences down the sides, vegetable patches, washing lines and trees; some have a drive with the car on it.
   Inside, the rooms are furnished (a wardrobe, a bookcase, a kitchen, a settee, a table and chairs) and the shops
   fitted out (shelving down the middle and along the walls stocked with goods, a cooler of drinks, a greengrocer's
-  crates, a counter and till), seen when the roof lifts as men go in. The floors above a ground floor are looks
+  crates, a counter and till), seen when the roof lifts as men go in. Through someone's own eyes the roof stays on,
+  and there is a beamed ceiling (a barn's trusses) over the room, his eyes opening to its dimmer light
+  (`Atmosphere.ROOM_LIFT`). The floors above a ground floor are looks
   only: they lift off with the roof when men go in, and come down when a wall under them is blown in.
 - The middle of town is built up as a high street (`TownGen._terrace`): along both main streets, from the
   crossroads out to the side streets, terraces of shops with flats over them and the odd house among them stand
@@ -2443,8 +2445,8 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   surfaces for a tank where its model is 150). Placing 500 men's shapes is about 1 ms of view time a frame (all of
   them shaped, the worst case); while any is on screen the renderer copies the depth buffer once a frame. Not on the
   dead, men riding, boats or ships, nor in photo mode. Both renderers (the browser's copies the depth texture too);
-  `FL_DEBUG_SILHOUETTE=0` turns it off and `=all` shapes everyone, for comparisons, and `--scenario=hidden` is its
-  stage.
+  through someone's own eyes there are none. `FL_DEBUG_SILHOUETTE=0` turns it off and `=all` shapes everyone, for
+  comparisons, and `--scenario=hidden` is its stage.
 - **Light from lit windows** (`window_lights.gd`): a house with a lamp on behind a window (Mats `window_lit`) lights
   the street outside it by dusk and night, as the lamplight curve (`Atmosphere.LAMPLIGHT`) has the glass glow. The
   builders record each lit window as they put it in (`BuildingKit.lamp`, kept as `Structure.lamps` in the model's
@@ -3042,7 +3044,7 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   seconds later, quieter the further off (`Atmosphere._gun_flash_tick`, the sky's `gunflash`;
   `FL_DEBUG_GUNFLASH=K` holds one up where the camera looks).
 - Sound travels (`Sfx.play`, `Sfx.travel_time`): a bang is heard when its sound reaches the player, at 343 m/s
-  from the ground the battle camera looks at (`Sfx.ear`, set by `RtsCamera`; from the camera itself in any other
+  from the ground the battle camera looks at (`Sfx.ear`, set by `RtsCamera`; from his own eyes on foot or in a seat, and from the camera itself in any other
   view), so a shell 300 m off flashes and is heard most of a second later. Closer than 25 m it's at once, and no wait
   is longer than 1.25 s. Big bangs (`Sfx.ROLLS_ON`) also roll on past the 300 m reach of the positional players as a
   muffled far-off thump (`far_boom_*`, one bang with the hills answering), fading in over the last stretch of that
@@ -3714,7 +3716,8 @@ paratroopers', `paradrop.gd`).
   him down again.
 - **The barracks.** From the map, Shift+M (or "Your soldier" on a Barracks' orders, or Drop in in Trench Assault)
   opens `BarracksScreen`: his rifle on a bench in a hut (`BarracksRoom`, a small world of its own; the battle goes on
-  but isn't drawn meanwhile) with himself beside it. Seven slots (`Loadout.SLOTS`): sight, muzzle, grip, magazine,
+  but isn't drawn meanwhile) with himself beside it. Eight slots (`Loadout.SLOTS`): his weapon (his side's rifle or
+  a pump shotgun; what the next slots offer goes with it), sight, muzzle, grip, magazine,
   light or laser, armour, pouches, each with two to four choices, the first what he's issued. The M4 takes a
   holographic sight, a micro red dot, a 4x scope or its own irons; the AKM its irons, a red dot with a chevron or
   a 4x scope; both a suppressor or a muzzle brake, a vertical or angled grip, magazines of 20, 30 or 40, a torch or a
@@ -3727,6 +3730,16 @@ paratroopers', `paradrop.gd`).
   (`Loadout.clean`) and works out the same weapon from it as the player's computer does (`Loadout.weapon`), so what's
   drawn, heard and hit agree. The attachments are modelled as the rifles are (`tools/weapons/m4_kit.py`,
   `akm_kit.py`) and hung on them by `ViewmodelRifle`; his hands move to the grip or the magazine he took.
+- **The shotgun.** `Defs.WEAPONS.shotgun`, only ever in a player's own hands. One shell is nine pellets
+  (`CommanderBody._charge`), each with its own way inside the pattern and a ninth of the harm: a man across a room goes
+  down to one shot, and past 30 m little of it finds him. A choke draws the pattern in to 0.62; slugs are one ball that
+  carries to 80 m. After every shot he hauls the pump back, the empty flies, and he slams it home (`PumpGun`, 0.5 s of the
+  0.82 s between shots). It's loaded a shell at a time (`ShellLoad`): empty, the first is dropped in at the open port and the
+  pump slammed on it (1.3 s); then the gun is rolled over and shells are thumbed up the tube, 0.64 s each, till it holds eight.
+  Fire or sprint while he's at it and he stops after that shell. The host works the steps and the player's own hands go through
+  the same ones, so the count on his glass goes up as each shell goes in. The model is `tools/weapons/shotgun.py`; everybody else sees a lighter one
+  (`pack_carried.gd`: 1,200 triangles, then 198 and 94 further off). Its sounds are laid together from the game's own
+  (`tools/weapons/shotgun_sounds.py`).
 - **The drop.** He walks out of the door of his own nearest finished Barracks (`Pilot.walk_out`), or drops by parachute over the ground that was under the cursor: anywhere on land,
   the enemy's ground included, but not off the map or into deep water. He comes down as the paratroopers do
   (`Paradrop.fall`, the same canopy over him): out at their 75 m, a second of free fall, then down at about 5 m/s

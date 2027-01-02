@@ -18,10 +18,12 @@ const KNOWN := {
 
 
 ## [kind, model root] for everything the check covers, built one at a time.
-func _check(kind: String, root: Node3D, seen: Dictionary) -> void:
+func _check(kind: String, root: Node3D, seen: Dictionary, kept := false) -> void:
 	add_child(root)
 	var counts := ModelLod.bare(root)
-	root.free()
+	remove_child(root)
+	if not kept:  # (RosterModels keeps its own)
+		root.free()
 	var all := int(counts[0])
 	if all == 0:
 		return
@@ -34,7 +36,7 @@ func _check(kind: String, root: Node3D, seen: Dictionary) -> void:
 func test_every_vehicle_car_and_wreck_has_levels_of_detail() -> void:
 	var seen := {}
 	for kind in VmCore.KEYS + VehicleModels.family_keys():
-		_check("veh/" + kind, VehicleModels.build(kind, 0, 3).root, seen)
+		_check("veh/" + kind, RosterModels.of(kind).root, seen, true)
 	for v in 5:
 		_check("car/%d" % v, VehicleModels.build_car(v, Color(0.36, 0.16, 0.12)).root, seen)
 	for kind in ["tank", "truck"]:

@@ -54,11 +54,14 @@ void fragment() {
 	vec2 crumbs = mix(texture(noise_tex, wp * 2.9 + 0.31).rb, texture(noise_tex, wp * 9.7 + 0.13).gr, 0.55);
 	float stalks = texture(noise_tex, wp * 6.7 + 0.77).b;
 	float spent = smoothstep(0.25, 1.6, f - d) * (1.0 - pool);
-	float drifted = smoothstep(0.44, 0.66, n * 0.55 + ash * 0.45 + (crumbs.x - 0.5) * 0.35) * spent;
+	float drifted = smoothstep(0.46, 0.74, n * 0.5 + ash * 0.4 + (crumbs.x - 0.5) * 0.9 + 0.05) * spent;
 	vec3 col = vec3(0.009, 0.008, 0.007) * (0.6 + 0.9 * crumbs.y);
-	vec3 ash_col = mix(vec3(0.06, 0.055, 0.049), vec3(0.17, 0.16, 0.146), smoothstep(0.38, 0.62, crumbs.x * 0.6 + crumbs.y * 0.4));
+	vec3 ash_col = mix(vec3(0.035, 0.034, 0.031), vec3(0.115, 0.114, 0.108), smoothstep(0.38, 0.62, crumbs.x * 0.6 + crumbs.y * 0.4));
 	col = mix(col, ash_col, drifted * (0.45 + 0.55 * smoothstep(0.38, 0.5, stalks)));
 	col = mix(col, vec3(0.06, 0.045, 0.025), smoothstep(f - 0.6, f, d) * 0.6);
+	// (straw that fell over and never caught lies about on the black)
+	float straw = smoothstep(0.66, 0.74, texture(noise_tex, wp * vec2(5.3, 1.4) + seed).g) * smoothstep(0.5, 0.62, n + (crumbs.y - 0.5) * 0.4);
+	col = mix(col, vec3(0.085, 0.06, 0.03) * (0.6 + 0.8 * crumbs.x), straw * 0.55 * spent);
 	// (the grass just ahead of the front is singed brown before it goes up:
 	// without it the frayed edge let the pale ground show through, lit bright
 	// by the fire, a cream band where the hottest line should be)

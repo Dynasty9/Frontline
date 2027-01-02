@@ -530,6 +530,8 @@ var fire_t: float:
 	set(v):
 		body.fire_now = v
 var burst_left := 0
+var load_step := ShellLoad.Step.NONE  # (a gun loaded a shell at a time) which part of it he's at
+var load_stop := false  # and he's to leave it at that: his player wants to shoot
 var reload_t: float:
 	get:
 		return body.get_reload_now()
@@ -559,10 +561,14 @@ var _path_pending := false:
 		body.pending = v
 var _path_revision := 0
 ## where he last asked for a route from ground a building stands on (see
-## _plan_again), and the ground and danger as they were then
+## _plan_again), the ground and danger as they were then, and when
 var _walled_in_at := Vector3.INF
 var _walled_in_ground := -1
 var _walled_in_danger := -1
+var _walled_in_t := -INF
+## (walled in, the ground unchanged) How long he waits before asking again
+## only because his side's picture of the danger has moved on.
+const WALLED_IN_DANGER_WAIT := 10.0
 ## Marching in formation, his squad nudges his pace to keep his place: a
 ## little quicker when he's dropped behind it, a little slower when he's
 ## got ahead (see SquadMarch.follow_tick). It lapses unless renewed.
@@ -2528,17 +2534,25 @@ func _walked(r: int, dt: float, speed: float, look_for_door: bool) -> bool:
 ## can't take, and asking again each tick had the whole map searched for
 ## him several times a second, 5 to 15 ms each time for a route across it.
 ## Then he keeps the route he has and tries its first step again.
+## The danger alone moves on about once a second while there's fighting
+## anywhere, and what walls him in is the ground, not the danger, so for
+## that he asks again only every WALLED_IN_DANGER_WAIT s: three men caught
+## in a building at their base, asking again every second, were a 2 km
+## route searched in the tick itself each second (6 to 7 ms) and two more
+## beside it, for the rest of the battle.
 func _plan_again(held_up := true) -> void:
 	var nav: Nav = world.nav
 	var h: HNav = nav.hnav_i
 	if nav.inf.is_point_solid(nav.cell_of(position)) and not h.has_work():
 		var ground: int = h.terrain_revision
 		var danger: int = h.danger_revision[team] if team == 0 or team == 1 else 0
-		if ground == _walled_in_ground and danger == _walled_in_danger and position == _walled_in_at:
+		if ground == _walled_in_ground and position == _walled_in_at \
+				and (danger == _walled_in_danger or world.time < _walled_in_t + WALLED_IN_DANGER_WAIT):
 			return
 		_walled_in_ground = ground
 		_walled_in_danger = danger
 		_walled_in_at = position
+		_walled_in_t = world.time
 	if held_up:
 		world.stat("repath")
 	var g := path[path.size() - 1]
@@ -3446,15 +3460,31 @@ func _shoot(aim_pt: Vector3, aim_ent: Entity, moving: bool, cover_fire: bool, st
 func _start_reload() -> void:
 	if reserve <= 0 or reload_t > 0.0:
 		return
-	reload_t = float(cur_weapon().get("reload", 2.0))
+	var w := cur_weapon()
+	reload_t = float(w.get("reload", 2.0))
+	if w.has("shells"):
+		# (a shell at a time: ShellLoad)
+		load_step = ShellLoad.first(mag)
+		load_stop = false
+		reload_t = float(ShellLoad.TIME[load_step]) + (ShellLoad.AFTER_SHOT if mag <= 0 and world.time - last_shot_t < ShellLoad.AFTER_SHOT else 0.0)
 	burst_left = 0
 	if world.rng.randf() < 0.3:
 		say(line(Personality.RELOAD, Barks.RELOAD))
 
 
 func _finish_reload() -> void:
+	var full := int(cur_weapon().get("mag", 30))
+	if load_step != ShellLoad.Step.NONE:
+		# (one shell in, or his gun rolled over or back: and on to the next step of it)
+		if ShellLoad.adds(load_step) and mag < full and reserve > 0:
+			mag += 1
+			reserve -= 1
+		load_step = ShellLoad.next(load_step, mag, full, reserve, load_stop)
+		reload_t = maxf(reload_t, -World.SIMULATION_STEP) + float(ShellLoad.TIME[load_step]) if load_step != ShellLoad.Step.NONE else 0.0
+		ctl_news = true
+		return
 	# (the rounds left in the old magazine stay his: only what's missing is taken)
-	var take := mini(maxi(int(cur_weapon().get("mag", 30)) - mag, 0), reserve)
+	var take := mini(maxi(full - mag, 0), reserve)
 	mag += take
 	reserve -= take
 
@@ -4221,6 +4251,16 @@ func view_drawn(dt: float, view_camera: Camera3D) -> void:
 	_pose_model(pdt, station, at_pit, cm)
 
 
+## view_drawn for a man his body (SoldierBody.view_men) has already found near
+## and in frame, `distance` from the camera: _pose_due needn't ask the camera
+## for its place and frustum again, a man at a time.
+func view_drawn_framed(dt: float, view_camera: Camera3D, distance: float) -> void:
+	_view_framed = true
+	_view_dist = distance
+	view_drawn(dt, view_camera)
+	_view_framed = false
+
+
 ## A body that has come to rest only needs a look now and then.
 func _corpse_resting(dt: float) -> bool:
 	if model and life == Life.DEAD and model._baked and is_static():
@@ -4326,6 +4366,7 @@ func _begin_model() -> void:
 	_making = SoldierModel.new()
 	if not loadout.is_empty():
 		_making.armour = Loadout.pick_id(udef.weapon, loadout, "armour")
+		_making.carries = Loadout.carried(udef.weapon, loadout)
 	_making.visible = false
 	add_child(_making)
 	_making.begin(utype, team, eid * 31 + 7)

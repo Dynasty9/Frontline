@@ -4,6 +4,26 @@ Every release of Frontline, newest first. The game updates itself; downloads, an
 are on [the website](https://web-production-5a4c1.up.railway.app/changelog/). Each change is written up in [`changelog/`](changelog/) as part of
 the pull request that makes it.
 
+## v2.12.1: Towns run faster in dry weather
+
+*2 January 2027* · [Release on GitHub](https://github.com/Dynasty9/Frontline/releases/tag/v2.12.1)
+
+### Improved
+
+#### Towns run faster in dry weather
+
+Town streets were drawn over ground that had already been drawn in full under them, so that they could mirror the lamps and houses in the rain. A dry street now covers the ground instead and looks the same, and towns draw faster for it. In the rain streets shine as before.
+
+#### Towns run faster again
+
+A town's walls, roofs and wrecks are built of triangles that mostly share their corners, and the graphics card was working each corner out again for every triangle and every shadow. It now works each one out once. The picture is the same, and a frame in a town street takes about a twentieth less time at Cinematic.
+
+### Fixed
+
+#### The picture no longer goes black when the weather turns
+
+On the Cinematic preset, a change of weather or time of day in the middle of a battle could leave a town completely black, with only its lit windows and the sky showing. The town now stays lit.
+
 ## v2.12.0: Kit out your soldier in the barracks
 
 *1 January 2027* · [Release on GitHub](https://github.com/Dynasty9/Frontline/releases/tag/v2.12.0)

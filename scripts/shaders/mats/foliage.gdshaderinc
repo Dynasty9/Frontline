@@ -33,6 +33,27 @@ float n3(vec3 p) {
 		mix(mix(h13(i + vec3(0, 0, 1)), h13(i + vec3(1, 0, 1)), f.x), mix(h13(i + vec3(0, 1, 1)), h13(i + vec3(1, 1, 1)), f.x), f.y), f.z);
 }
 
+// Leaves give way to his eyes as if he brushed them aside: a spray draws in
+// towards its own middle once that is nearer than SPRAY_NEAR, and is gone by
+// SPRAY_GONE (m), all of it alike, so no leaf is pulled out of shape. One in a
+// man's face filled a third of the picture. What of a wide spray still comes
+// nearer than LEAF_NEAR_FROM is gone by LEAF_NEAR_GONE.
+const float SPRAY_NEAR = 1.5;
+const float SPRAY_GONE = 0.65;
+const float LEAF_NEAR_FROM = 0.55;
+const float LEAF_NEAR_GONE = 0.4;
+
+// Where on its picture a pixel of a spray at `at` is, drawn in as above. The
+// card is flat, so how `at` and `uv` change across the screen gives its middle.
+vec2 drawn_in(vec3 at, vec3 eye, vec2 uv, vec3 at_x, vec3 at_y, vec2 uv_x, vec2 uv_y) {
+	float det = uv_x.x * uv_y.y - uv_y.x * uv_x.y;
+	if (abs(det) < 1e-12) { return uv; }
+	vec3 along_u = (at_x * uv_y.y - at_y * uv_x.y) / det;
+	vec3 along_v = (at_y * uv_x.x - at_x * uv_y.x) / det;
+	vec3 middle = at + along_u * (0.5 - uv.x) + along_v * (0.5 - uv.y);
+	return (uv - 0.5) / max(smoothstep(SPRAY_GONE, SPRAY_NEAR, distance(middle, eye)), 0.001) + 0.5;
+}
+
 void vertex() {
 	vec3 wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	if (!leaf_cards) {
@@ -59,6 +80,10 @@ void vertex() {
 }
 
 void fragment() {
+	if (leaf_cards && !IN_SHADOW_PASS) {
+		float near = smoothstep(LEAF_NEAR_GONE, LEAF_NEAR_FROM, length(VERTEX));
+		if (near < 1.0 && near <= fract(52.9829189 * fract(dot(floor(FRAGCOORD.xy), vec2(0.06711056, 0.00583715))))) { discard; }
+	}
 	// ragged, leafy edges: holes open up where the surface turns away from
 	// the eye (and from the sun, so the shadows are dappled too)
 	float rim = 1.0 - abs(dot(NORMAL, VIEW));
@@ -88,7 +113,17 @@ void fragment() {
 	if (OUTPUT_IS_SRGB) { c = mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), c)); }
 	c *= 0.7 + 0.5 * leaves;
 	if (leaf_cards) {
-		vec4 photo = texture(leaf_texture, UV);
+		vec2 uv = UV;
+		if (!IN_SHADOW_PASS) {
+			vec3 at_x = dFdx(lpos);
+			vec3 at_y = dFdy(lpos);
+			vec2 uv_x = dFdx(UV);
+			vec2 uv_y = dFdy(UV);
+			// (no spray is more than about 1.5 m from its middle to a corner)
+			if (length(VERTEX) < SPRAY_NEAR * 2.0) { uv = drawn_in(lpos, CAMERA_POSITION_WORLD, UV, at_x, at_y, uv_x, uv_y); }
+			if (any(greaterThan(abs(uv - 0.5), vec2(0.5)))) { discard; }
+		}
+		vec4 photo = texture(leaf_texture, uv);
 		// (how many metres a pixel covers, the lesser way across a card, so one
 		// seen edge on close by doesn't count as far)
 		float reach = min(length(dFdx(lpos)), length(dFdy(lpos)));
@@ -102,7 +137,7 @@ void fragment() {
 			float grid = exp2(ceil(log2(max(max(length(dFdx(lpos)), length(dFdy(lpos))), 0.0005))));
 			vec3 cell = floor(lpos / grid);
 			float draw = fract(52.9829189 * fract(dot(cell, vec3(0.06711056, 0.00583715, 0.0317931))));
-			float texels = max(length(dFdx(UV)), length(dFdy(UV))) * float(textureSize(leaf_texture, 0).y);
+			float texels = max(length(dFdx(uv)), length(dFdy(uv))) * float(textureSize(leaf_texture, 0).y);
 			float kept = mix(0.1 + 0.85 * draw, 0.05 + 0.45 * draw, smoothstep(45.0, 120.0, texels));
 			cut = mix(0.35, kept, smoothstep(1.0, 3.2, texels));
 		}
@@ -154,6 +189,12 @@ void fragment() {
 	AO = 0.55 + 0.45 * shade;
 	AO_LIGHT_AFFECT = 0.6;
 	if (leaf_cards) {
+		// Looked up at from below, a leaf shows the light coming through it, not
+		// the sky lying on top: lit as if from above (canopy_normal), the inside
+		// of a crown shone slate blue.
+		float under = smoothstep(0.05, 0.4, -(INV_VIEW_MATRIX * vec4(VIEW, 0.0)).y) * (1.0 - snowed);
+		ALBEDO *= mix(vec3(1.0), vec3(1.25, 1.15, 0.55), under);
+		SPECULAR *= 1.0 - 0.85 * under;
 		vec3 canopy_normal = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz;
 		canopy_normal.y = abs(canopy_normal.y);
 		NORMAL = normalize((VIEW_MATRIX * vec4(mix(canopy_normal, vec3(0.0, 1.0, 0.0), 0.35), 0.0)).xyz);

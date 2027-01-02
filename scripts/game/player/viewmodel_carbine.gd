@@ -15,6 +15,16 @@ const CASE_556 := [[0.0, 1.2, SOOT], [0.0, 2.2, HEAD], [0.0, 4.5, HEAD], [0.3, 4
 const CASE_762 := [[0.0, 1.3, SOOT], [0.0, 2.6, HEAD], [0.0, 5.3, HEAD], [0.3, 5.65, HEAD], [1.4, 5.65, HEAD], [1.6, 4.8, SOOT], [2.6, 4.8, SOOT],
 	[3.4, 5.6, HEAD], [18.0, 5.3, BODY], [30.5, 5.05, BODY], [33.2, 4.3, NECK], [38.6, 4.28, NECK], [38.7, 3.95, NECK], [32.0, 3.9, SOOT], [30.5, 0.0, SOOT]]
 
+## A fired 12 gauge shell: its brass head, and the plastic hull with its mouth
+## burst open (no metal: nothing in their alpha).
+const RED := Color(0.42, 0.018, 0.012, 0.0)
+const GREEN := Color(0.02, 0.16, 0.05, 0.0)
+const BURNT := Color(0.05, 0.03, 0.025, 0.0)
+const BUCK_12 := [[0.0, 2.8, SOOT], [0.0, 3.2, HEAD], [0.0, 10.6, HEAD], [0.4, 11.1, HEAD], [1.5, 11.1, HEAD], [1.9, 10.3, HEAD], [14.0, 10.25, HEAD], [14.3, 10.05, RED],
+	[52.0, 10.05, RED], [64.0, 10.4, RED], [69.0, 11.0, RED], [69.2, 10.4, BURNT], [60.0, 9.5, BURNT], [20.0, 0.0, BURNT]]
+const SLUG_12 := [[0.0, 2.8, SOOT], [0.0, 3.2, HEAD], [0.0, 10.6, HEAD], [0.4, 11.1, HEAD], [1.5, 11.1, HEAD], [1.9, 10.3, HEAD], [14.0, 10.25, HEAD], [14.3, 10.05, GREEN],
+	[52.0, 10.05, GREEN], [64.0, 10.4, GREEN], [69.0, 11.0, GREEN], [69.2, 10.4, BURNT], [60.0, 9.5, BURNT], [20.0, 0.0, BURNT]]
+
 
 ## An empty case, turned from its `outline`, its length along y (the mouth up)
 ## about its middle, its colours in its vertices (see `brass`).
@@ -22,7 +32,8 @@ static func case(outline: Array) -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var half: float = outline[-3][0] * 0.0005
-	for i in outline.size() - 1:
+	# (what's inside it first: seen through a smeared case it would lie over the near wall)
+	for i in range(outline.size() - 2, -1, -1):
 		var a: Array = outline[i]
 		var b: Array = outline[i + 1]
 		var ra: float = a[1] * 0.001

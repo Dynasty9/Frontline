@@ -33,7 +33,7 @@ caption = "A shell lands in long grass and the fire creeps out from the hole, do
 - A fire takes hold, roars, then dies down. At full blaze it spreads, far more readily downwind.
 ```
 
-- **The file name** is the entry's id: lower-case words joined by hyphens.
+- **The file name** is the entry's id: lower-case words joined by hyphens. No released entry may have the same one.
 - **`title`**: what changed, in a few words a player would use (at most 80 characters). Say what they'll see or
   get, not what the code does: "Wounded soldiers limp and stagger", not "Captured injury motion"; "Cheaper shadows on
   Medium and High", not "Remove cascade blending". No imperative developer verbs ("Give", "Reduce", "Skip").

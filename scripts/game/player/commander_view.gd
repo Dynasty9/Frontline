@@ -133,6 +133,8 @@ func enter(soldier: Soldier) -> void:
 	var worn: SkinnedRifleman = s.model.skinned if s.model != null else null
 	hands = CommanderHands.make(s.team, String(Defs.UNITS.get(s.utype, {}).get("weapon", "rifle")), worn, s.loadout)
 	cam.add_child(hands)
+	if hands.pump != null:
+		hands.pump.sounded.connect(_pumped)
 	# (held somewhere from the first frame: he brings it up as he steps out)
 	hands.lowered = 1.0
 	hands.pose(0.0, 0.0, 0.0, -1.0, 0.0, 0.0, Vector2.ZERO)
@@ -441,7 +443,7 @@ func kit() -> Dictionary:
 	if float(t.hp) < 0.0:
 		var w := s.cur_weapon()
 		t = {"hp": s.health_frac(), "mag": float(w.get("mag", 0)), "reserve": 0.0, "frags": 0.0, "reload": 1.0,
-			"hits": 0.0, "kills": 0.0, "hurt_x": 0.0, "hurt_z": 0.0, "heads": 0.0}
+			"hits": 0.0, "kills": 0.0, "hurt_x": 0.0, "hurt_z": 0.0, "heads": 0.0, "load": 0.0}
 	elif _mag_told >= 0:
 		t.mag = float(_mag)
 	return t
@@ -539,7 +541,12 @@ func _feel(dt: float) -> void:
 	# how wide his rounds may go, as the host reckons it
 	spread = lerpf(spread, Gunplay.cone(post, _ads_t, stride + sprint, s.act == Soldier.Act.VAULT, _bloom, float(w.get("hip", 1.0))), 1.0 - exp(-dt * 22.0))
 	if hands:
-		_reload = reload_after(_reload, float(t.reload), dt / maxf(float(w.get("reload", 2.0)), 0.1))
+		if hands.pump != null:
+			_reload = -1.0  # (a shell at a time: his hands follow it themselves)
+			var enough := _mag > 0 and (hands.pulled or sprinting)
+			hands.pump.load_now.follow(dt, int(t.load) as ShellLoad.Step, float(t.reload), int(pilot.body_telemetry().mag), int(w.get("mag", 1)), int(t.reserve), enough)
+		else:
+			_reload = reload_after(_reload, float(t.reload), dt / maxf(float(w.get("reload", 2.0)), 0.1))
 		if not hands.dressed and s.model != null and s.model.skinned != null:
 			hands.dress(s.model.skinned)
 		hands.visible = view_name() == EYES and not CommanderBody.in_air(s) and s.life == Soldier.Life.ALIVE and not scoped()
@@ -612,9 +619,17 @@ func _hear(dt: float, post: int, dropped: float) -> void:
 	# his hands on the magazine: out as the change begins, home as it ends
 	var t := kit()
 	var reloading := float(t.reload) >= 0.0 and float(t.reload) < 1.0
-	if reloading != _was_reload:
+	if reloading != _was_reload and (hands == null or hands.pump == null):
 		Sfx.play("mag_in" if _was_reload else "mag_out", feet + Vector3.UP * 1.2, -8.0)
 	_was_reload = reloading
+
+
+## His shotgun's works, as his hands show them. A fired shell lands a moment
+## after the pump throws it out.
+func _pumped(what: String) -> void:
+	Sfx.own_works(what)
+	if what == "pump_back":
+		Sfx.play("brass", s.global_position + aim_dir().cross(Vector3.UP).normalized() * 1.2, -20.0, 0.62, &"Effects", false, randf_range(0.55, 0.7))
 
 
 ## A round goes (as this computer reckons it): the rifle kicks, the muzzle
@@ -638,7 +653,7 @@ func _fired(w: Dictionary, aiming: bool) -> void:
 	_punch.z += (0.0045 if _burst & 1 == 0 else -0.0045) * jump * jolt * lerpf(1.0, 0.6, ads)
 	_fov_kick = minf(_fov_kick + FOV_KICK * jump * jolt, FOV_KICK * 2.0)
 	var full := maxi(int(w.get("mag", 30)), 1)
-	if _burst & 1 == 1:
+	if _burst & 1 == 1 and not w.has("shells"):
 		var side := aim_dir().cross(Vector3.UP).normalized()
 		Sfx.play("brass", s.global_position + side * 1.2, -15.0, 1.0, &"Effects", false, randf_range(0.4, 0.6))
 	Sfx.own_shot(String(w.get("cart", "")), clampf(1.0 - _mag / (full * 0.34), 0.0, 1.0), w.has("quiet"))
@@ -817,6 +832,7 @@ func _place(_dt: float) -> void:
 	if inside:
 		basis = basis * Basis(Vector3.BACK, sin(step) * 0.006 * stride * (1.0 - ads)) * Basis.from_euler(_punch + Vector3(-_knees * 0.45, 0.0, 0.0))
 	cam.global_transform = Transform3D(basis, eye)
+	Sfx.ear = Vector3.INF  # (by his own ears, not from the ground the commander last looked at)
 	cam.fov = fov
 	cam.near = CommanderHands.NEAR if inside else 0.1
 	s.hide_model = inside

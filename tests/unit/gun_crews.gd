@@ -17,13 +17,12 @@ func test_gunners_stand_on_their_vehicles_floor_behind_the_grips_and_pickup() ->
 	# doors and a boat's bow gunner kneels, behind the grips; a gun worked
 	# from a seat has no man drawn on it.)
 	for kind: String in Defs.VEHICLES:
-		var any := VehicleModels.build(kind, 0, 0)
+		var any := RosterModels.of(kind)
 		var crewed := not any.mg_hands.is_empty() and (any.mg_hands[0] as Array).size() == 2
 		if crewed and not any.gunner_seated and any.surface_family != "aircraft" and any.surface_family != "marine":
 			assert(not any.gunner_floor.is_empty(), kind + " has a gunner and no floor for him")
-		any.root.free()
 	for kind: String in CREWED:
-		var k := VehicleModels.build(kind, 0, 0)
+		var k := RosterModels.of(kind)
 		add_child(k.root)
 		assert(k.mg_mounts.size() >= 1 and (k.mg_hands[0] as Array).size() == 2, kind + " gun has no grips")
 		assert(not k.gunner_floor.is_empty(), kind + " has no floor for its gunner")
@@ -49,6 +48,7 @@ func test_gunners_stand_on_their_vehicles_floor_behind_the_grips_and_pickup() ->
 			assert(spot.length() < 0.56 and spot.z > held.z + 0.2, "humvee gunner's spot %s, grips %s" % [spot, held])
 		print("GUN_CREWS %s chest=%.2f" % [kind, chest])
 		if area.size == Vector2.ZERO:
+			RosterModels.done(k)
 			continue
 		# Swing the gun round: he stays on his floor, and behind the grips or
 		# clear to the side of the gun, never in front of its muzzle.
@@ -65,3 +65,4 @@ func test_gunners_stand_on_their_vehicles_floor_behind_the_grips_and_pickup() ->
 			var aside := absf((at - g).cross(f))
 			assert(ahead < 0.05 or aside > 0.3, "%s gunner in the line of fire at %d deg: %.2f ahead, %.2f aside" % [kind, i * 10, ahead, aside])
 		k.turret.rotation.y = 0.0
+		RosterModels.done(k)

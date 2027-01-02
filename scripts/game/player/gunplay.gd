@@ -15,7 +15,10 @@ extends RefCounted
 ## settles back after a burst (1/s), how hard it jumps in his hands]
 const M4 := [0.075, 0.2, 0.0062, 0.3, 8.0, 1.0]
 const AKM := [0.1, 0.23, 0.0098, 0.42, 6.5, 1.35]
-const HANDLING := {"5.56": M4, "7.62x39": AKM}
+const SHOTGUN := [0.82, 0.24, 0.05, 0.12, 5.0, 3.4]
+const HANDLING := {"5.56": M4, "7.62x39": AKM, "12 gauge": SHOTGUN, "12 gauge slug": SHOTGUN}
+## A pellet in the head does this much more (the whole charge seldom goes there).
+const HEAD_PELLET := 1.5
 
 const SPRINT_OUT := 0.18  # from a sprint, before the rifle is round to fire (s)
 const HIP_CLIMB := 1.4  # it climbs this much more from the hip
