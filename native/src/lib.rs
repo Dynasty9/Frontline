@@ -2,6 +2,7 @@ use godot::prelude::*;
 
 mod cell_pockets;
 mod cluster_costs;
+mod corner_weld;
 mod formation_ground;
 mod ground_view;
 mod hull_step;
