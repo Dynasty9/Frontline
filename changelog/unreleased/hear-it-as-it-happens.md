@@ -6,7 +6,7 @@ kind = "fixed"
 [[videos]]
 file = "ears.webm"
 poster = "ears.jpg"
-caption = "A firefight on foot, every shot and burst heard as it's seen. Turn the sound on."
+caption = "On foot behind your own men: the grenade bursts and you hear it as you see it. Turn the sound on."
 +++
 
 - **What was wrong.** Sound takes its time over a distance, but the distance was measured from the ground the battle camera last looked at, not from you.
