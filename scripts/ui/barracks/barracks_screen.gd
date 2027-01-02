@@ -36,6 +36,7 @@ var slot := 0
 var over := Vector3.INF  # the ground under the cursor as it opened: where he'd come down
 var _stage: SubViewportContainer
 var _view: SubViewport
+var _row_y := ROW.y  # how tall a slot in the list is on this screen
 var _rows: Array[Button] = []
 var _tiles: Array[Button] = []
 var _page: Control
@@ -415,18 +416,22 @@ func _lay_out() -> void:
 	var fit := minf(1.0, size.x / LEAST_W)
 	_page.scale = Vector2.ONE * fit
 	_page.size = size / fit
-	var tall := _rows.size() * ROW.y + 12.0
+	var foot := _page.size.y - 44.0 - TILE.y
+	# (a low screen has the list drawn closer together, to end above the choices' heading)
+	_row_y = clampf(floorf((foot - 34.0 - 110.0 - 12.0) / _rows.size()), 46.0, ROW.y)
+	var tall := _rows.size() * _row_y + 12.0
 	# (clear of the choices at the foot and what's written over them)
 	var top := maxf(110.0, minf((_page.size.y - tall) * 0.5 - 10.0, _page.size.y - 44.0 - TILE.y - 66.0 - tall))
 	for i in _rows.size():
-		_rows[i].position = Vector2(LEFT - 12.0, top + i * ROW.y + (12.0 if i >= Loadout.RIFLE_SLOTS else 0.0))
+		_rows[i].size = Vector2(ROW.x, _row_y)
+		_rows[i].queue_redraw()
+		_rows[i].position = Vector2(LEFT - 12.0, top + i * _row_y + (12.0 if i >= Loadout.RIFLE_SLOTS else 0.0))
 	var side := _page.size.x - SIDE_W - LEFT
 	_name.position = Vector2(side, top - 4.0)
 	_text.position = Vector2(side, top + 32.0)
 	_text.size = Vector2(SIDE_W, 60.0)
 	_bars.position = Vector2(side, top + 116.0)
 	_bars.size = Vector2(SIDE_W, 9.0 * 32.0)
-	var foot := _page.size.y - 44.0 - TILE.y
 	for n in _tiles.size():
 		_tiles[n].position = Vector2(LEFT + n * (TILE.x + GAP), foot)
 	_jump.position = Vector2(side, _page.size.y - 44.0 - 46.0)
@@ -454,7 +459,7 @@ func _draw_marks() -> void:
 	if _t < 0.15:
 		return
 	var row := _rows[slot]
-	var a := row.position + Vector2(ROW.x - 6.0, ROW.y * 0.5)
+	var a := row.position + Vector2(ROW.x - 6.0, _row_y * 0.5)
 	var b := room.point_of(Loadout.SLOTS[slot]) * (_page.size / Vector2(_view.size))
 	var elbow := Vector2(maxf(a.x + 26.0, b.x - absf(b.y - a.y)), a.y)
 	var line := UiKit.fa(UiKit.ACCENT, 0.75 * clampf((_t - 0.15) * 4.0, 0.0, 1.0))
@@ -472,11 +477,11 @@ func _draw_row(b: Button, i: int) -> void:
 	var on := i == slot
 	var s := Loadout.SLOTS[i]
 	if on or b.is_hovered():
-		b.draw_rect(Rect2(Vector2.ZERO, ROW - Vector2(18.0, 4.0)), UiKit.fa(UiKit.ACCENT if on else UiKit.TEXT, 0.13 if on else 0.05))
+		b.draw_rect(Rect2(Vector2.ZERO, Vector2(ROW.x - 18.0, _row_y - 4.0)), UiKit.fa(UiKit.ACCENT if on else UiKit.TEXT, 0.13 if on else 0.05))
 	if on:
-		b.draw_rect(Rect2(0, 0, 2.0, ROW.y - 4.0), UiKit.ACCENT)
-	UiKit.caps_at(b, Vector2(12.0, 20.0), String(Loadout.SLOT_NAMES[s]), 11, UiKit.ACCENT if on else UiKit.FAINT)
-	UiKit.text_f(b, UiKit.cond(600, 1), Vector2(12.0, 42.0), String(Loadout.pick(rifle, kit, s).name), 18, UiKit.TEXT if on else UiKit.DIM)
+		b.draw_rect(Rect2(0, 0, 2.0, _row_y - 4.0), UiKit.ACCENT)
+	UiKit.caps_at(b, Vector2(12.0, _row_y * 0.5 - 9.0), String(Loadout.SLOT_NAMES[s]), 11, UiKit.ACCENT if on else UiKit.FAINT)
+	UiKit.text_f(b, UiKit.cond(600, 1), Vector2(12.0, _row_y * 0.5 + 13.0), String(Loadout.pick(rifle, kit, s).name), 18, UiKit.TEXT if on else UiKit.DIM)
 
 
 func _draw_tile(b: Button, n: int) -> void:
