@@ -77,6 +77,51 @@ func test_only_what_shows_draws_the_list_again() -> void:
 	_free(f)
 
 
+## The comparison takes of a squad's row only what the row shows
+## (HudOrbat._row_shows): a man going to ground still counts as up, and a
+## code nobody is looking at shows only its alarm, so neither draws the list
+## again; an alarm, a man hit or the hand over the row does.
+func test_what_a_row_does_not_show_does_not_draw_the_list_again() -> void:
+	var f := _field()
+	var world: World = f[0]
+	var orbat: HudOrbat = f[2]
+	orbat._scroll = 0.0
+	orbat.queue_redraw()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var row: Array = orbat._rows[0]
+	var sid: int = int(row[2])
+	var mem: Array = []
+	for s: Soldier in world.soldiers:
+		if s.sid == sid:
+			mem.append(s)
+	var shown := orbat._signature()
+	# a man on screen gone to ground: still a man up
+	(mem[0] as Soldier).life = Soldier.Life.HIDDEN
+	assert(orbat._signature() == shown, "A man gone to ground must not draw the list again")
+	# the squad pinned: its alarm shows
+	for s: Soldier in mem:
+		s.flags |= Soldier.F_PINNED
+	var pinned := orbat._signature()
+	assert(pinned != shown, "An alarm on a row on screen must draw the list again")
+	var st: Dictionary = orbat._states[sid]
+	var quiet := orbat._row_shows(st, mem, false, false)
+	assert(String(quiet[3]) == "PINNED" and quiet[4] == UiKit.WARN, "A row nobody looks at must show only its alarm: %s" % [quiet])
+	# the hand over the row: the whole code
+	orbat._pointer = (row[0] as Rect2).get_center()
+	var looked := orbat._signature()
+	assert(looked != pinned, "The hand over a row must draw the list again")
+	var full := orbat._row_shows(st, mem, true, false)
+	assert(String(full[3]) == String(st.code), "A row looked at must show its whole code: %s against %s" % [full[3], st.code])
+	# counted as the row counts them: up, down, dead
+	(mem[1] as Soldier).life = Soldier.Life.DOWNED
+	(mem[2] as Soldier).life = Soldier.Life.DEAD
+	var counts := orbat._row_shows(st, mem, true, false)
+	assert(int(counts[0]) == mem.size() - 2 and int(counts[1]) == 1, "The men up and down must be counted: %s" % [counts])
+	assert(orbat._signature() != looked, "Men hit on a row on screen must draw the list again")
+	_free(f)
+
+
 ## The sheet is drawn from the list the comparison just gathered and laid
 ## out (HudOrbat._gathered), not gathered a second time: it must come out as
 ## a sheet that gathers everything afresh does, wherever the list is scrolled.

@@ -152,3 +152,23 @@ func test_a_merged_mesh_with_levels_reads_back_flat() -> void:
 	check(same, "corner for corner as it was made")
 	check(back[4] != null, "and its levels with it")
 	root.free()
+
+
+## A merged mesh's triangles share their corners (SharedCorners): the same
+## triangles for it, its lighter versions' too, from a third of the corners.
+func test_a_merged_meshs_triangles_share_their_corners() -> void:
+	var box: Array = Mats._flat(BoxMesh.new(), 0)
+	var v: PackedVector3Array = box[0]
+	for shadow: bool in [false, true]:
+		var arrays := MeshArrays.surface(v, box[1])
+		var half := PackedInt32Array(range(18, 36))
+		var lods := {0.3: half.duplicate()}
+		SharedCorners.share(arrays, lods, shadow)
+		var idx: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+		var used := {}
+		for k in idx.size():
+			used[idx[k]] = true
+			check(v[idx[k]] == v[k] and (shadow or box[1][idx[k]] == box[1][k]), "corner %d is as it was" % k)
+		eq(used.size(), 8 if shadow else 24, "a box has as many corners as it should")
+		for k in half.size():
+			check(v[lods[0.3][k]] == v[half[k]], "and its lighter version's corner %d" % k)

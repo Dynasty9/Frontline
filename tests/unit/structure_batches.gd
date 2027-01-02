@@ -515,3 +515,22 @@ func _check_same_triangles(v: PackedVector3Array, same: PackedInt32Array, piece:
 		check(v[same[k]] == v[k], "corner %d is where it was" % k)
 		check(same[k] / piece == k / piece, "corner %d is of its own piece" % k)
 	check(used.size() == each * (v.size() / piece), "each piece has %d corners of its own: %d in all" % [each, used.size()])
+
+
+## A block's trees cast through a shadows-only twin that picks its own level of
+## detail: the same leaves, and the tree the eye sees casts none.
+func test_leaves_cast_through_a_lighter_twin() -> void:
+	var mi := MeshInstance3D.new()
+	mi.mesh = ArrayMesh.new()
+	mi.material_override = Mats.foliage()
+	ShadowProxies.cast_through_twin(mi)
+	var twins: Array = proxies(mi)
+	check(twins.size() == 1, "one twin")
+	check(mi.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, "the tree itself casts none")
+	check(ShadowProxies.shadow_of(mi) == GeometryInstance3D.SHADOW_CASTING_SETTING_ON, "but remembers that it did")
+	if twins.size() == 1:
+		var twin: MeshInstance3D = twins[0]
+		check(twin.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY, "the twin is only a shadow")
+		check(twin.mesh == mi.mesh and twin.material_override == mi.material_override, "of the same leaves, which sway together")
+		check(twin.lod_bias < 1.0, "and is lighter sooner")
+	mi.free()

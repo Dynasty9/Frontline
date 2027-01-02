@@ -680,6 +680,10 @@ static func merge_static(root: Node3D, keep: Array = [], deep := true, remerge :
 	_free_parts(victims)
 
 
+## On a mesh merged here: its corners are its triangles' in order (_flat).
+const MERGED := &"merged"
+
+
 ## The merged meshes, under `root`: one per material (and shadow setting), or
 ## with `single` one mesh with a surface per material.
 static func _emit(root: Node3D, groups: Dictionary, single: bool) -> void:
@@ -694,6 +698,7 @@ static func _emit(root: Node3D, groups: Dictionary, single: bool) -> void:
 			if keep_flat:
 				flat[am2.get_surface_count()] = _flat_of(g2)
 			var lods2 := _lods_of(arrays2, g2)
+			SharedCorners.share(arrays2, lods2)
 			pack(am2, arrays2, lods2)
 			if bench:
 				bench_note(am2, arrays2, lods2)
@@ -702,6 +707,7 @@ static func _emit(root: Node3D, groups: Dictionary, single: bool) -> void:
 			if int(g2.shadow) != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
 				shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 			breathe()
+		am2.set_meta(MERGED, true)
 		if keep_flat:
 			am2.set_meta(&"flat", flat)
 			am2.set_meta(&"flat_kept", true)
@@ -735,8 +741,7 @@ const STEP_CAP := 65536
 ## With `spread` a material of more than STEP_CAP corners goes into several
 ## meshes, a step each, and so does the proxy; and each step is a MeshJob,
 ## which says it isn't done (false) till its mesh is made: on a worker thread
-## where async_meshes, else on the main thread in a frame after the one that
-## gathered its arrays.
+## where async_meshes, else on the main thread, over a few frames when slow.
 static func _emit_steps(root: Node3D, groups: Dictionary, spread := false) -> Array[Callable]:
 	var casters := ShadowProxies.casters_of(groups)
 	var proxied := casters.size() >= 2
@@ -764,7 +769,7 @@ static func _emit_steps(root: Node3D, groups: Dictionary, spread := false) -> Ar
 				corners += to - from
 			from = to
 	for cuts: Array in shadows:
-		steps.append(MeshJob.new(_proxy_arrays.bind(cuts), _attach_proxy.bind(root)).as_step())
+		steps.append(MeshJob.new(_proxy_arrays.bind(cuts), _attach_proxy.bind(root), true).as_step())
 	return steps
 
 
@@ -810,8 +815,8 @@ static func _cut_of(g: Dictionary, from: int, to: int, shape_only := false) -> D
 	return out
 
 
-## One piece of a material's merged mesh (_cut_ends): its arrays, for a MeshJob; `cut` is filled with the piece, for
-## _attach_group.
+## One piece of a material's merged mesh (_cut_ends): its arrays, for a
+## MeshJob; `cut` is filled with the piece, for _attach_group.
 static func _cut_arrays(cut: Dictionary, g: Dictionary, from: int, to: int) -> Array:
 	cut.merge(_cut_of(g, from, to))
 	var arrays := _group_arrays(cut)
@@ -848,22 +853,25 @@ static var steps_block := false
 ## and then put in the scene on the main thread (`attach`, given the mesh).
 ## `step` is called once a frame till it says it's done. Without a worker
 ## (not async_meshes: the Mac, the browser, the dummy renderer) the mesh is
-## made on the main thread, in the frame after its arrays were gathered when
-## that took a while (split_after_us):
-## gathering (the lighter versions' indices) and packing each took about half
-## of a 10-14 ms step of a town's street furniture, one frame's work.
+## made on the main thread, and a call that has taken a while
+## (split_after_us) leaves the rest to the next frame: gathering (the lighter
+## versions' indices) and packing each took about half of a 10-14 ms step of a
+## town's street furniture, one frame's work.
 class MeshJob extends RefCounted:
 	var make: Callable
 	var attach: Callable
+	var _shadow := false  # only ever a shadow (see SharedCorners.share)
+	var _shared := false
 	var _arrays: Array = []
 	var _lods := {}
 	var _flags := 0
 	var _am: ArrayMesh = null
 	var _task := -1
 
-	func _init(with_arrays: Callable, then_attach: Callable) -> void:
+	func _init(with_arrays: Callable, then_attach: Callable, shadow := false) -> void:
 		make = with_arrays
 		attach = then_attach
+		_shadow = shadow
 
 	## The job as a step (a Callable that keeps it: one made of `step` alone
 	## wouldn't, and the job would be gone before its turn).
@@ -871,23 +879,29 @@ class MeshJob extends RefCounted:
 		return Mats._job_step.bind(self)
 
 	func step() -> bool:
-		if _am == null:
-			var t0 := Time.get_ticks_usec()
+		var t0 := Time.get_ticks_usec()
+		if _arrays.is_empty():
 			var a: Array = make.call()
 			_arrays = a[0]
 			_lods = a[1]
 			_flags = a[2]
+			if _hands_back(t0):
+				return false
+		# (a step of its own: a big mesh's is a few milliseconds)
+		if not _shared:
+			_shared = true
+			SharedCorners.share(_arrays, _lods, _shadow)
+			if _hands_back(t0):
+				return false
+		if _am == null:
 			# (made here and only filled on the worker: a new mesh takes a
 			# slot in the renderer's list of meshes, which on the dummy
 			# renderer the tests use isn't safe from two threads at once)
 			_am = ArrayMesh.new()
 			if Mats.async_meshes:
 				_task = ViewJobs.add(_build, "merged mesh")
-			# (without a worker, a quick gathering packs straight on: a step
-			# that hands back waits for the next frame, and a town's street
-			# furniture filled in far more slowly when every one did)
-			if not Mats.steps_block and (Mats.async_meshes or Time.get_ticks_usec() - t0 >= Mats.split_after_us):
-				return false
+				if not Mats.steps_block:
+					return false
 		if _task >= 0:
 			if not Mats.steps_block and not ViewJobs.is_done(_task):
 				return false
@@ -900,12 +914,19 @@ class MeshJob extends RefCounted:
 		_arrays = []
 		return true
 
+	## Whether the rest waits for the job's next call, `t0` being when this one
+	## began. Without a worker only after slow work: a step that hands back
+	## waits for the next frame, and a town's street furniture filled in far
+	## more slowly when every one did.
+	func _hands_back(t0: int) -> bool:
+		return not Mats.steps_block and (Mats.async_meshes or Time.get_ticks_usec() - t0 >= Mats.split_after_us)
+
 	func _build() -> void:
 		_am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, _arrays, [], _lods, _flags)
 
 
-## Without a worker, a MeshJob whose arrays took this long to gather (in
-## microseconds) leaves packing its mesh to its next call.
+## Without a worker, a MeshJob's call that has taken this long (in
+## microseconds) leaves the rest of its mesh to the next one.
 static var split_after_us := 3000
 
 
@@ -927,6 +948,7 @@ static func _group_arrays(g: Dictionary) -> Array:
 
 ## _emit_group's mesh, made, put under `root`.
 static func _attach_group(am: ArrayMesh, root: Node3D, g: Dictionary, proxied: bool) -> void:
+	am.set_meta(MERGED, true)
 	_remember_lods(am, 0, g)
 	if keep_flat:
 		am.set_meta(&"flat", {0: _flat_of(g)})
@@ -974,6 +996,7 @@ static func _emit_group(root: Node3D, g: Dictionary, proxied: bool) -> void:
 	mark("emit group")
 	var am := ArrayMesh.new()
 	var lods := _lods_of(arrays, g)
+	SharedCorners.share(arrays, lods)
 	pack(am, arrays, lods)
 	if bench:
 		bench_note(am, arrays, lods)
@@ -1114,10 +1137,11 @@ static func _flat(mesh: Mesh, si: int) -> Array:
 	var hasc: bool = c != null and (c as PackedColorArray).size() == v.size()
 	var idx: Variant = arr[Mesh.ARRAY_INDEX]
 	var lod: Variant = null
-	# (a mesh merged here with levels of its own is already flat: its index
-	# is only there for the levels, corner k drawn as corner k (lod_surface),
-	# so it needs no unpicking, a loop over every corner in script)
-	var identity: bool = idx != null and (mesh.get_meta(&"lod_parts", {}) as Dictionary).has(si) and (idx as PackedInt32Array).size() == v.size()
+	# (a mesh merged here is already flat: its index is only there for its
+	# levels (lod_surface) and the corners its triangles share (SharedCorners),
+	# and corner k is still the list's corner k, so it needs no unpicking, a
+	# loop over every corner in script)
+	var identity: bool = idx != null and mesh.has_meta(MERGED) and (idx as PackedInt32Array).size() == v.size()
 	if idx != null and not (idx as PackedInt32Array).is_empty() and not identity:
 		var ii: PackedInt32Array = idx
 		var chains: Dictionary = mesh.get_meta(&"lod_chain", {})

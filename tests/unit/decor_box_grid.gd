@@ -208,9 +208,10 @@ func test_merged_surfaces_keep_their_own_uv_layout() -> void:
 
 
 ## Without a worker thread (the Mac, the browser) a step of decor's merged
-## meshes that took a while gathering its arrays stops there (false), and
-## makes the mesh at its next call: a frame's work split in two, the same meshes in the end.
-func test_merged_meshes_without_a_worker_take_two_calls() -> void:
+## meshes that has taken a while gathering its arrays, or sharing its corners,
+## stops there (false) and carries on at its next call: one frame's work split
+## over up to three, the same meshes in the end.
+func test_merged_meshes_without_a_worker_are_made_over_a_few_calls() -> void:
 	var was_async := Mats.async_meshes
 	var was_bench := Mats.bench
 	Mats.bench = true
@@ -231,7 +232,10 @@ func test_merged_meshes_without_a_worker_take_two_calls() -> void:
 			var done: Variant = step.call()
 			if not blocking:
 				assert(done is bool and not done, "a step made its mesh in the call that gathered it")
-				assert(root.get_child_count() == before, "a mesh went in before its second call")
+				assert(root.get_child_count() == before, "a mesh went in before its last call")
+				done = step.call()
+				assert(done is bool and not done, "a step made its mesh in the call that shared its corners")
+				assert(root.get_child_count() == before, "a mesh went in before its last call")
 				done = step.call()
 			assert(done is bool and done, "a step wasn't done at its last call")
 		Mats.steps_block = false
@@ -245,4 +249,4 @@ func test_merged_meshes_without_a_worker_take_two_calls() -> void:
 	Mats.split_after_us = was_split
 	Mats.bench = was_bench
 	assert(made[0].size() == 3, "two materials and a shadow proxy, got %d" % made[0].size())
-	assert(made[0] == made[1], "meshes made over two calls differ: %s against %s" % [made[1], made[0]])
+	assert(made[0] == made[1], "meshes made over a few calls differ: %s against %s" % [made[1], made[0]])
