@@ -1,0 +1,37 @@
+Top of a stone field wall, Cinematic, 1600x900. near is about 1 m away with the eyes a little over the top, far about 8 m. GPU ms a frame at the near spot: 24.35 on 8e33e8d37 (before), 24.42 on 1c9132d1c, 24.37 on 134e9e1b1.
+
+[wallold-near]
+python3 tools/launch.py film --timeout 900 -- --scenario=showroom --seed=3 --static --play --drop=-30\,22.75 --pilot-view=Eyes --nohud --pilot-track=at:0\,aim:3.1416\,pitch:-0.3/at:60\,aim:3.1416\,pitch:-0.3 --screenshot=r2-wallold/near.png --shot-at=20 --shots=1 --quit-after=23
+
+[wallold-far]
+python3 tools/launch.py film --timeout 900 -- --scenario=showroom --seed=3 --static --play --drop=-30\,15.75 --pilot-view=Eyes --nohud --pilot-track=at:0\,aim:3.1416\,pitch:-0.08/at:60\,aim:3.1416\,pitch:-0.08 --screenshot=r2-wallold/far.png --shot-at=20 --shots=1 --quit-after=23
+
+[wallold-gpu]
+python3 tools/launch.py film --timeout 900 -- --scenario=showroom --seed=3 --static --play --drop=-30\,22.75 --pilot-view=Eyes --nohud --pilot-track=at:0\,aim:3.1416\,pitch:-0.3/at:60\,aim:3.1416\,pitch:-0.3 --gpu-bench=r2-wallold/gpuwall.json --gpu-bench-at=20 --gpu-bench-only=ssao
+
+[wallnew-near]
+python3 tools/launch.py film --timeout 900 -- --scenario=showroom --seed=3 --static --play --drop=-30\,22.75 --pilot-view=Eyes --nohud --pilot-track=at:0\,aim:3.1416\,pitch:-0.3/at:60\,aim:3.1416\,pitch:-0.3 --screenshot=r2-wallnew/near.png --shot-at=20 --shots=1 --quit-after=23
+
+[wallnew-far]
+python3 tools/launch.py film --timeout 900 -- --scenario=showroom --seed=3 --static --play --drop=-30\,15.75 --pilot-view=Eyes --nohud --pilot-track=at:0\,aim:3.1416\,pitch:-0.08/at:60\,aim:3.1416\,pitch:-0.08 --screenshot=r2-wallnew/far.png --shot-at=20 --shots=1 --quit-after=23
+
+[wallnew-gpu]
+python3 tools/launch.py film --timeout 900 -- --scenario=showroom --seed=3 --static --play --drop=-30\,22.75 --pilot-view=Eyes --nohud --pilot-track=at:0\,aim:3.1416\,pitch:-0.3/at:60\,aim:3.1416\,pitch:-0.3 --gpu-bench=r2-wallnew/gpuwall.json --gpu-bench-at=20 --gpu-bench-only=ssao
+
+[wall134-near]
+python3 tools/launch.py film --timeout 900 -- --scenario=showroom --seed=3 --static --play --drop=-30\,22.75 --pilot-view=Eyes --nohud --pilot-track=at:0\,aim:3.1416\,pitch:-0.3/at:60\,aim:3.1416\,pitch:-0.3 --screenshot=r2-wall134/near.png --shot-at=20 --shots=1 --quit-after=23
+
+[wall134-far]
+python3 tools/launch.py film --timeout 900 -- --scenario=showroom --seed=3 --static --play --drop=-30\,15.75 --pilot-view=Eyes --nohud --pilot-track=at:0\,aim:3.1416\,pitch:-0.08/at:60\,aim:3.1416\,pitch:-0.08 --screenshot=r2-wall134/far.png --shot-at=20 --shots=1 --quit-after=23
+
+[wall134-gpu]
+python3 tools/launch.py film --timeout 900 -- --scenario=showroom --seed=3 --static --play --drop=-30\,22.75 --pilot-view=Eyes --nohud --pilot-track=at:0\,aim:3.1416\,pitch:-0.3/at:60\,aim:3.1416\,pitch:-0.3 --gpu-bench=r2-wall134/gpuwall.json --gpu-bench-at=20 --gpu-bench-only=ssao
+
+sha256
+a3c8d23600e0b8b7e91a6290fb2c4a14479f8af2fc6d657e6ec3bc737979a88c  far-before-8e33e8d.jpg
+86b9cb8d84efd99e275856a7d2b2be328ba6b211a33ab9d3355acde49ee87a49  far-newest-134e9e1.jpg
+bccbd45c948d252e1c689b48cabd604277b1da94fc21447365fe0607b7afcee6  far-stones-1c9132d.jpg
+fae927adede5f0d76614befb63553bc196bb953e06d187ff39fc4ae49ffe90bb  near-before-8e33e8d.jpg
+4c63d42e38c657f179efd2355ede9a832cd7f7ec26c50490083174c01f43bb3b  near-before-and-after.jpg
+96e8f851d35508e84d0f1e3c47a42ba2f0ee285301e3a2ce442acf1ed35e0dfc  near-newest-134e9e1.jpg
+9575bb4d0da2f4b1f7ae003fedc1c3424dc4551a2b736c7db96ecd64355ae642  near-stones-1c9132d.jpg
