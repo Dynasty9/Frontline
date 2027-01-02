@@ -99,6 +99,7 @@ var frag := HandGrenade.new()  # the grenade in his hand, as this computer recko
 var grenade_hands: GrenadeHands  # his hands on it (null in the browser's build)
 var _was_over := false
 var _frag_doubt := 0.0  # how long the host has said there's none (s)
+var thrown := BlastThrow.new()  # a blast throwing him off his feet
 var strike := ButtStroke.new()  # a blow with what he's carrying, as this computer reckons it
 var _over := -1.0  # how long he's been going over a wall with a hand on it (s; -1: he isn't)
 var _dry := false  # the trigger held on an empty magazine
@@ -157,6 +158,7 @@ func enter(soldier: Soldier) -> void:
 			h.change.sounded.connect(Sfx.own_works)
 	frag = HandGrenade.new()
 	strike = ButtStroke.new()
+	thrown = BlastThrow.new()
 	if GrenadeHands.has():
 		grenade_hands = GrenadeHands.make(s.team, worn)
 		grenade_hands.sounded.connect(Sfx.own_works)
@@ -625,10 +627,15 @@ func _feel(dt: float) -> void:
 	# his rifle, as this computer reckons it fires with the trigger held (the
 	# host fires the very rounds: these are the kick, the flash and the crack of
 	# them, at the instant he pulls it rather than when the host's word is back)
+	if thrown.run(dt, s.act == Soldier.Act.FLUNG and s.life == Soldier.Life.ALIVE):
+		Sfx.play("land", s.global_position, 0.0, 0.8)
+		Sfx.own_works("own_ground")
+	if thrown.busy():
+		strike.drop()
 	_grenade(dt, heard)
 	_strike(dt)
 	_climb_over(dt)
-	var loaded := _mag > 0 and float(t.reload) >= 1.0 and same and not frag.busy() and not strike.busy()
+	var loaded := _mag > 0 and float(t.reload) >= 1.0 and same and not frag.busy() and not strike.busy() and not thrown.busy()
 	_shot_t = maxf(_shot_t - dt, -dt)
 	if sprint > 0.0 and sprinting:
 		_shot_t = maxf(_shot_t, Gunplay.SPRINT_OUT)
@@ -677,7 +684,7 @@ func _feel(dt: float) -> void:
 			_swap(dt)
 			hands.visible = hands.visible or view_name() == EYES and not CommanderBody.in_air(s) and s.life == Soldier.Life.ALIVE
 		else:
-			hands.lowered = move_toward(hands.lowered, 1.0 if throwing else 0.0, dt * (8.0 if throwing else 4.0))
+			hands.lowered = move_toward(hands.lowered, 1.0 if throwing or thrown.disarmed() else 0.0, dt * (8.0 if throwing or thrown.disarmed() else 4.0))
 			if throwing and hands.lowered >= 1.0 and grenade_hands != null:
 				hands.visible = false
 		hands.strike = strike.t
@@ -699,7 +706,7 @@ func _feel(dt: float) -> void:
 ## at it, it's put away again.
 func _grenade(dt: float, heard: Dictionary) -> void:
 	var down := pilot.controls.has(PilotInput.SMOKE) or _taps & PilotInput.SMOKE != 0
-	var may := float(heard.frags) >= 1.0 and not CommanderBody.in_air(s) and not _changing and s.life == Soldier.Life.ALIVE and s.gun_override.is_empty() and not strike.busy()
+	var may := float(heard.frags) >= 1.0 and not CommanderBody.in_air(s) and not _changing and s.life == Soldier.Life.ALIVE and s.gun_override.is_empty() and not strike.busy() and not thrown.busy()
 	if frag.asked(down, may):
 		_frag_doubt = 0.0
 	frag.run(dt, down)
@@ -711,7 +718,7 @@ func _grenade(dt: float, heard: Dictionary) -> void:
 ## A blow with the butt of his rifle, begun here as the key goes down. As it
 ## lands on a man his arms and his head feel it.
 func _strike(dt: float) -> void:
-	var may := not CommanderBody.in_air(s) and not _changing and not frag.busy() and s.life == Soldier.Life.ALIVE and not gun().is_empty()
+	var may := not CommanderBody.in_air(s) and not _changing and not frag.busy() and not thrown.busy() and s.life == Soldier.Life.ALIVE and not gun().is_empty()
 	if strike.asked(pilot.controls.has(PilotInput.MELEE) or _taps & PilotInput.MELEE != 0, may):
 		Sfx.own_works("own_swing")
 	if strike.run(dt):
@@ -895,6 +902,8 @@ func blast_near(p: Vector3, size: float) -> void:
 		var away := Defs.flat(eye - p).normalized()
 		var side := Defs.flat(aim_dir()).normalized().cross(Vector3.UP).dot(away)
 		_punch += Vector3(0.07 * k, side * 0.04 * k, side * 0.04 * k)
+		if not thrown.busy():
+			thrown.side = -1.0 if side < 0.0 else 1.0
 		# (a barrage's bursts mustn't add up into a spin: he's knocked, not rolled over)
 		_punch = Vector3(clampf(_punch.x, -0.12, 0.12), clampf(_punch.y, -0.08, 0.08), clampf(_punch.z, -0.06, 0.06))
 	shock = minf(1.0, maxf(shock, k))
@@ -1005,13 +1014,14 @@ func _place(_dt: float) -> void:
 		# his head rising and falling with his stride (barely, aimed)
 		var right := Defs.flat(aim).normalized().cross(Vector3.UP)
 		var bob := stride * (1.0 - ads * 0.8)
-		eye += Vector3.DOWN * _knees + Vector3.UP * (sin(step * 2.0) * 0.028 * bob) + right * (sin(step) * 0.018 * bob)
+		eye += Vector3.DOWN * (_knees + minf(thrown.sunk(), maxf(eye_h - BlastThrow.LOWEST, 0.0))) + Vector3.UP * (sin(step * 2.0) * 0.028 * bob) + right * (sin(step) * 0.018 * bob)
 	if not inside:
 		eye.y = maxf(eye.y, world.ground_y(eye) + 0.25)
 	var basis := Basis.looking_at(aim, Vector3.UP)
 	if inside:
-		basis = basis * Basis(Vector3.BACK, sin(step) * 0.006 * stride * (1.0 - ads)) * Basis.from_euler(_punch + Vector3(-_knees * 0.45, 0.0, WallHand.tip(_over)))
+		basis = basis * Basis(Vector3.BACK, sin(step) * 0.006 * stride * (1.0 - ads)) * Basis.from_euler(_punch + thrown.tipped() * (1.0 if Settings.get_v("shake") else 0.25) + Vector3(-_knees * 0.45, 0.0, WallHand.tip(_over)))
 	cam.global_transform = Transform3D(basis, eye)
+	Sfx.ear = Vector3.INF  # (by his own ears, not from the ground the commander last looked at)
 	cam.fov = fov
 	cam.near = CommanderHands.NEAR if inside else 0.1
 	s.hide_model = inside
