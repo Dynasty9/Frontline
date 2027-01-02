@@ -822,8 +822,35 @@ static func _ground_cuts(code: String) -> String:
 	return "\n".join(lines)
 
 
-static func road_source() -> String:
-	return Mats.code(MapDims.shader(ROAD_SHADER.replace("// STREET_SURFACE", Mats.ASPHALT_SHADER).replace("// RAIN_DROPS", Mats.RAIN_DROPS + WetLights.GLSL + WetLights.MIRROR_GLSL)))
+static func road_source(wet := true) -> String:
+	var src: String = ROAD_SHADER
+	if not wet:
+		src = src.replace("ALPHA = paved;", "").replace("if (paved <= 0.001) {", "if (paved <= 0.5) {")
+	return Mats.code(MapDims.shader(src.replace("// STREET_SURFACE", Mats.ASPHALT_SHADER).replace("// RAIN_DROPS", Mats.RAIN_DROPS + WetLights.GLSL + (WetLights.MIRROR_GLSL if wet else NO_MIRROR))))
+
+
+## WetLights.MIRROR_GLSL for a dry road, which mirrors nothing.
+const NO_MIRROR := """
+vec4 wet_mirror(vec3 vp, vec3 vn, mat4 proj, mat4 inv_proj, float wm_rough, float wm_wet) {
+	return vec4(0.0);
+}
+"""
+var _road_shaders: Array[Shader] = [null, null]  # the town's roads dry and wet, each made when first wanted
+
+
+## Draws the town's roads for how wet they are. A wet road mirrors the street,
+## so it reads the picture drawn so far, and the engine draws whatever does
+## that after everything solid: over ground already lit under it, and blended.
+## That's 1.0 to 1.3 ms a frame in a town at Cinematic (1728x1080 on the Mac)
+## that a dry road needn't pay: it's solid, and hides the ground under it.
+## (The browser mirrors nothing and keeps the one road; FL_ROAD_WET=1 keeps the
+## wet one everywhere, to compare.)
+func _pick_road(wet: float) -> void:
+	var i := 1 if wet > 0.0 or Vfx.gl or OS.has_environment("FL_ROAD_WET") else 0
+	if _road_shaders[i] == null:
+		_road_shaders[i] = CloudShadow.make(road_source(i == 1), CloudShadow.PROBES)
+	if road_mat.shader != _road_shaders[i]:
+		road_mat.shader = _road_shaders[i]
 
 
 ## The battlefield's chunks of ground, each drawn on the grid its nearest
@@ -1043,7 +1070,7 @@ func _build_ground(staged := false) -> void:
 	if staged:
 		await world._view_breath("ground: trenches")
 	road_mat = ShaderMaterial.new()
-	road_mat.shader = CloudShadow.make(road_source(), CloudShadow.PROBES)
+	_pick_road(1.0 if soaked() else 0.0)
 	road_mat.set_shader_parameter("detail_tex", detail_tex)
 	road_mat.set_shader_parameter("paving_noise", Pictures.of("res://assets/town/aerial_asphalt_01_color.jpg"))
 	road_mat.set_shader_parameter("street_detail", Pictures.of("res://assets/town/road_damaged_clean_color.jpg"))
@@ -1898,6 +1925,7 @@ func _set_wet(v: float) -> void:
 	if ground_mat:
 		ground_mat.set_shader_parameter("wet", v)
 	if road_mat:
+		_pick_road(v)
 		Mats.set_shared(road_mat, &"wet", v)
 	Mats.set_street_wet(v)
 
