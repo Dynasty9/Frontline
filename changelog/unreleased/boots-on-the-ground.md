@@ -6,7 +6,7 @@ kind = "new"
 [[videos]]
 file = "landing.webm"
 poster = "landing.jpg"
-caption = "The canopy cracks open, a steered descent, and the M4's charging handle hauled back on the ground."
+caption = "Both toggles hauled down for the landing, the M4 charged, and the canopy settling in the grass behind him."
 +++
 
 - **Steer with your hands.** Push left and your left fist hauls its toggle down. Both come down as the ground comes up.

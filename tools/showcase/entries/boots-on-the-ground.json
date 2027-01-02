@@ -1,0 +1,25 @@
+{
+  "entry": "changelog/unreleased/boots-on-the-ground.md",
+  "summary": "Both toggles hauled down, boots on the ground, the M4 charged, and the canopy coming down in the grass.",
+  "medium": "motion",
+  "stage": "scenario towers, a parachute drop",
+  "rationale": "Landing is a run of movements one into the next, so it needs a clip.",
+  "source_ref": "dines/project-thread-0w0h3t-stride at 65f8df07c, which holds this branch",
+  "sources": [
+    {
+      "file": "changelog/unreleased/boots-on-the-ground/landing.webm",
+      "sha256": "99fe461d4436fc5310ef04889f77a021f31ee70af17d85c0054979e1693b2287"
+    },
+    {
+      "file": "changelog/unreleased/boots-on-the-ground/landing.jpg",
+      "sha256": "dc60620549d452aaa5485170d55b76ad83b702db43be2ada8be48cfe299f94fd"
+    }
+  ],
+  "output": null,
+  "rendered_on": "Apple M4 Pro, Forward+, Cinematic",
+  "capture": {
+    "renderer": "Godot 4.8 Forward+ (Metal), Cinematic preset, 1600x900 at 60 fps",
+    "command": "python3 tools/launch.py film --timeout 1800 --engine=--write-movie --engine=build/fp/silk7.avi --engine=--fixed-fps --engine=60 -- --scenario=towers --seed=1 --play --drop=20,50 --nohud --pilot-view=Eyes \"--pilot-track=at:0,aim:0/at:15.4,aim:0,pitch:0/at:16.6,aim:-1.95,pitch:-0.25/at:22,aim:-1.95,pitch:-0.25\" --quit-after=25",
+    "clip": "seconds 14.9 to 20.0"
+  }
+}
