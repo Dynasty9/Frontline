@@ -48,6 +48,24 @@ class Videos(unittest.TestCase):
             self.assertIn("/v9.9.9/fire/clip.webm)", text)
             self.assertNotIn("/unreleased/", text)
 
+    def test_a_new_entry_may_not_take_a_released_ones_name(self):
+        self.assertEqual(changelog.check(None, False), 0)
+        released = changelog.LOG / "v0.1.2"
+        released.mkdir()
+        (released / "release.toml").write_text('version = "0.1.2"\nname = "Fire"\ndate = "2026-01-01"\n', encoding="utf-8")
+        (released / "fire.md").write_text(self.header + "+++\nDetails.\n", encoding="utf-8")
+        with patch("sys.stderr") as err:
+            self.assertEqual(changelog.check(None, False), 1)
+        said = "".join(str(c.args[0]) for c in err.write.call_args_list if c.args)
+        self.assertIn("already has that name", said)
+        # two released entries of one name were let through before, and stay
+        self.entry.unlink()
+        again = changelog.LOG / "v0.1.3"
+        again.mkdir()
+        (again / "release.toml").write_text('version = "0.1.3"\nname = "Fire"\ndate = "2026-01-02"\n', encoding="utf-8")
+        (again / "fire.md").write_text(self.header + "+++\nDetails.\n", encoding="utf-8")
+        self.assertEqual(changelog.check(None, False), 0)
+
     def test_released_mp4_and_gif_clips_keep_their_direct_links(self):
         # clips filed before new ones had to be WebM still publish, each with a direct link to its file
         for minor, extension in enumerate(["mp4", "gif"]):

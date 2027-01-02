@@ -509,6 +509,11 @@ def check(base: str | None, require: bool) -> int:
                 read_entry(p)
             except EntryError as e:
                 problems.append(str(e))
+            # (an entry's presentation record follows it into its release by
+            # name: two of one name and it can't tell which is its own)
+            used = [rel(q) for q in LOG.glob(f"v*/{p.name}")] if d == UNRELEASED else []
+            if used:
+                problems.append(f"{rel(p)}: {used[0]} already has that name. Give this entry another (its folder and tools/showcase/entries record too)")
     if require and base:
         changed = subprocess.run(["git", "diff", "--name-only", f"{base}...HEAD"], cwd=ROOT, capture_output=True, text=True).stdout.split()
         game = [f for f in changed if GAME.match(f)]
