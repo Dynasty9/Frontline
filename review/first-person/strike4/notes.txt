@@ -1,0 +1,12 @@
+Rifle butt, commit 1c9132d1c, Cinematic, 1600x900. strike.webm is seconds 21 to 30: two blows at a soldier about 1.5 m away, then one at the air. blow-every-frame starts at 22.10 s, late-dust is every 3rd frame from 22.30 s. Loudness (RMS over 25 ms): swing 2013, blow 3759 at 22.20 s, second thud 5857 at 22.42 s; second blow 2036, 3809, 6967; at the air 2059 and nothing after.
+
+[strike4]
+python3 tools/launch.py film --timeout 1800 --engine=--write-movie --engine=build/fp/strike4.avi --engine=--fixed-fps --engine=60 -- --scenario=lineup --seed=3 --play --team=1 --drop=1.25,5.5 --nohud --pilot-view=Eyes "--pilot-track=at:0,aim:0/at:22,aim:0,melee:1/at:22.3,aim:0/at:25,aim:0,melee:1/at:25.3,aim:0/at:26.5,aim:0/at:27.5,aim:3.14/at:28.5,aim:3.14,melee:1/at:28.8,aim:3.14/at:60,aim:3.14" --quit-after=31
+
+sha256
+ac06afe0d2a74ec82ba8dbe4adb6e5fe12251d2b5b9c67cf49c00d32a64d04d3  air-sheet.jpg
+b1f712dffeda5732c5d1443c1ea0ccdcc1ba8222dcfcdf580fd03d18681f36b0  blow-every-frame.jpg
+c30fa064686b89b856857919c1f44c7093827c5797bdde300b2911aa4c667aa5  blow.jpg
+adb00165ffacbb88847b7405e9d2c3450e8ff2a43148a2628a937caafe6eabdc  late-dust.jpg
+8aeb2bce5c650fd2a6d257858ce9c4cbd2ce4ae61c5c77e1319944791df0a71b  man-after.jpg
+6a4e0a243d204cceefae566fc75b9b3c8772c8d86bd5a6398a20b459673d44f8  strike.webm
