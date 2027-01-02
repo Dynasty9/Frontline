@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/towns-share-their-corners.md",
+  "summary": "Merged scenery blocks are indexed: identical corners within a piece are shared by its triangles, for the picture and the shadows.",
+  "medium": "text",
+  "stage": "text",
+  "rationale": "A speed-up with no change to the picture: the same triangles are drawn. The before and after frame times are in the pull request.",
+  "source_ref": "HEAD",
+  "sources": [],
+  "output": null
+}

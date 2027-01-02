@@ -95,10 +95,11 @@ class BatchJob:
 class BatchMeshes:
 	var arrays: Array[Array] = []  # a mesh's surface each
 	var lods: Array[Array] = []  # each one's lod list (MergeLods.LOD_LADDER), [] for none
+	var shared: Array[PackedInt32Array] = []  # each one's corners, the first like each (CornerWeld), or none
 	var iota := PackedInt32Array()  # (MergeLods.iota_table as it was: the main thread may grow it meanwhile)
 	var made: Array[ArrayMesh] = []
 	var task := -1
-	## Each shadow proxy's casters, [vertices, normals, lod list] each, joined
+	## Each shadow proxy's casters, [vertices, normals, lod list, shared corners] each, joined
 	## into its surface (the slots from `first_shadow` on) here on the worker:
 	## copying a town block's few hundred thousand corners was 3 to 7 ms of the
 	## frame that began the block's meshes.
@@ -109,7 +110,13 @@ class BatchMeshes:
 		_join_shadows()
 		for i in arrays.size():
 			var surface := arrays[i]
-			var levels := MergeLods.lod_surface(surface, lods[i], (surface[Mesh.ARRAY_VERTEX] as PackedVector3Array).size(), iota)
+			var count := (surface[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
+			var same := shared[i]
+			if same.size() != count:
+				same = iota
+			var levels := MergeLods.lod_surface(surface, lods[i], count, same)
+			if shared[i].size() == count:
+				surface[Mesh.ARRAY_INDEX] = same
 			made[i].add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, surface, [], levels, Mesh.ARRAY_FLAG_USE_DYNAMIC_UPDATE)
 
 	## Each shadow proxy's casters' triangles one after another, with their
@@ -120,8 +127,12 @@ class BatchMeshes:
 			var v := PackedVector3Array()
 			var n := PackedVector3Array()
 			var lod: Array = []
+			var same := PackedInt32Array()
 			for part: Array in shadow_parts[k]:
 				var at: int = v.size()
+				var own: PackedInt32Array = part[3]
+				for corner: int in own:
+					same.append(at + corner)
 				var parts: Array = part[2]
 				for p: Array in parts:
 					var start: int = p[0]
@@ -133,6 +144,7 @@ class BatchMeshes:
 				n.append_array(pn)
 			arrays[first_shadow + k] = MeshArrays.surface(v, n)
 			lods[first_shadow + k] = lod
+			shared[first_shadow + k] = same
 
 
 ## Meshes begun for blocks since given up: their workers are still seen out.
@@ -1090,6 +1102,7 @@ func _begin_meshes(job: BatchJob, now: bool) -> BatchMeshes:
 		# (a copy of the list: a piece joining the block adds to the group's own)
 		var lod: Array = (group.get("lod", []) as Array).duplicate()
 		making.lods.append(lod)
+		making.shared.append(group.same)
 		lod_of[key] = lod
 		MergeLods.grow_iota((group.v as PackedVector3Array).size())
 	# (a shadow proxy: its casters' triangles one after another, with their
@@ -1105,13 +1118,14 @@ func _begin_meshes(job: BatchJob, now: bool) -> BatchMeshes:
 			starts[key] = corners
 			# (the arrays as they are now: a later write to the group's own
 			# copies them first, so the worker's stay as they were)
-			parts.append([job.groups[key].v, job.groups[key].n, lod_of.get(key, [])])
+			parts.append([job.groups[key].v, job.groups[key].n, lod_of.get(key, []), job.groups[key].same_place])
 			corners += (job.groups[key].v as PackedVector3Array).size()
 		making.shadow_parts.append(parts)
 		MergeLods.grow_iota(corners)
 		job.shadow_starts.append(starts)
 		making.arrays.append([])
 		making.lods.append([])
+		making.shared.append(PackedInt32Array())
 	making.made.resize(making.arrays.size())
 	# (the meshes made here and only filled on the worker: a new mesh takes a
 	# slot in the renderer's list of meshes, which on the dummy renderer the
@@ -1190,17 +1204,39 @@ func _take_triangles(job: BatchJob, st: Variant) -> void:
 		var count := (own[material_key].v as PackedVector3Array).size()
 		var key: Variant = _mesh_key(job, material_key, count)
 		ranges.append([key, (groups[key].v as PackedVector3Array).size() if groups.has(key) else 0, count])
+		_share_corners(own[material_key], ranges[-1][1])
 		if not groups.has(key):
 			groups[key] = own[material_key]
 		else:
 			# (its lighter versions, where its corners now start)
 			MergeLods.add_lod(groups[key], own[material_key].get("lod", []), (groups[key].v as PackedVector3Array).size(), 1.0)
-			for attribute: String in ["v", "n", "c", "uv"]:
+			for attribute: String in TAKEN:
 				groups[key][attribute].append_array(own[material_key][attribute])
 	job.meshes.append_array(parts)
 	job.members[st.eid] = {"cell": job.cell, "meshes": parts, "ranges": ranges}
 	job.structs[st.eid] = st
 	job.models[st.eid] = st.model
+
+
+## FL_NO_SHARED_CORNERS=1: every triangle with three corners of its own, to compare.
+static var share_corners := not OS.has_environment("FL_NO_SHARED_CORNERS")
+## What a block's mesh gathers from each of its pieces.
+const TAKEN: Array[String] = ["v", "n", "c", "uv", "same", "same_place"]
+
+
+## A piece's triangles told which corners they share (CornerWeld), for its
+## mesh's index, where `at` is its first in the block's: "same" for the
+## picture, "same_place" for its shadow, which is only its places. Done a piece
+## at a time as it's taken, so no piece uses a corner of its neighbour's, which
+## is blanked when that one leaves the block (unbatch).
+static func _share_corners(group: Dictionary, at: int) -> void:
+	if not share_corners:
+		group["same"] = PackedInt32Array()
+		group["same_place"] = PackedInt32Array()
+		return
+	var none := PackedVector2Array()
+	group["same"] = CornerWeld.weld(group.v, group.n, group.c, group.uv, at)
+	group["same_place"] = CornerWeld.weld(group.v, PackedVector3Array(), PackedColorArray(), none, at)
 
 
 ## Which of a material's meshes a piece's `count` triangles' corners go into:
