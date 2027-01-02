@@ -95,6 +95,7 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
+  actions: read  # (the Mac's shaders, from another workflow's run)
   contents: write
   pull-requests: write
 
@@ -301,6 +302,22 @@ jobs:
           sudo apt-get install -y -qq mesa-vulkan-drivers xvfb > /dev/null
           python3 tools/shader_book.py --godot ~/godot/godot || echo "::warning::not every battle gave its shaders"
           ~/godot/godot --headless --path . --import > import-book.log 2>&1 || { tail -50 import-book.log; exit 1; }
+
+      # Made on a Mac once a day (mac-shader-bake.yml), and no release waits for
+      # them: without them a Mac's first battle after the update loads slowly.
+      - name: Fetch the Mac's compiled shaders
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          run=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow mac-shader-bake.yml --branch main --status success --limit 1 --json databaseId,createdAt -q '.[0] | "\(.databaseId) \(.createdAt)"' || true)
+          if [ -n "${run%% *}" ] && [ "${run%% *}" != null ] \
+              && gh run download "${run%% *}" --repo "$GITHUB_REPOSITORY" --name mac-shaders --dir assets/compiled_shaders \
+              && test -s assets/compiled_shaders/metal.shaders; then
+            echo "the Mac's shaders, compiled ${run#* }: $(stat -c %s assets/compiled_shaders/metal.shaders) bytes"
+          else
+            rm -rf assets/compiled_shaders
+            echo "::warning::no compiled shaders for the Mac: its first battle after this update will load slowly"
+          fi
 
       # The Mac app is a folder (Frontline.app), which Godot zips itself so the
       # program inside keeps its executable bit. Its signature is ad-hoc: enough

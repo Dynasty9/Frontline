@@ -1,13 +1,18 @@
-# A trial, run by hand or by a pull request that changes this file: the Mac app
-# exported on a Mac, with its shaders compiled (Godot's shader baker). The
-# release exports it on Linux, where Metal's compiler doesn't run, so a Mac
-# player's first start after an update compiles every shader itself. Compiled,
-# they are packed together (tools/shader_archive.py) into an app exported as the
-# release's is. Publishes nothing.
-name: Mac shader bake trial
+# Compiles the game's shaders for the Mac. The release exports the Mac app on
+# Linux, where Metal's compiler doesn't run, so a Mac player's first start after
+# an update would compile every shader itself. Here they are compiled on a Mac
+# (Godot's shader baker), once a day from main, and packed together
+# (tools/shader_archive.py) into the artifact mac-shaders. Release takes the
+# newest one: it takes over an hour to make, and needs a kind of runner GitHub
+# often has none of, so no release waits for it. One that's a few days old still
+# has every shader that hasn't changed since. A pull request that changes any of
+# this also gets an app with them in, to try. Publishes nothing.
+name: Mac shaders
 
 on:
   workflow_dispatch:
+  schedule:
+    - cron: "17 1 * * *"  # (well before the daily release)
   pull_request:
     paths:
       - .github/workflows/mac-shader-bake.yml
@@ -123,14 +128,25 @@ jobs:
           if grep -E "SHADER ERROR|Shader compilation failed" baked.log; then exit 1; fi
           if grep -i "limited to SPIR-V" baked.log; then exit 1; fi
 
-      # (the app itself is exported as a release is, on macOS 13 too, where it
-      # leaves the archive alone and compiles its own)
-      - name: Export the app with them packed together
+      - name: Pack them together
         run: |
           python3 -m venv "$RUNNER_TEMP/venv"
           "$RUNNER_TEMP/venv/bin/pip" install -q zstandard==0.26.0
           time "$RUNNER_TEMP/venv/bin/python" tools/shader_archive.py build/baked.pck assets/compiled_shaders/metal.shaders
           "$RUNNER_TEMP/venv/bin/python" tools/shader_archive.py --check "$GODOT" build/baked.pck assets/compiled_shaders/metal.shaders
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: mac-shaders
+          path: assets/compiled_shaders/metal.shaders
+          retention-days: 30
+          compression-level: 0
+
+      # (as a release exports it, for macOS 13 too, where it leaves the archive
+      # alone and compiles its own)
+      - name: Export an app with them in
+        if: github.event_name != 'schedule'
+        run: |
           git checkout export_presets.cfg
           sed -i '' 's/^application\/bundle_identifier="io.github.dynasty9.frontline"$/application\/bundle_identifier="io.github.dynasty9.frontline.trial"/' export_presets.cfg
           grep -qx 'application/bundle_identifier="io.github.dynasty9.frontline.trial"' export_presets.cfg
@@ -144,7 +160,6 @@ jobs:
           name: mac-shader-bake
           path: |
             build/*.zip
-            assets/compiled_shaders/metal.shaders
             *.log
           retention-days: 7
           compression-level: 0
