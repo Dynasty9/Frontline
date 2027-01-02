@@ -130,7 +130,7 @@ void vertex() {
 }
 void fragment() {
 	ALBEDO = COLOR.rgb;
-	METALLIC = 0.9;
+	METALLIC = 0.9 * COLOR.a;  // (a shotgun shell's hull is plastic)
 	ROUGHNESS = 0.36;
 	float drawn_out = length(smear) / size.x;
 	float ends = 1.0 - along * along;
@@ -168,6 +168,7 @@ var _puff_i := 0
 var _case_at: Array[Vector3] = []
 var _case_v: Array[Vector3] = []
 var _case_t: Array[float] = []
+var _case_spin: Array[float] = []
 var _case_i := 0
 
 
@@ -198,6 +199,7 @@ func build(rig: Node3D, outline: Array) -> void:
 		_case_at.append(Vector3.ZERO)
 		_case_v.append(Vector3.ZERO)
 		_case_t.append(0.0)
+		_case_spin.append(0.0)
 
 
 static func _shader(code: String) -> Shader:
@@ -230,9 +232,8 @@ static func _loose(under: Node3D, mesh: Mesh, m: Material) -> MeshInstance3D:
 
 ## A round has gone. `aim`: how far up to his eye the rifle is (all of it is
 ## less there: it mustn't hide what he's shooting at). `eye`: where his eye is
-## in the world; `rifle`: the rifle in its frame at full size; `port`: where on
-## the rifle its cases come out.
-func fired(aim: float, eye: Transform3D, rifle: Transform3D, port: Vector3) -> void:
+## in the world; `rifle`: the rifle in its frame at full size.
+func fired(aim: float, eye: Transform3D, rifle: Transform3D) -> void:
 	_rounds += 1
 	_aim = aim
 	_age = 0.0
@@ -254,12 +255,26 @@ func fired(aim: float, eye: Transform3D, rifle: Transform3D, port: Vector3) -> v
 	var at := world * position
 	_smoke(at + ahead * 0.06, going + ahead * (7.0 + 2.0 * off) + up * 0.5, PUFF_LIFE, 0.07, 0.5, thick)
 	_smoke(at, going + (side * (1.6 if _rounds & 1 == 0 else -1.6) + up * (0.7 + 0.5 * off) + ahead * 0.8), PUFF_LIFE * 0.8, 0.05, 0.34, thick * 0.8)
-	# the case: hard out to the right and a little up and back, tumbling
+
+
+## The empty case, out of the rifle's `port`: hard out to the right and a little
+## up and back, tumbling. `hard`: how hard it's thrown, of a rifle's (a pump's
+## goes as his arm throws it).
+func throw_case(eye: Transform3D, rifle: Transform3D, port: Vector3, hard := 1.0) -> void:
+	var world := eye * rifle
+	var ahead := -world.basis.z.normalized()
+	var side := world.basis.x.normalized()
+	var up := world.basis.y.normalized()
+	var off := sin(float(_rounds) * 2.4)
 	_case_i = (_case_i + 1) % CASES
 	_case_at[_case_i] = world * port
-	_case_v[_case_i] = going + side * (3.7 + 0.5 * off) + up * (1.7 + 0.4 * cos(float(_rounds) * 1.9)) - ahead * (0.35 + 0.35 * off)
+	_case_v[_case_i] = going + (side * (3.7 + 0.5 * off) + up * (1.7 + 0.4 * cos(float(_rounds) * 1.9))) * hard - ahead * (0.35 + 0.35 * off)
+	if hard < 1.0:
+		# (a fat shell this close to his eye is a red blur: at the sights it's thrown on ahead, where he can see it)
+		_case_v[_case_i] += (ahead * 2.6 + side * 0.5) * _aim
+	_case_spin[_case_i] = (34.0 + _case_i * 2.3) * hard * hard
 	_case_t[_case_i] = CASE_LIFE
-	(cases[_case_i].material_override as ShaderMaterial).set_shader_parameter(&"focus", lerpf(1.0, 0.42, aim))
+	(cases[_case_i].material_override as ShaderMaterial).set_shader_parameter(&"focus", lerpf(1.0, 0.42 if hard >= 1.0 else 0.85, _aim))
 	cases[_case_i].position = rifle * port
 	cases[_case_i].basis = rifle.basis.orthonormalized() * Basis(Vector3.RIGHT, PI * 0.5)
 
@@ -312,7 +327,7 @@ func step(dt: float, eye: Transform3D, rifle: Transform3D) -> void:
 		_case_v[i].y -= 9.8 * dt
 		_case_at[i] += _case_v[i] * dt
 		cases[i].position = back * _case_at[i]
-		cases[i].rotate(Vector3(0.35, 0.8, 0.45).normalized(), (34.0 + i * 2.3) * dt)
+		cases[i].rotate(Vector3(0.35, 0.8, 0.45).normalized(), _case_spin[i] * dt)
 		(cases[i].material_override as ShaderMaterial).set_shader_parameter(&"smear", (_case_v[i] - going) * SHUTTER * scale_drawn)
 
 

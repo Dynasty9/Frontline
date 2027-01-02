@@ -396,7 +396,7 @@ func _bodies_tick() -> void:
 
 ## What a commander's player can't see from where he sits: his rounds, his
 ## grenades, how far through a reload he is, how whole he is.
-const BODY_TELE := ["hp", "mag", "reserve", "frags", "reload", "hits", "kills", "hurt_x", "hurt_z", "heads"]
+const BODY_TELE := ["hp", "mag", "reserve", "frags", "reload", "hits", "kills", "hurt_x", "hurt_z", "heads", "load"]
 
 func _kit(s: Soldier) -> PackedFloat32Array:
 	var w := s.cur_weapon()
@@ -407,6 +407,9 @@ func _kit(s: Soldier) -> PackedFloat32Array:
 	t[2] = s.reserve
 	t[3] = s.frags
 	t[4] = 1.0 - clampf(s.reload_t / maxf(float(w.get("reload", 2.0)), 0.01), 0.0, 1.0) if s.reload_t > 0.0 else 1.0
+	if s.load_step != ShellLoad.Step.NONE:
+		t[4] = clampf(1.0 - s.reload_t / float(ShellLoad.TIME[s.load_step]), 0.0, 0.99)
+	t[10] = s.load_step
 	# (counts: his player's glass marks each new one; the way the last round
 	# that hit him came, for the arrow at the edge of it)
 	t[5] = s.ctl_hits

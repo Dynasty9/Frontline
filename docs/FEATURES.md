@@ -3716,7 +3716,8 @@ paratroopers', `paradrop.gd`).
   him down again.
 - **The barracks.** From the map, Shift+M (or "Your soldier" on a Barracks' orders, or Drop in in Trench Assault)
   opens `BarracksScreen`: his rifle on a bench in a hut (`BarracksRoom`, a small world of its own; the battle goes on
-  but isn't drawn meanwhile) with himself beside it. Seven slots (`Loadout.SLOTS`): sight, muzzle, grip, magazine,
+  but isn't drawn meanwhile) with himself beside it. Eight slots (`Loadout.SLOTS`): his weapon (his side's rifle or
+  a pump shotgun; what the next slots offer goes with it), sight, muzzle, grip, magazine,
   light or laser, armour, pouches, each with two to four choices, the first what he's issued. The M4 takes a
   holographic sight, a micro red dot, a 4x scope or its own irons; the AKM its irons, a red dot with a chevron or
   a 4x scope; both a suppressor or a muzzle brake, a vertical or angled grip, magazines of 20, 30 or 40, a torch or a
@@ -3729,6 +3730,16 @@ paratroopers', `paradrop.gd`).
   (`Loadout.clean`) and works out the same weapon from it as the player's computer does (`Loadout.weapon`), so what's
   drawn, heard and hit agree. The attachments are modelled as the rifles are (`tools/weapons/m4_kit.py`,
   `akm_kit.py`) and hung on them by `ViewmodelRifle`; his hands move to the grip or the magazine he took.
+- **The shotgun.** `Defs.WEAPONS.shotgun`, only ever in a player's own hands. One shell is nine pellets
+  (`CommanderBody._charge`), each with its own way inside the pattern and a ninth of the harm: a man across a room goes
+  down to one shot, and past 30 m little of it finds him. A choke draws the pattern in to 0.62; slugs are one ball that
+  carries to 80 m. After every shot he hauls the pump back, the empty flies, and he slams it home (`PumpGun`, 0.5 s of the
+  0.82 s between shots). It's loaded a shell at a time (`ShellLoad`): empty, the first is dropped in at the open port and the
+  pump slammed on it (1.3 s); then the gun is rolled over and shells are thumbed up the tube, 0.64 s each, till it holds eight.
+  Fire or sprint while he's at it and he stops after that shell. The host works the steps and the player's own hands go through
+  the same ones, so the count on his glass goes up as each shell goes in. The model is `tools/weapons/shotgun.py`; everybody else sees a lighter one
+  (`pack_carried.gd`: 1,200 triangles, then 198 and 94 further off). Its sounds are laid together from the game's own
+  (`tools/weapons/shotgun_sounds.py`).
 - **The drop.** He walks out of the door of his own nearest finished Barracks (`Pilot.walk_out`), or drops by parachute over the ground that was under the cursor: anywhere on land,
   the enemy's ground included, but not off the map or into deep water. He comes down as the paratroopers do
   (`Paradrop.fall`, the same canopy over him): out at their 75 m, a second of free fall, then down at about 5 m/s
