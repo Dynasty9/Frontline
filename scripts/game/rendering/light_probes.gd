@@ -1326,6 +1326,40 @@ static func _ensure_globals() -> void:
 	white.fill(Color.WHITE)
 	RenderingServer.global_shader_parameter_add(&"probe_occ", RenderingServer.GLOBAL_VAR_TYPE_SAMPLER2D, ImageTexture.create_from_image(white))
 	RenderingServer.global_shader_parameter_add(&"probe_occ_rect", RenderingServer.GLOBAL_VAR_TYPE_VEC4, Vector4(0, 0, 0, 0))
+	for n: StringName in ROOM_GLOBALS:
+		RenderingServer.global_shader_parameter_add(n, RenderingServer.GLOBAL_VAR_TYPE_VEC4, Vector4.ZERO)
+
+
+const ROOM_GLOBALS: Array[StringName] = [&"probe_room_a", &"probe_room_a_at", &"probe_room_b", &"probe_room_b_at"]
+const ROOMS_NEAR := 12.0  # a house this near a man in person has its rooms lit from inside alone (m)
+static var _rooms_set: Array[Vector4] = [Vector4.ZERO, Vector4.ZERO, Vector4.ZERO, Vector4.ZERO]
+
+
+## The rooms round `at`, for pixel.gdshaderinc's probe_indoors: the two nearest
+## houses under a roof (a house and its wing), or none when nobody is there in
+## person: from above, the roofs off, the cubes' steps are too small to see.
+static func light_rooms(w: World, at: Vector3, person: bool) -> void:
+	var near: Array = []
+	if person:
+		for st: Structure in w.structures_near(at, ROOMS_NEAR):
+			if st.skind == StructureKind.ROOF:
+				var q := Basis(Vector3.UP, st.yaw).inverse() * (at - st.position)
+				near.append([Vector2(maxf(absf(q.x) - st.size.x * 0.5, 0.0), maxf(absf(q.z) - st.size.z * 0.5, 0.0)).length(), st.eid, room_of(st)])
+	near.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0] or (a[0] == b[0] and a[1] < b[1]))
+	for i in 2:
+		var room: Array = near[i][2] if i < near.size() else [Vector4.ZERO, Vector4.ZERO]
+		for j in 2:
+			var v: Vector4 = room[j]
+			if _rooms_set[i * 2 + j] != v:
+				_rooms_set[i * 2 + j] = v
+				_ensure_globals()
+				RenderingServer.global_shader_parameter_set(ROOM_GLOBALS[i * 2 + j], v)
+
+
+## The room under a house's roof, as the shader has it.
+static func room_of(roof: Structure) -> Array:
+	return [Vector4(roof.position.x, roof.position.z, roof.size.x * 0.5, roof.size.z * 0.5),
+		Vector4(cos(roof.yaw), sin(roof.yaw), roof.position.y, roof.position.y + roof.size.y)]
 
 
 ## The skinned soldiers' imported StandardMaterial3D (SkinnedRifleman), as a

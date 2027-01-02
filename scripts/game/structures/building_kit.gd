@@ -415,6 +415,29 @@ static func lathe(key: String, profile: PackedVector2Array, segs := 16) -> Array
 	return m
 
 
+## A sheet `w` wide and `h` tall facing +z, pressed into `flutes` rounded ribs
+## `deep` high running down it (a radiator's face): its crowns at z = 0 + deep.
+static func fluted(w: float, h: float, flutes: int, deep: float) -> ArrayMesh:
+	var v := PackedVector3Array()
+	var n := PackedVector3Array()
+	var steps := flutes * 4
+	for i in steps:
+		var x := [-w * 0.5 + w * i / steps, -w * 0.5 + w * (i + 1) / steps]
+		var z := []
+		var out := []
+		for e in 2:
+			var a := TAU * flutes * float(i + e) / steps
+			z.append((0.5 - 0.5 * cos(a)) * deep)
+			out.append(Vector3(-deep * 0.5 * sin(a) * TAU * flutes / w, 0, 1).normalized())
+		var a0 := Vector3(x[0], -h * 0.5, z[0])
+		var a1 := Vector3(x[0], h * 0.5, z[0])
+		var b0 := Vector3(x[1], -h * 0.5, z[1])
+		var b1 := Vector3(x[1], h * 0.5, z[1])
+		_smooth_tri(v, n, [a0, a1, b1], [out[0], out[0], out[1]])
+		_smooth_tri(v, n, [a0, b1, b0], [out[0], out[1], out[1]])
+	return _commit(v, n)
+
+
 ## A triangle with a normal at each corner, wound the way Godot draws front
 ## faces (see _tri) by the way its corners' normals point.
 static func _smooth_tri(v: PackedVector3Array, n: PackedVector3Array, q: Array, qn: Array) -> void:
