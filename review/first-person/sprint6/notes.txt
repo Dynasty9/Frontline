@@ -1,0 +1,10 @@
+Sprint, slide, up, sights to the eye, one unbroken take, HUD on, commit 46ba6e5b0, Cinematic, 1600x900. sprint.webm is 7.9 s from second 18.6 of the take. sprint.jpg is 21 s, sights.jpg 25.5 s, sheet every 18th frame from 18.9 s.
+
+[sprint7]
+python3 tools/launch.py film --timeout 1800 --engine=--write-movie --engine=build/fp/sprint7.avi --engine=--fixed-fps --engine=60 -- --scenario=lineup --seed=3 --play --drop=0,20 --pilot-view=Eyes "--pilot-track=at:0,throttle:0,lift:0,aim:0/at:19,throttle:0,lift:0,aim:0.7/at:19.01,throttle:1,lift:1,aim:0.7/at:22,throttle:1,lift:1,aim:0.7/at:22.001,throttle:1,lift:-0.5,aim:0.7/at:23.2,throttle:1,lift:-0.5,aim:0.7/at:23.21,throttle:0,lift:0,aim:0.7/at:24,throttle:0,lift:0,aim:0.7/at:24.01,throttle:0,lift:0,aim:0.7,ads:1/at:60,throttle:0,lift:0,aim:0.7,ads:1" --quit-after=27.2
+
+sha256
+58a5a07138394a7f599320005b29a822ab756ac4cede31dff56dc7549de306cd  sheet.jpg
+8149e3b99f796f7292053b6c66be4032bf5e580066ac3c08513612b395abd6ac  sights.jpg
+872a4e2cfe5fd020a2475456d9b575c286cee4d1c6e2bab0d7b73ee03d61bef8  sprint.jpg
+6bb973ef7268b72547690cf884125d693722d842e8b553e087ffccf18fc13df8  sprint.webm
