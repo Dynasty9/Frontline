@@ -1,0 +1,12 @@
+Rifle butt, commit 65f8df07c, Cinematic, 1600x900. butt.webm is seconds 20.9 to 26.3, butt.jpg 22.217 s. blow-1-every-frame starts at 22.05 s, blow-2 is every 2nd frame from 25.05 s, dust-close every frame from 22.183 s, back-close every frame from 22.167 s. Thud peaks at 22.232 and 25.240 s (RMS over 8 ms); dust first visible at 22.25 s.
+
+[strike7]
+python3 tools/launch.py film --timeout 1800 --engine=--write-movie --engine=build/fp/strike7.avi --engine=--fixed-fps --engine=60 -- --scenario=lineup --seed=3 --play --team=1 --drop=1.25,5.5 --nohud --pilot-view=Eyes "--pilot-track=at:0,aim:0/at:22,aim:0,melee:1/at:22.3,aim:0/at:25,aim:0,melee:1/at:25.3,aim:0/at:26.5,aim:0/at:27.5,aim:3.14/at:28.5,aim:3.14,melee:1/at:28.8,aim:3.14/at:60,aim:3.14" --quit-after=31
+
+sha256
+9da879f7434c449b274b135f21553ea3637be387cd3195032fc3e518d306c7df  back-close.jpg
+2cbbbba362fefe99027a6d919c490355ec0d3bbb86e215c4df429e00dfe85965  blow-1-every-frame.jpg
+64ff1154db91c68f0e40be5aafca9bc55521af4ed268e68e864434b78f1cc1c9  blow-2.jpg
+214594e1be36bdb9a7eae98b6ff09fa63fa2566234641281920189ab9853d0b7  butt.jpg
+cb0e78723a5ac78ddd645ad772c2f53ad462ba2c072043bc37825018112788b6  butt.webm
+71de7e99fe6c948c209d8885f10f3adf03c73412ea3608f7ac032412d146b237  dust-close.jpg
