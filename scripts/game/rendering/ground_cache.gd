@@ -153,6 +153,8 @@ static func defines() -> String:
 
 ## The ground's source with `defs` put in after its render_mode.
 static func with_defines(src: String, defs: String) -> String:
+	if OS.get_environment("FL_GC_UNREAL").contains("read"):
+		defs += "#define GROUND_UNREAL_READ\n"
 	var at := src.find("render_mode ")
 	at = src.find("\n", at) + 1 if at >= 0 else src.find("\n", src.find("shader_type")) + 1
 	return src.substr(0, at) + defs + src.substr(at)
@@ -162,7 +164,7 @@ static func with_defines(src: String, defs: String) -> String:
 static func bake_source(src: String) -> String:
 	var at := src.find("render_mode ")
 	var eol := src.find("\n", at)
-	var out := src.substr(0, at) + "render_mode unshaded, cull_disabled, shadows_disabled;\n#define GROUND_BAKE\n" + src.substr(eol + 1)
+	var out := src.substr(0, at) + "render_mode unshaded, cull_disabled, shadows_disabled;\n#define GROUND_BAKE\n" + ("#define GROUND_UNREAL_BAKED\n" if OS.get_environment("FL_GC_UNREAL").contains("baked") else "") + src.substr(eol + 1)
 	# (measuring, FL_GC_STEEP: the steepest slope, rise over run, the cache keeps)
 	if OS.has_environment("FL_GC_STEEP"):
 		out = out.replace("const float GROUND_CACHE_STEEP = 9.0;", "const float GROUND_CACHE_STEEP = %s;" % float(OS.get_environment("FL_GC_STEEP")))
