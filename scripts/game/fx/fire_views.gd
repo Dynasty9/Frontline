@@ -95,7 +95,7 @@ func make_fire(ext: Vector3, smoke_kind := Vfx.SMOKE_WOOD, engine_grille := fals
 func _fire_flames(h: Node3D, ext: Vector3, smoke_kind: int, area: float, aabb: AABB, ground: bool) -> void:
 	var fuel := smoke_kind == Vfx.SMOKE_FUEL
 	if FilmedBlasts.wanted():
-		var film := FilmedFire.new()
+		var film := FilmedFire.new(vfx.noise_tex)
 		film.name = "Fire"
 		if not fuel:
 			film.clean()

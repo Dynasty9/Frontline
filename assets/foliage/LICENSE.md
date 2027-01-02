@@ -13,7 +13,8 @@ CC0 1.0 assets from [Poly Haven](https://polyhaven.com/license):
 - [Pine Sapling Small](https://polyhaven.com/a/pine_sapling_small), Rob Tuytel (photography) and Rico Cilliers (modeling).
 - [Shrub 02](https://polyhaven.com/a/shrub_02), Rico Cilliers.
 
-The branch cards are cropped colour/opacity scans. The distant fir atlas is
+The branch cards are cropped colour/opacity scans (the broadleaf one traced leaf
+by leaf, with more of its leaves behind: `tools/bake_broadleaf.py`). The distant fir atlas is
 four variants of source trees A, B and C, normalized to the same height and
 baked at five elevations from the horizon to directly overhead. Neutral lighting
 and self-shadowing preserve the shape of each crown. Runtime blends the two

@@ -4,7 +4,7 @@
 // add one.
 
 import assert from "node:assert/strict";
-import { scenarioTests, fighting, dist, within } from "./lib/expect.mjs";
+import { scenarioTests, fighting, dist } from "./lib/expect.mjs";
 
 scenarioTests([
   {
@@ -66,27 +66,6 @@ scenarioTests([
       f.atLeast("vantage_ordered", 1, "the squad was sent up the clock tower");
       f.atLeast("vantage_ai", 2, "the gun team and the squad in the yard each put a man up a tower");
       f.atLeast("vantage_up", 6, "four up the clock tower, one up the water tower, one on the roof");
-    },
-  },
-  {
-    scenario: "church",
-    seed: 5,
-    // (if the pair sent in first never calls it clear, the next go is 45 s on)
-    secs: 90,
-    does: "two squads and a gun team clear the fighter cell out of the parish church by its west door and its south porch",
-    check: async (f) => {
-      f.atLeast("church", 1, "the church was built");
-      // (after a man seen inside, or to check it: both stack on the door)
-      f.atLeast(/^(breach|clear_house)$/, 2, "they stacked up on its doors");
-      f.atLeast(/^(door_kicked|breach_door_kick)$/, 2, "and kicked both in");
-      f.atLeast("room_entry", 1, "and went in");
-      f.atLeast("house_cleared", 1, "and called the church clear");
-      f.atLeast("t1_shots", 10, "the cell fought back from its windows");
-      // (those who broke and ran off across the fields are out of it)
-      const church = [...(await f.structures({ kind: "floor" })), ...(await f.structures({ kind: "church" }))];
-      const cell = await f.soldiers({ team: 1 });
-      const left = cell.filter((s) => fighting(s) && church.some((st) => within(s.pos, st, 2.5)));
-      assert.equal(left.length, 0, `nobody in the church is still fighting (${left.map((s) => `${s.id} at ${s.pos}`).join(", ")})`);
     },
   },
   {

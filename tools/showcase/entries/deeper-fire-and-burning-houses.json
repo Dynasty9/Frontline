@@ -1,0 +1,25 @@
+{
+  "entry": "changelog/unreleased/deeper-fire-and-burning-houses.md",
+  "summary": "Flames have depth and no longer look like flat pictures, grass burns along one uneven line, and a burning house shows the room on fire behind its windows.",
+  "medium": "motion",
+  "stage": "Off-screen game render on the MacBook Pro: --scenario=fire --seed=3 at dusk, a hedge and dry grass burning beside a watchtower",
+  "rationale": "Fire has to be seen moving: one continuous take comes down from the whole blaze to the hedge, the creeping grass fire and the ash it leaves.",
+  "source_ref": "dines/project-thread-7zf1f8 at e338b03",
+  "sources": [
+    {
+      "file": "changelog/unreleased/deeper-fire-and-burning-houses/fire.webm",
+      "sha256": "b5f757bacb3148870658c0b3947ee80aaf3c1b1fbb1c592d0b5d498423a53757"
+    },
+    {
+      "file": "changelog/unreleased/deeper-fire-and-burning-houses/fire.jpg",
+      "sha256": "62d91f7fe2f95fc2ce7f2e30c7e84afc97ce2bafdf3c2af58d392f00cf28827e"
+    }
+  ],
+  "output": null,
+  "rendered_on": "Apple M4 Pro, Forward+, Cinematic",
+  "capture": {
+    "renderer": "Godot 4.8 Forward+ (Metal), Cinematic preset, 1600x900 at 60 fps",
+    "command": "python3 tools/launch.py film --engine=--write-movie --engine=take.avi --engine=--fixed-fps --engine=60 -- --nohud --seed=3 --set=edge_pan:false --scenario=fire --mood=dusk \"--cam-path=7,-3,-22,16,-26,0.35;18.5,1,-21,9.5,-31,-0.05\" --quit-after=19.5",
+    "clip": "7.5 to 18.5 s, VP9, silent; poster is a frame from the clip"
+  }
+}
