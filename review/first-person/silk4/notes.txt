@@ -1,0 +1,10 @@
+Parachute cloth, commit 1c9132d1c, Cinematic, 1600x900. silk.webm is seconds 16 to 22.3. fall-sheet is every 3rd frame from 16.90 s, touch-sheet every 2nd frame from 17.30 s, at-rest is 20 s.
+
+[silk4]
+python3 tools/launch.py film --timeout 1800 --engine=--write-movie --engine=build/fp/silk4.avi --engine=--fixed-fps --engine=60 -- --scenario=towers --seed=1 --play --drop=20,50 --nohud --pilot-view=Eyes "--pilot-track=at:0,aim:0/at:15.4,aim:0,pitch:0/at:16.6,aim:-1.95,pitch:-0.25/at:22,aim:-1.95,pitch:-0.25" --quit-after=22.6
+
+sha256
+1506607e072c3ebfc475d8dcd37a10ea9e56834841f750377bd876cec0a82bab  at-rest.jpg
+cfe9a4443ffd7bd120b45f749b9bd2afd8dec4c83426ffe867dda59879cf1893  fall-sheet.jpg
+80028d6cbe1e855f2c372ed35c0136f6f581c263b4223dc90dbe3b5a9ea839a7  silk.webm
+ad1041dcc083fb139d33973d4cd342fc1913d3e6c2c85b40c4f9bf98ef9319ab  touch-sheet.jpg
