@@ -56,6 +56,6 @@ void fragment() {
 	// (in the hole: the dark of the loft, the odd coal of a fallen rafter;
 	// round it the charred batten ends, a dull red)
 	float coals = smoothstep(0.62, 0.85, texture(noise_tex, wp.xz * 0.6 + 0.81).r) * (0.5 + 0.5 * flick);
-	EMISSION = vec3(0.9, 0.17, 0.025) * glow * (hole * coals * 0.7 + rim * lit * (0.25 + 0.3 * flick));
+	EMISSION = vec3(0.9, 0.17, 0.025) * glow * (hole * (0.02 + coals * 0.8) + rim * lit * (0.25 + 0.3 * flick));
 	ALPHA = clamp(max(max(soot * 0.85, hole), rim), 0.0, 1.0);
 }

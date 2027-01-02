@@ -61,3 +61,14 @@ func test_a_fire_is_not_hidden_by_its_own_smoke() -> void:
 		vfx.fire_views.burners.erase(h)
 		h.free()
 	vfx.free()
+
+
+## A window whose room has burnt out stays black: it doesn't go back to clean
+## curtains and clear glass as its fire dies down.
+func test_a_burnt_out_window_stays_black() -> void:
+	var blaze := WindowBlaze.new(Rect2(-0.65, 1.0, 1.3, 1.0), null)
+	blaze.set_burn(1.0)
+	blaze.set_burn(0.0)
+	assert(is_zero_approx(blaze._room.get_shader_parameter(&"burn")), "Its fire is out")
+	assert(is_equal_approx(blaze._room.get_shader_parameter(&"black"), 1.0), "The smoke's black stays")
+	blaze.free()
