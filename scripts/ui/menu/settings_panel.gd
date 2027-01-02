@@ -257,6 +257,7 @@ func _tab_rows(key: String) -> Array:
 				["slider", "vol_ui", "Interface", [0.0, 1.0, 0.05], "Clicks, and the radio chimes when objectives change."],
 				["head", "", "Options"],
 				["check", "battle_music", "Music in battle", null, "Off: music only in the menus."],
+				["check", "body_cam", "Body camera sound", null, "On foot, hear the battle as a camera on your chest records it: a shot close by overloads its microphone, and the echoes, the brass and the birds swell back up after it. Off: as you'd hear it yourself. Echoes follow the rooms and streets round you either way."],
 				["check", "mute_bg", "Mute in the background", null, "Silence the game while another window has the focus."],
 			]
 	return []

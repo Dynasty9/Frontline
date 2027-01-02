@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/loud-things-sound-loud.md",
+  "summary": "Loud sounds push quiet ones down, distant guns lose their crack, and enemy shots aimed at the player on foot are louder.",
+  "medium": "text",
+  "stage": "text",
+  "rationale": "A change to what is heard, with nothing new to see.",
+  "source_ref": "HEAD",
+  "sources": [],
+  "output": null
+}
