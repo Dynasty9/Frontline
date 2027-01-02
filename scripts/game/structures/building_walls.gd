@@ -420,9 +420,9 @@ static func _round_normals(v: PackedVector3Array, n: PackedVector3Array, index: 
 	for t in range(0, index.size(), 3):
 		if index[t] < first:
 			continue
-		var face := (v[index[t + 2]] - v[index[t]]).cross(v[index[t + 1]] - v[index[t]])
+		var across := (v[index[t + 2]] - v[index[t]]).cross(v[index[t + 1]] - v[index[t]])
 		for k in 3:
-			n[index[t + k]] += face
+			n[index[t + k]] += across
 	for i in range(first, v.size()):
 		n[i] = n[i].normalized()
 		if i >= caps and i < v.size() - 2:
