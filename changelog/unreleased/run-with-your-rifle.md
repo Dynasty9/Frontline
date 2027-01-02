@@ -22,6 +22,7 @@ caption = "A sprint with the M4 up across the chest, down into a slide, and up t
 - **Your rifle in the right light.** Your hands and weapon dim in a room and brighten as you step out. They no longer turn black in the shade beside a house.
 - **Real sandbags.** Sandbag walls are filled, tied sacks with a woven cloth you can see up close.
 - **Dug earth.** The banks of a trench are strewn with loose clods when you stand beside them.
+- **Walls a waller would know.** Field walls are topped with rounded, weathered stones set on edge, in the same stone as the wall.
 - **Glass in the windows.** As you walk up to a house its windows clear to show the real room, with the sky and a little dust on the glass.
 - **Homes, not boxes.** Paintings, prints and old photographs hang on the walls, over sofas with soft cushions.
 - **Worn armour.** Up close, a tank's paint shows its grain, stone nicks, scratches and dried mud.

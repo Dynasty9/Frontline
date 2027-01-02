@@ -183,6 +183,11 @@ static func of(kind: String) -> Dictionary:
 			# _ruin_core): broken brick or rubble packed in lime, smaller than
 			# a field wall's stones, the dark between them the gaps it left
 			return {"pattern": FIELDSTONE, "col_a": Color(0.5, 0.46, 0.41), "col_b": Color(0.42, 0.39, 0.35), "col_c": Color(0.46, 0.36, 0.3), "rough": 0.96, "bump": 2.2, "grime": 0.3, "scale": 2.6}
+		"fieldstone_cope":
+			# the stones on edge along a field-stone wall's top (BuildingWalls.
+			# cock_and_hen), each skinned with a stone out of the wall's own picture
+			return {"pattern": SCANNED, "col_a": Color(0.58, 0.55, 0.49), "col_b": Color(0.4, 0.38, 0.34), "col_c": Color(0.5, 0.45, 0.37), "photo_mean": PHOTO_MEAN.get_meta("field_stones"), "rough": 0.93, "metal": 0.0, "bump": 0.0, "grime": 0.0,
+				"photo_color": Pictures.of("res://assets/town/field_stones_color.jpg"), "photo_surface": Pictures.of("res://assets/town/field_stones_surface.png")}
 		"fieldstone_cap":
 			# the stones on edge along a field-stone wall's top (BuildingWalls.
 			# cock_and_hen): the same stone with no joints drawn on it, since

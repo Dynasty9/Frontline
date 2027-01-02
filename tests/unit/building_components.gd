@@ -1734,8 +1734,8 @@ func test_shared_building_construction_keeps_openings_open_shapes_shared() -> vo
 			fyk.sink.root.free()
 
 	# A field-stone wall's top is stones on edge, not a lid laid over it: one
-	# cached part a wall, drawn in field stone (the face's own stone, without
-	# its joints), kept to the wall's length and about its width, tall and
+	# cached part a wall, skinned with stones out of the face's own
+	# picture, kept to the wall's length and about its width, tall and
 	# short stones in turn down to the joints between them, so its skyline is
 	# ragged; and cheap, since a map has a hundred and more of these walls.
 	var fsc_k := kit()
@@ -1743,16 +1743,19 @@ func test_shared_building_construction_keeps_openings_open_shapes_shared() -> vo
 	check(fsc_k.sink.parts == 1 and fsc_top > 1.15 and fsc_top < 1.35, "a field-stone wall's top is one part (%d) standing up to %.2f" % [fsc_k.sink.parts, fsc_top])
 	var fsc_mi := fsc_k.sink.root.get_child(0) as MeshInstance3D
 	var fsc_mat := Mats.base_of(fsc_mi.material_override) as ShaderMaterial
-	check(int(fsc_mat.get_shader_parameter("pattern")) == MaterialPresets.FIELDSTONE and float(fsc_mat.get_shader_parameter("seams")) == 0.0 and fsc_mat.get_shader_parameter("use_vcolor") == true,
-		"its stones are field stone, each a stone of its own, shaded by its vertex colours")
+	check(fsc_mat == Mats.vc_variant(Mats.get_mat(BuildingWalls.COPE)) and fsc_mat.get_shader_parameter("photo_color") == Mats.get_mat("fieldstone").get_shader_parameter("photo_color") and fsc_mat.get_shader_parameter("use_vcolor") == true,
+		"its stones are out of the wall's own picture, each its own shade by its vertex colours")
 	var fsc_box := fsc_mi.transform * fsc_mi.mesh.get_aabb()
 	check(fsc_box.position.x >= -2.01 and fsc_box.end.x <= 2.01 and fsc_box.size.z <= 0.62 and fsc_box.position.y >= 0.95, "they keep to the wall's length and about its width (%s)" % fsc_box)
 	var fsc_v: PackedVector3Array = fsc_mi.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
 	check(fsc_v.size() <= 1500, "a 4 m top costs %d vertices" % fsc_v.size())
+	var fsc_flat := PackedVector3Array()
+	for fsc_i in fsc_mi.mesh.surface_get_arrays(0)[Mesh.ARRAY_INDEX] as PackedInt32Array:
+		fsc_flat.append(fsc_v[fsc_i])
 	# (the skyline: how high it stands every 4 cm along the wall's middle)
 	var fsc_sky := PackedFloat32Array()
 	for fsc_i in 100:
-		fsc_sky.append(_top_at(fsc_v, Vector3(-1.98 + fsc_i * 0.04, 1.0, 0.0)))
+		fsc_sky.append(_top_at(fsc_flat, Vector3(-1.98 + fsc_i * 0.04, 1.0, 0.0)))
 	var fsc_turns := 0
 	for fsc_i in range(1, 99):
 		if (fsc_sky[fsc_i] - fsc_sky[fsc_i - 1]) * (fsc_sky[fsc_i + 1] - fsc_sky[fsc_i]) < 0.0:
@@ -1790,7 +1793,7 @@ func test_shared_building_construction_keeps_openings_open_shapes_shared() -> vo
 				var fsc_sm := fsc_wm.mesh.surface_get_material(fsc_si) as ShaderMaterial
 				if fsc_wm.material_override is ShaderMaterial:
 					fsc_sm = fsc_wm.material_override
-				if fsc_sm != null and fsc_sm.get_shader_parameter("seams") == 0.0 and fsc_sm.get_shader_parameter("pattern") == MaterialPresets.FIELDSTONE:
+				if fsc_sm != null and Mats.base_of(fsc_sm) == Mats.vc_variant(Mats.get_mat(BuildingWalls.COPE)):
 					fsc_found = true
 	check(fsc_found, "a stone garden wall is topped with field stones on edge")
 	fsc_wall.free()
@@ -1813,3 +1816,19 @@ func test_shared_building_construction_keeps_openings_open_shapes_shared() -> vo
 				var m := Structure.preview_model(kind, side, v + (4 if kind == "roof" and v == 2 else 0), sz, v == 2)
 				check(m != null and m.get_child_count() > 0, "%s/%d/%d builds" % [kind, side, v])
 				m.free()
+
+
+## The stones along a field wall's top are worn round for a man leaning on it,
+## and go down to a few flat faces each from further off.
+func test_a_field_walls_top_is_round_stones_with_lighter_versions() -> void:
+	var k := kit()
+	var top := BuildingWalls.cock_and_hen(k, 4.0, 0.5, 0.9, Color(0.56, 0.53, 0.48))
+	var mesh := (k.sink.root.get_child(0) as MeshInstance3D).mesh
+	var box := mesh.get_aabb()
+	check(box.size.x > 3.9 and box.size.x < 4.15 and box.end.y < top - 0.9 + 0.08, "as long as the wall, and no higher than it says (%s)" % box)
+	var whole := (mesh.surface_get_arrays(0)[Mesh.ARRAY_INDEX] as PackedInt32Array).size()
+	var chain: Array = (mesh.get_meta(&"lod_chain") as Dictionary)[0]
+	eq(chain.size(), BuildingWalls.COPE_LEVELS, "its lighter versions go with it")
+	check((chain[0][1] as PackedInt32Array).size() < whole / 2, "the first under half of it")
+	check((chain[1][1] as PackedInt32Array).size() < whole / 4, "the next under a quarter")
+	k.sink.root.free()

@@ -232,6 +232,23 @@ const CROWN_LAYOUTS := 6
 ## (the tallest a stone on edge stands over the wall's top)
 const CROWN_H := 0.25
 static var _crowns := {}
+const COPE := "fieldstone_cope"  # the surface they're drawn in: the wall's own photographed stones
+const MORTAR_AT := Vector2(0.69, 0.235)  # bare mortar in that picture
+## The whole stones in it (left, top, width, height, well in from their edges):
+## each on the wall's top is skinned with one of them.
+const COPE_SKINS: Array[Rect2] = [
+	Rect2(0.49, 0.045, 0.155, 0.085), Rect2(0.465, 0.435, 0.14, 0.095), Rect2(0.46, 0.875, 0.145, 0.1), Rect2(0.415, 0.175, 0.125, 0.075),
+	Rect2(0.715, 0.115, 0.1, 0.095), Rect2(0.21, 0.615, 0.11, 0.095), Rect2(0.735, 0.255, 0.12, 0.08), Rect2(0.405, 0.745, 0.14, 0.08),
+	Rect2(0.235, 0.755, 0.12, 0.08), Rect2(0.25, 0.495, 0.125, 0.07), Rect2(0.62, 0.77, 0.115, 0.055), Rect2(0.02, 0.375, 0.095, 0.1),
+	Rect2(0.87, 0.115, 0.1, 0.08),
+]
+const COPE_LEVELS := 2  # how many lighter versions of each there are,
+const COPE_COARSE: Array[float] = [0.018, 0.06]  # and about how far each is out (m)
+## Round one of them as it stands, from its foot on one side over the top to the
+## other (half its thickness, its height), and from one end to the other (half
+## its length, how thick it still is there).
+const COPE_ROUND: Array[Vector2] = [Vector2(-0.98, -0.1), Vector2(-1.03, 0.34), Vector2(-0.93, 0.74), Vector2(-0.5, 0.97), Vector2(0.45, 1.0), Vector2(0.91, 0.77), Vector2(1.03, 0.36), Vector2(0.98, -0.1)]
+const COPE_ALONG: Array[Vector2] = [Vector2(-1.0, 0.8), Vector2(-0.87, 0.97), Vector2(-0.05, 1.02), Vector2(0.87, 0.97), Vector2(1.0, 0.8)]
 
 
 ## The top of a field-stone wall, as a waller finishes one: field stones set
@@ -241,8 +258,7 @@ static var _crowns := {}
 ## the wall's own kind with a ragged skyline, not a lid laid over it. The
 ## whole run is one cached mesh per length, width and layout (a wall costs
 ## one part), each stone its own shade in its vertex colours, drawn in the
-## `fieldstone_cap` surface: field stone without the face's joints, since each
-## piece here is a stone of its own. Returns the height of its top.
+## `fieldstone_cope` surface. Returns the height of its top.
 static func cock_and_hen(k: BuildingKit, length: float, width: float, y: float, col: Color) -> float:
 	var layout := k.rng.randi() % CROWN_LAYOUTS
 	var key := "%.2f|%.2f|%d|%s|%s" % [length, width, layout, col.to_html(false), Mats.per_material]
@@ -250,7 +266,7 @@ static func cock_and_hen(k: BuildingKit, length: float, width: float, y: float, 
 	if mesh == null:
 		mesh = _crown(length, width, col, layout)
 		_crowns[key] = mesh
-	k.part_with(mesh, Mats.vc_variant(Mats.get_mat("fieldstone_cap")), Transform3D(Basis.IDENTITY, Vector3(0, y, 0)), Color(1, 1, 1))
+	k.part_with(mesh, Mats.vc_variant(Mats.get_mat(COPE)), Transform3D(Basis.IDENTITY, Vector3(0, y, 0)), Color(1, 1, 1))
 	return y + CROWN_H
 
 
@@ -258,11 +274,11 @@ static func cock_and_hen(k: BuildingKit, length: float, width: float, y: float, 
 static func _crown(length: float, width: float, col: Color, layout: int) -> ArrayMesh:
 	var r := RandomNumberGenerator.new()
 	r.seed = hash("%.2f|%.2f|%d" % [length, width, layout])
-	var p: Dictionary = MaterialPresets.of("fieldstone_cap")
+	var p: Dictionary = MaterialPresets.of(COPE)
 	var ca: Color = p.col_a
 	var cb: Color = p.col_b
 	var cc: Color = p.col_c
-	var base := Mats.tint_for("fieldstone_cap", col)
+	var base := Mats.tint_for(COPE, col)
 	var v := PackedVector3Array()
 	var n := PackedVector3Array()
 	var c := PackedColorArray()
@@ -272,12 +288,19 @@ static func _crown(length: float, width: float, col: Color, layout: int) -> Arra
 	var hw := width * 0.5 - 0.045
 	var x0 := -length * 0.5
 	var x1 := length * 0.5
-	var bed := [Vector2(-hw, -0.01), Vector2(-hw, 0.025), Vector2(0.0, 0.045), Vector2(hw, 0.025), Vector2(hw, -0.01)]
+	var bed := [Vector2(-hw, -0.01), Vector2(-hw, 0.04), Vector2(-hw * 0.6, 0.085), Vector2(hw * 0.6, 0.085), Vector2(hw, 0.04), Vector2(hw, -0.01)]
 	for i in bed.size() - 1:
 		var a: Vector2 = bed[i]
 		var b: Vector2 = bed[i + 1]
 		var face_v := [Vector3(x0, a.y, a.x), Vector3(x1, a.y, a.x), Vector3(x1, b.y, b.x), Vector3(x0, b.y, b.x)]
 		_solid(v, n, c, mortar, face_v, [[0, 1, 2, 3]], Vector3(0, -1, 0), 0.0)
+	var uv := PackedVector2Array()
+	uv.resize(v.size())
+	uv.fill(MORTAR_AT)
+	# (whole, and its lighter versions: the mortar's the same in them all)
+	var levels: Array[PackedInt32Array] = []
+	for level in COPE_LEVELS + 1:
+		levels.append(PackedInt32Array(range(v.size())))
 	# the stones, end to end; the first and last stop flush with the wall's
 	# ends, so walls laid in a line run on unbroken
 	var x := x0
@@ -309,39 +332,101 @@ static func _crown(length: float, width: float, col: Color, layout: int) -> Arra
 		var tint := _vc(base, Color(stone.r * shade / ca.r, stone.g * shade / ca.g, stone.b * shade / ca.b))
 		var twist := r.randf_range(-0.07, 0.07)
 		var xf := Transform3D(Basis(Vector3.UP, 0.0 if end else twist) * Basis(Vector3.BACK, 0.0 if end else -lean), Vector3(x + t * 0.5, 0.0, r.randf_range(-0.015, 0.015)))
-		_stone(v, n, c, tint, xf, t - 0.006, w, h, r, end)
+		_cope_stone(v, n, c, uv, levels, tint, xf, Vector3(t, h, w), r, end)
 		x += t
 	var arrays := MeshArrays.surface(v, n)
 	arrays[Mesh.ARRAY_COLOR] = c
-	return MeshArrays.kept_mesh(arrays)
+	arrays[Mesh.ARRAY_TEX_UV] = uv
+	arrays[Mesh.ARRAY_INDEX] = levels[0]
+	var mesh := MeshArrays.kept_mesh(arrays)
+	var chain := []
+	for level in COPE_LEVELS:
+		chain.append([COPE_COARSE[level], levels[level + 1]])
+	MergeLods.carry_lods(mesh, {0: chain})
+	return mesh
 
 
-## A rough stone on edge, `t` thick along the wall, `w` across it and `h`
-## tall, placed by `xf`: its foot sunk in the bed, its sides up to its
-## shoulders, then rounding over to a crown that runs across the wall,
-## narrower than its foot and off its middle, each corner pushed about a
-## little. Shaded round rather than in flat facets, so it reads as a worn
-## field stone however it's seen; fourteen triangles (no underside: it's
-## bedded).
-static func _stone(v: PackedVector3Array, n: PackedVector3Array, c: PackedColorArray, col: Color, xf: Transform3D, t: float, w: float, h: float, r: RandomNumberGenerator, square := false) -> void:
-	var tx := t * 0.5
-	var tz := w * 0.5
-	var cz := r.randf_range(-0.15, 0.15) * tz
-	var kz := r.randf_range(0.5, 0.78)
-	# (each end its own shoulder and thickness: a stone is seldom square)
-	var sh := [h * r.randf_range(0.45, 0.8), h * r.randf_range(0.45, 0.8)]
-	var th := [r.randf_range(0.8, 1.0 if square else 1.12), r.randf_range(0.8, 1.0 if square else 1.12)]
-	var corners := [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]
-	var pts := []
-	for s: Vector2 in corners:
-		pts.append(xf * Vector3(s.x * tx * float(th[0 if s.y < 0.0 else 1]) * r.randf_range(0.94, 1.0 if square else 1.04), -0.04, s.y * tz + r.randf_range(-0.02, 0.02)))
-	for s: Vector2 in corners:
-		pts.append(xf * Vector3(s.x * tx * float(th[0 if s.y < 0.0 else 1]) * r.randf_range(0.94, 1.0 if square else 1.03), float(sh[0 if s.y < 0.0 else 1]) + r.randf_range(-0.015, 0.015), s.y * tz * r.randf_range(0.88, 1.0) + cz * 0.3))
-	var rx := r.randf_range(-0.2, 0.2) * tx
-	pts.append(xf * Vector3(rx, h - r.randf_range(0.0, 0.05), -tz * kz + cz))
-	pts.append(xf * Vector3(rx, h - r.randf_range(0.0, 0.05), tz * kz + cz))
-	_solid(v, n, c, col, pts, [[0, 1, 5, 4], [1, 2, 6, 5], [2, 3, 7, 6], [3, 0, 4, 7], [5, 6, 9, 8], [7, 4, 8, 9], [4, 5, 8], [6, 7, 9]],
-		xf * Vector3(0, h * 0.4, cz * 0.4), 0.65)
+## A stone on edge, `size.x` thick along the wall, `size.z` across it and `size.y`
+## tall, placed by `xf`, its foot sunk in the bed: worn round, no two alike, and
+## skinned with one of the wall's own (COPE_SKINS). `square`: at the wall's end,
+## so flush with it. Its triangles go on `levels`, whole and then lighter.
+static func _cope_stone(v: PackedVector3Array, n: PackedVector3Array, c: PackedColorArray, uv: PackedVector2Array, levels: Array[PackedInt32Array], col: Color, xf: Transform3D, size: Vector3, r: RandomNumberGenerator, square: bool) -> void:
+	var skin := COPE_SKINS[r.randi() % COPE_SKINS.size()]
+	var flip := r.randf() < 0.5
+	var around := COPE_ROUND.size()
+	var along := COPE_ALONG.size()
+	var first := v.size()
+	# (its crown runs down to one end, and it's thicker at one end than the other)
+	var falls := r.randf_range(-0.14, 0.14)
+	var wedge := 0.0 if square else r.randf_range(-0.14, 0.14)
+	var knocks := PackedFloat32Array()
+	for i in around:
+		knocks.append(r.randf_range(-0.09, 0.07))
+	for j in along:
+		var end := COPE_ALONG[j]
+		for i in around:
+			var p := COPE_ROUND[i]
+			var knock := 1.0 + knocks[i] + r.randf_range(-0.05, 0.04)
+			var x := p.x * end.y * (1.0 + wedge * end.x) * (minf(knock, 1.0) if square else knock + 0.04)
+			var y := p.y * (knock + falls * end.x) * lerpf(1.0, end.y, 0.8) if p.y > 0.0 else p.y
+			v.append(xf * Vector3(x * size.x * 0.5, y * size.y, end.x * size.z * 0.5 + r.randf_range(-0.006, 0.006)))
+			c.append(col)
+			# (to and fro over its picture, which is smaller than all its sides)
+			uv.append(_on_skin(skin, pingpong(0.9 * (1.0 + end.x), 1.0), pingpong(0.5 * i, 1.0), flip))
+	# its two ends, which are what's seen from beside the wall
+	var caps := v.size()
+	for j: int in [0, along - 1]:
+		for i in around:
+			v.append(v[first + j * around + i])
+			c.append(col)
+			uv.append(_on_skin(skin, 0.5 + 0.48 * COPE_ROUND[i].x, 1.0 - clampf(COPE_ROUND[i].y, 0.0, 1.0), flip))
+	var mids := v.size()
+	for side: float in [-1.0, 1.0]:
+		v.append(xf * Vector3(0.0, size.y * 0.42, side * size.z * 0.5 + side * 0.012))
+		c.append(col)
+		uv.append(_on_skin(skin, 0.5, 0.55, flip))
+	for level in levels.size():
+		var ring: Array = [range(around), [0, 2, 3, 4, 5, 7], [0, 3, 4, 7]][level]
+		var rows: Array = range(along) if level == 0 else ([0, 2, along - 1] if level == 1 else [0, along - 1])
+		var to := levels[level]
+		for k in rows.size() - 1:
+			for i in ring.size() - 1:
+				var a0: int = first + rows[k] * around + ring[i]
+				var a1: int = first + rows[k] * around + ring[i + 1]
+				var b0: int = first + rows[k + 1] * around + ring[i]
+				var b1: int = first + rows[k + 1] * around + ring[i + 1]
+				to.append_array([a0, a1, b0, a1, b1, b0])
+		for i in ring.size() - 1:
+			var near := caps
+			var far := caps + around
+			to.append_array([mids, near + ring[i + 1], near + ring[i], mids + 1, far + ring[i], far + ring[i + 1]])
+			if i == 0:
+				to.append_array([mids, near + ring[0], near + ring[-1], mids + 1, far + ring[-1], far + ring[0]])
+		levels[level] = to
+	_round_normals(v, n, levels[0], first, caps, xf)
+
+
+## Where on a stone's picture: `a` along it and `b` down it, 0 to 1.
+static func _on_skin(skin: Rect2, a: float, b: float, flip: bool) -> Vector2:
+	return skin.position + skin.size * Vector2(1.0 - a if flip else a, b)
+
+
+## Normals for the corners from `first` on, each the average of its faces'; the
+## ends' (from `caps`) leant half round to the sides, as a worn edge catches light.
+static func _round_normals(v: PackedVector3Array, n: PackedVector3Array, index: PackedInt32Array, first: int, caps: int, xf: Transform3D) -> void:
+	n.resize(v.size())
+	for i in range(first, v.size()):
+		n[i] = Vector3.ZERO
+	for t in range(0, index.size(), 3):
+		if index[t] < first:
+			continue
+		var face := (v[index[t + 2]] - v[index[t]]).cross(v[index[t + 1]] - v[index[t]])
+		for k in 3:
+			n[index[t + k]] += face
+	for i in range(first, v.size()):
+		n[i] = n[i].normalized()
+		if i >= caps and i < v.size() - 2:
+			n[i] = (n[i] + (xf.basis * Vector3(signf((xf.affine_inverse() * v[i]).x) * 0.5, 0.3, 0.0))).normalized()
 
 
 ## Faces (three or four corner indices into `pts`) of a solid round
