@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/town-clocks-tell-the-time.md",
+  "summary": "The clocks on town towers and churches have round faces with round rims, and their two hands now show a time a real clock could.",
+  "medium": "text",
+  "stage": "text",
+  "rationale": "Words until the before and after of a tower clock is filmed on the reference machine, which replaces this.",
+  "source_ref": "HEAD",
+  "sources": [],
+  "output": null
+}
