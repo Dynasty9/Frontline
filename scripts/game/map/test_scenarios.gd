@@ -1492,8 +1492,8 @@ func _underfire() -> void:
 	# [when, what, and for a round: how far to his right, and how high, it goes
 	# by; for one into the ground, how far to his right and in front of him]
 	var acts := []
-	for r: Array in [[2.0, -3.2], [2.7, 2.1], [3.3, -1.2], [3.8, 0.7]]:
-		acts.append([r[0], "by", r[1], 0.15])
+	for one: Array in [[2.0, -3.2], [2.7, 2.1], [3.3, -1.2], [3.8, 0.7]]:
+		acts.append([one[0], "by", one[1], 0.15])
 	for i in 14:
 		acts.append([5.5 + i * 0.085, "by", 1.6 * sin(i * 1.9) + 0.4, 0.35 * cos(i * 2.3)])
 	for i in 9:
