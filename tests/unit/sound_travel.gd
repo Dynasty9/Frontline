@@ -75,3 +75,11 @@ func test_the_shake_rocks_smoothly() -> void:
 	rig._shake = 0.3
 	check(rig._shake_offsets().length() < 0.3 * 0.3 * 2.0, "a knock moves by trauma squared")
 	rig.free()
+
+
+## The commander's ears are on the ground he's looking at. On foot, or in a
+## seat, the ears are at the eyes: each of those views says so as it places the
+## camera, or a thud at arm's length comes as late as one a hundred metres off.
+func test_on_foot_and_in_a_seat_he_hears_from_where_he_is() -> void:
+	for path: String in ["res://scripts/game/player/commander_view.gd", "res://scripts/game/player/pilot_view.gd"]:
+		check("Sfx.ear = Vector3.INF" in FileAccess.get_file_as_string(path), path)
