@@ -4233,6 +4233,16 @@ func view_drawn(dt: float, view_camera: Camera3D) -> void:
 	_pose_model(pdt, station, at_pit, cm)
 
 
+## view_drawn for a man his body (SoldierBody.view_men) has already found near
+## and in frame, `distance` from the camera: _pose_due needn't ask the camera
+## for its place and frustum again, a man at a time.
+func view_drawn_framed(dt: float, view_camera: Camera3D, distance: float) -> void:
+	_view_framed = true
+	_view_dist = distance
+	view_drawn(dt, view_camera)
+	_view_framed = false
+
+
 ## A body that has come to rest only needs a look now and then.
 func _corpse_resting(dt: float) -> bool:
 	if model and life == Life.DEAD and model._baked and is_static():

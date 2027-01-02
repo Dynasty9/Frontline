@@ -26,6 +26,22 @@ class Plain extends Soldier:
 		return false
 
 
+
+## A man whose frame the army hands back to be posed, as framed, says where
+## the script's own test (Soldier._pose_due unframed) would have put him.
+class Framed extends Plain:
+	var asked := 0  # men handed back as framed
+	var wrong := ""  # the first that the script's own test would not have framed
+
+	func view_drawn_framed(dt: float, view_camera: Camera3D, distance: float) -> void:
+		asked += 1
+		var truly := view_camera.global_position.distance_to(position)
+		var framed := SoldierViewBatch.within(view_camera.get_frustum(), position + Vector3(0, 1.0, 0), VIEW_REACH)
+		if wrong == "" and (not framed or absf(truly - distance) > NEAR):
+			wrong = "man %d at %s: framed %s, %f m off, told %f" % [eid, position, framed, truly, distance]
+		super(dt, view_camera, distance)
+
+
 var field: Field
 var batch: SoldierViewBatch
 var camera: Camera3D
@@ -380,3 +396,45 @@ func test_the_distant_men_are_placed_where_their_frame_left_them() -> void:
 					return
 				placed += 1
 	check(placed > 1000, "enough men drawn far off: %d" % placed)
+
+
+## The men the army's frame hands back to be posed are told they are in
+## frame and how far off they are (Soldier.view_drawn_framed), so their
+## posing needn't ask the camera again. What they are told must be what the
+## script's own test finds, or the same men wouldn't be posed on the same
+## frames: every man handed back, over a camera panning across a crowd.
+func test_the_men_handed_back_to_pose_are_framed_as_the_script_would_frame_them() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5
+	var men: Array[Framed] = []
+	for i in 400:
+		var s := Framed.new()
+		s.world = field
+		s.eid = i + 1
+		s.utype = "rifleman"
+		var pos := Vector3(rng.randf_range(-120, 120), rng.randf_range(-2, 8), rng.randf_range(-160, 40))
+		s.position = pos
+		s.net_pos = pos
+		s.net_yaw = rng.randf_range(-PI, PI)
+		s.net_init = true
+		s._last_view_pos = pos
+		s.team = 0
+		s.vis_mask = 1
+		field.add_child(s)
+		s.set_process(false)
+		men.append(s)
+	field.soldiers.assign(men)
+	var asked := 0
+	for frame in 40:
+		camera.position = Vector3(sin(frame * 0.15) * 60.0, 8.0 + 20.0 * absf(sin(frame * 0.07)), 30.0)
+		camera.look_at(Vector3(sin(frame * 0.11) * 50.0, 0, -50))
+		for s: Framed in men:
+			s.net_pos += Vector3(rng.randf_range(-0.5, 0.5), 0.0, rng.randf_range(-0.5, 0.5))
+		batch._view_men(0.03)
+		for s: Framed in men:
+			if s.wrong != "":
+				check(false, "frame %d: %s" % [frame, s.wrong])
+				return
+			asked += s.asked
+			s.asked = 0
+	check(asked > 1000, "enough men handed back to pose: %d" % asked)

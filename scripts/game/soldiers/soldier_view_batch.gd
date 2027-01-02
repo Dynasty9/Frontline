@@ -255,13 +255,15 @@ func _view_men(dt: float) -> void:
 		var host := world.srv
 		var left := SoldierBody.view_men(world.soldier_rows(), from, dt, blend, world.view_team, camera.global_position, camera.get_frustum(),
 				Soldier.view_plain, grow, host, world.simulation_fraction() if host else 0.0)
+		var eye := camera.global_position
 		for due in left:
 			var i := due & 0xffffff
 			var soldier: Soldier = world.soldiers[i]
 			if due >> VIEW_WHAT == VIEW_WHOLE:
 				soldier._view_process(dt, blend)
 			else:
-				soldier.view_drawn(dt, camera)
+				# his body found him near and in frame, as _choose_view_lod would
+				soldier.view_drawn_framed(dt, camera, eye.distance_to(soldier.position))
 			_mark_waiting(i)
 	if _pose_from < 0:
 		_pose_from = 0
