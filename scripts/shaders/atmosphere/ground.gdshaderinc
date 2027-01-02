@@ -32,6 +32,11 @@ float ground_view_d(vec3 at, vec3 cam) {
 	return distance(cam, at);
 #endif
 }
+// Whether a direction isn't a number, told by its bits (isnan() may be compiled
+// away on Metal).
+bool ground_unreal(vec3 v) {
+	return (floatBitsToUint(dot(v, vec3(1.0))) & 0x7F800000u) == 0x7F800000u;
+}
 #ifdef GROUND_BAKE
 uniform int ground_bake_pass = 0;
 // four opaque passes, RGB each (what the bake clears to, 0, reads as "not kept"):
@@ -271,6 +276,14 @@ bool ground_cache_read(vec2 p, float dist, vec2 fdx, vec2 fdy, out vec3 col, out
 		wet_k = d.y;
 		grey = floor(d.z) / 15.0;
 		ring_on = fract(d.z) * 2.0;
+		// (here and there the normal comes out of the cache as no number at all.
+		// It is one black dot in the picture, but caught by the mountains'
+		// reflection, Atmosphere._terrain_probe, it spread through all of that and
+		// every lit surface on the map went black. Of all that's read only this
+		// needs looking at, and looking at everything cost 0.3 ms a frame.)
+		if (ground_unreal(n)) {
+			GROUND_CACHE_NOT(1.0, 0.0, 1.0)
+		}
 #ifdef GROUND_CACHE_WHY
 		col = mix(col, vec3(0.6, 0.0, 0.0), 0.6);
 		// (and with the ring paint on, cyan: proof the switch reaches the ground)
