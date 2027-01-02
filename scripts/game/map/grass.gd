@@ -26,7 +26,7 @@ var stone_mat: ShaderMaterial
 var clump: ArrayMesh
 ## The graphics card's own choice of the tufts to draw (GrassField), or null
 ## where the patches are drawn themselves.
-var field: Node3D
+var gpu_field: Node3D
 var reed: ArrayMesh
 var scar_img: Image
 ## Wheel tracks a mission lays over its own ground, beside those round the
@@ -133,16 +133,16 @@ func _ready() -> void:
 	if field_class != null:
 		mat.shader = CloudShadow.make(MapDims.shader("#define FIELD\n#define KEEP %f\n#define KEEP_FROM %f\n#define KEEP_TO %f\n" % [field_class.KEEP, field_class.THIN_FROM, field_class.THIN_TO] + code), light)
 		clump = blades(1.0, 2)  # (for the warm-up, and a patch the store has no room for)
-		field = field_class.new()
-		field.call(&"setup", mat, blades)
-		add_child(field)
+		gpu_field = field_class.new()
+		gpu_field.call(&"setup", mat, blades)
+		add_child(gpu_field)
 	turf = Turf.new()
 	turf.setup(self, code, light)
 	add_child(turf)
 	# (reeds: the grass's shader in a rush's own dark, bluish green, its tips
 	# browning rather than curing to straw)
 	reed_mat = ShaderMaterial.new()
-	reed_mat.shader = mat.shader if field == null else CloudShadow.make(MapDims.shader(code), light)
+	reed_mat.shader = mat.shader if gpu_field == null else CloudShadow.make(MapDims.shader(code), light)
 	reed_mat.set_shader_parameter("scar", scar_tex)
 	reed_mat.set_shader_parameter("base_col", Color(0.075, 0.115, 0.055))
 	reed_mat.set_shader_parameter("mid_col", Color(0.15, 0.22, 0.1))
@@ -1608,7 +1608,7 @@ func _nodes_for(job: ChunkJob) -> Array:
 
 ## A patch's tufts: into the field's store, or drawn as a patch.
 func _tufts(job: ChunkJob, reach: float) -> Node3D:
-	if field != null:
+	if gpu_field != null:
 		var data := instance_buffer(job.xf, job.cd)
 		var bounds := AABB()
 		for i in job.xf.size():
@@ -1616,7 +1616,7 @@ func _tufts(job: ChunkJob, reach: float) -> Node3D:
 			at.y = atmo.world.terrain.deform_at(at)
 			data[i * 16 + 7] = at.y
 			bounds = AABB(at, Vector3.ZERO) if i == 0 else bounds.expand(at)
-		var patch: Node3D = field.call(&"add", data, bounds.grow(3.0), reach)
+		var patch: Node3D = gpu_field.call(&"add", data, bounds.grow(3.0), reach)
 		if patch != null:
 			return patch
 	return _shrinking(_mm(clump, mat, job.xf, job.cd, reach, &"Blades"), reach)
