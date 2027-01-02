@@ -110,7 +110,7 @@ def samples(name):
 
 
 FEEL = {k: samples(k) for k in NAMES}
-MOST = {"Index": ((-0.45, 0.45), (-0.55, 1.55), (0.0, 1.9), (0.0, 1.25)), "Thumb": ((-0.3, 0.7), (-0.45, 1.0), (-0.15, 0.9), (-0.25, 1.2))}
+MOST = {"Index": ((-0.45, 0.45), (-0.55, 1.55), (0.0, 1.9), (0.0, 1.25)), "Thumb": ((-0.9, 0.9), (-0.6, 1.2), (-0.3, 1.2), (-0.3, 1.2))}
 USUAL = ((-0.22, 0.22), (-0.12, 1.55), (0.0, 1.85), (0.0, 1.25))
 
 
@@ -228,8 +228,8 @@ RIGHT, LEFT = "right", "left"
 # faces (in the rifle's frame, as a right hand: a left hand's x turned about),
 # where its wrist starts, which part of the palm bears, and where tips go.
 HOLDS = {
-    "m4 grip": dict(side=RIGHT, on=["m4/body", "m4/trigger"], along=(-0.30, -0.12, -0.94), back=(0.95, 0.05, -0.30), at=(0.064, 0.036, 0.072), free=(1, 0, 2), swing=0.04, least=0.6,
-        palm=((0.02, 0.09), (-0.03, 0.045)), tips={"Index": (-0.006, 0.080, -0.081), "Thumb": (-0.029, 0.066, -0.040)}, elbow=(0.10, -0.150, 0.330)),
+    "m4 grip": dict(side=RIGHT, on=["m4/body", "m4/trigger"], along=(-0.10, -0.12, -0.98), back=(0.99, 0.05, -0.10), at=(0.064, 0.042, 0.066), free=(1, 0, 1), swing=0.10, least=0.6,
+        palm=((0.02, 0.09), (-0.03, 0.045)), tips={"Index": (-0.006, 0.080, -0.081), "Thumb": (-0.034, 0.080, -0.014)}, elbow=(0.10, -0.150, 0.330)),
     "akm grip": dict(side=RIGHT, on=["akm/body", "akm/trigger"], along=(-0.30, -0.16, -0.94), back=(0.95, 0.05, -0.30), at=(0.064, -0.035, 0.088), free=(1, 0, 2), swing=0.04, least=0.6,
         palm=((0.02, 0.09), (-0.03, 0.045)), tips={"Index": (-0.006, 0.020, -0.038), "Thumb": (-0.030, -0.004, -0.022)}, elbow=(0.10, -0.200, 0.345)),
     "m4 guard": dict(side=LEFT, on=["m4/body"], along=(-0.80, 0.25, -0.55), back=(0.10, -0.97, -0.20), at=(0.046, 0.060, -0.300),
@@ -255,7 +255,7 @@ HOLDS = {
     "svd magazine": dict(side=LEFT, on=["svd/magazine"], along=(-0.25, 0.10, -0.96), back=(0.96, 0.0, -0.25), at=(0.060, -0.018, -0.070), free=(1, 0, 1), swing=0.08,
         palm=((0.02, 0.09), (-0.03, 0.045)), elbow=(0.200, -0.270, 0.075)),
     # the grip again, his first finger straight along the receiver, off the trigger
-    "m4 ready": dict(like="m4 grip", tips={"Index": (0.026, 0.112, -0.118), "Thumb": (-0.029, 0.066, -0.040)}, bend={"Index": (0.0, -0.1, 0.12, 0.08)}),
+    "m4 ready": dict(like="m4 grip", tips={"Index": (0.026, 0.114, -0.118), "Thumb": (-0.034, 0.080, -0.014)}, bend={"Index": (0.0, -0.1, 0.12, 0.08)}),
     "akm ready": dict(like="akm grip", tips={"Index": (0.028, 0.056, -0.080), "Thumb": (-0.030, -0.004, -0.022)}, bend={"Index": (0.0, -0.1, 0.12, 0.08)}),
     # two fingers over the M4's charging handle from its left, hooked in front of its wing, his thumb behind it
     "m4 charge": dict(side=LEFT, on=["m4/handle"], along=(-0.88, 0.42, -0.10), back=(0.26, 0.32, -0.91), at=(0.115, 0.180, 0.020), settle=False, keep=NAMES, through=(0.0235, 0.1590, -0.0165),
