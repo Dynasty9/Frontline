@@ -1,0 +1,9 @@
+Two rifle butt blows, second pass, commit 1170f09e9, Cinematic, 1600x900. strike.webm is seconds 21 to 27. In strike-old-top-new-bottom the top half is the pass before.
+
+[strike3]
+python3 tools/launch.py film --timeout 1800 --engine=--write-movie --engine=build/fp/strike3.avi --engine=--fixed-fps --engine=60 -- --scenario=lineup --seed=3 --play --drop=0,20 --nohud --pilot-view=Eyes "--pilot-track=at:0/at:22,melee:1/at:22.3/at:25,melee:1/at:25.3/at:60" --quit-after=28.4
+
+sha256
+936c6c8abea7f0f4c3a2f29f53ee603890592f1217d09f6e72a87f7d34876d70  strike-old-top-new-bottom.jpg
+ac5a15ba81ebbfbca6111a6c1a502e40e3440c0d2b51d46c9db0cef0bf52831d  strike.jpg
+bc702f47f4b7deb422072da156c4f8a5b231ac9a26ab6a9b035ebd8746488a86  strike.webm
