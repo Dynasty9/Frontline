@@ -113,6 +113,9 @@ const NAMES := [
 var WEAPONS := {
 	"rifle": {"name": "Rifle", "dmg": 30.0, "range": 60.0, "interval": 0.12, "burst": Vector2i(2, 4), "acc": 0.6, "mag": 30, "ammo": 210, "reload": 2.2, "supp": 11.0, "cart": "5.56", "snd": "rifle"},
 	"ak": {"name": "AK", "dmg": 32.0, "range": 55.0, "interval": 0.11, "burst": Vector2i(2, 5), "acc": 0.535, "mag": 30, "ammo": 210, "reload": 2.4, "supp": 12.0, "cart": "7.62x39", "snd": "rifle"},
+	# a pump shotgun, only in a player's own hands (Loadout): `dmg` is the whole charge's, shared among its pellets, `spread` how wide they
+	# go (rad), and it's loaded a shell at a time (`shells`, ShellLoad)
+	"shotgun": {"name": "Shotgun", "dmg": 162.0, "pellets": 9, "spread": 0.03, "range": 40.0, "interval": 0.82, "burst": Vector2i(1, 1), "acc": 0.6, "mag": 8, "ammo": 48, "reload": 0.56, "shells": true, "supp": 14.0, "cart": "12 gauge", "snd": "shotgun"},
 	"smg": {"name": "SMG", "dmg": 21.0, "range": 38.0, "interval": 0.08, "burst": Vector2i(3, 6), "acc": 0.55, "mag": 30, "ammo": 180, "reload": 2.0, "supp": 8.0, "cart": "9mm", "snd": "smg"},
 	"lmg": {"name": "LMG", "dmg": 26.0, "range": 72.0, "interval": 0.075, "burst": Vector2i(6, 12), "acc": 0.42, "mag": 100, "ammo": 500, "reload": 4.5, "supp": 22.0, "cart": "5.56", "snd": "mg"},
 	# a section's general-purpose machine gun on its tripod (M240B / PKM): it fires only once it's set up (deploy, s), sends long

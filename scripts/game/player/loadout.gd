@@ -13,9 +13,9 @@ extends RefCounted
 ## (Defs.WEAPONS) with a few words more, read by `Gunplay` on the host and on
 ## the player's computer alike, so neither has to know of attachments.
 
-const SLOTS: Array[String] = ["sight", "muzzle", "grip", "magazine", "rail", "armour", "pouches"]
-const SLOT_NAMES := {"sight": "Sight", "muzzle": "Muzzle", "grip": "Grip", "magazine": "Magazine", "rail": "Light and laser", "armour": "Armour", "pouches": "Pouches"}
-const RIFLE_SLOTS := 5  # the first of them hang on the rifle; the rest are on the man
+const SLOTS: Array[String] = ["weapon", "sight", "muzzle", "grip", "magazine", "rail", "armour", "pouches"]
+const SLOT_NAMES := {"weapon": "Weapon", "sight": "Sight", "muzzle": "Muzzle", "grip": "Grip", "magazine": "Magazine", "rail": "Light and laser", "armour": "Armour", "pouches": "Pouches"}
+const RIFLE_SLOTS := 6  # the first of them are his weapon and what hangs on it; the rest are on the man
 
 ## What each does. A number is a share of what it was: "aim" the time it takes
 ## to his eye, "climb" the kick up and "side" sideways, "hip" how wide his
@@ -23,7 +23,32 @@ const RIFLE_SLOTS := 5  # the first of them hang on the rifle; the rest are on t
 ## he goes on foot. "mag" rounds in a magazine; "hp" added to his own; "frags"
 ## grenades; "ammo" rounds in all; "quiet" a suppressor; "zoom" a scope.
 const NOTHING := {"id": "none", "name": "None", "text": "As it comes."}
+## The weapons a side's man can take, his side's own rifle first ("as": its key
+## in Defs.WEAPONS).
+const WEAPONS := {
+	"rifle": [
+		{"id": "rifle", "name": "M4 carbine", "text": "Thirty rounds, fast and flat. Good at any distance you can see.", "as": "rifle"},
+		{"id": "shotgun", "name": "Pump shotgun", "text": "One shot drops a man across a room and does little past 30 m. Eight shells, loaded one at a time.", "as": "shotgun"},
+	],
+	"ak": [
+		{"id": "ak", "name": "AKM", "text": "Thirty heavy rounds. It hits harder than the M4 and kicks harder.", "as": "ak"},
+		{"id": "shotgun", "name": "Pump shotgun", "text": "One shot drops a man across a room and does little past 30 m. Eight shells, loaded one at a time.", "as": "shotgun"},
+	],
+}
 const FITTINGS := {
+	"shotgun": {
+		"sight": [{"id": "ring", "name": "Ghost ring", "text": "A big ring close to the eye and an orange post. Quick to find a man in."}],
+		"muzzle": [
+			{"id": "none", "name": "Open bore", "text": "The pattern spreads fast: hard to miss with across a room."},
+			{"id": "choke", "name": "Choke", "text": "Holds the pellets closer together: deadlier further off, less forgiving near.", "pattern": 0.62, "hip": 1.1},
+		],
+		"grip": [{"id": "none", "name": "Pump", "text": "Haul it back, slam it forward."}],
+		"magazine": [
+			{"id": "buck", "name": "Buckshot", "text": "Nine pellets in every shell."},
+			{"id": "slug", "name": "Slugs", "text": "One heavy ball of lead that carries to 80 m. You have to aim it.", "pellets": 1, "pattern": 0.08, "dmg": 0.6, "cart": "12 gauge slug", "range": 2.0},
+		],
+		"rail": [NOTHING],
+	},
 	"rifle": {
 		"sight": [
 			{"id": "holo", "name": "Holographic sight", "text": "A wide window with a ring and dot. Quick, and easy to keep on a running man."},
@@ -99,11 +124,23 @@ static func rifle_of(team: int) -> String:
 	return String(Defs.UNITS["commander" if team == 0 else "r_commander"].weapon)
 
 
-## Everything that goes in `slot` on `rifle`, in order.
-static func choices(rifle: String, slot: String) -> Array:
+## The weapon (its key in Defs.WEAPONS) a man of the side whose rifle is `rifle`
+## has in his hands with `kit`.
+static func carried(rifle: String, kit: PackedInt32Array) -> String:
+	var from: Array = WEAPONS.get(rifle, [])
+	if kit.is_empty() or kit[0] <= 0 or kit[0] >= from.size():
+		return rifle
+	return String(from[kit[0]].as)
+
+
+## Everything that goes in `slot` on a man of the side whose rifle is `rifle`,
+## in order: on the weapon that `kit` puts in his hands.
+static func choices(rifle: String, slot: String, kit := PackedInt32Array()) -> Array:
 	if GEAR.has(slot):
 		return GEAR[slot]
-	return (FITTINGS.get(rifle, FITTINGS["rifle"]) as Dictionary)[slot]
+	if slot == "weapon":
+		return WEAPONS.get(rifle, [NOTHING])
+	return (FITTINGS.get(carried(rifle, kit), FITTINGS["rifle"]) as Dictionary)[slot]
 
 
 ## What he's issued: the first of each.
@@ -119,9 +156,12 @@ static func clean(rifle: String, said: Variant) -> PackedInt32Array:
 	var kit := issued()
 	if not (said is PackedInt32Array or said is Array):
 		return kit
-	for i in mini(kit.size(), said.size()):
-		var at: Variant = said[i]
-		if (at is int or at is float) and int(at) > 0 and int(at) < choices(rifle, SLOTS[i]).size():
+	var told := Array(said)
+	if told.size() == SLOTS.size() - 1:
+		told.push_front(0)  # (kept from before there was a weapon to choose)
+	for i in mini(kit.size(), told.size()):
+		var at: Variant = told[i]
+		if (at is int or at is float) and int(at) > 0 and int(at) < choices(rifle, SLOTS[i], kit).size():
 			kit[i] = int(at)
 	return kit
 
@@ -129,7 +169,7 @@ static func clean(rifle: String, said: Variant) -> PackedInt32Array:
 ## What `kit` has in `slot`.
 static func pick(rifle: String, kit: PackedInt32Array, slot: String) -> Dictionary:
 	var i := SLOTS.find(slot)
-	var from := choices(rifle, slot)
+	var from := choices(rifle, slot, kit)
 	return from[kit[i] if i < kit.size() and kit[i] < from.size() else 0]
 
 
@@ -165,6 +205,9 @@ static func has(rifle: String, kit: PackedInt32Array, what: String) -> bool:
 static func weapon(rifle: String, w: Dictionary, kit: PackedInt32Array) -> Dictionary:
 	if w.is_empty():
 		return w
+	var key := carried(rifle, kit)
+	if key != rifle:
+		w = Defs.WEAPONS[key]
 	var out := w.duplicate()
 	var h := Gunplay.handling(w).duplicate()
 	h[1] *= share(rifle, kit, "aim")
@@ -175,8 +218,14 @@ static func weapon(rifle: String, w: Dictionary, kit: PackedInt32Array) -> Dicti
 	out["hip"] = share(rifle, kit, "hip")
 	out["flash"] = share(rifle, kit, "flash")
 	out["mag"] = int(number(rifle, kit, "mag", float(w.mag)))
-	out["ammo"] = int(number(rifle, kit, "ammo", float(w.ammo)))
+	out["ammo"] = _rounds(rifle, kit, w)
 	out["reload"] = float(w.reload) * share(rifle, kit, "reload")
+	if w.has("pellets"):
+		out["pellets"] = int(number(rifle, kit, "pellets", float(w.pellets)))
+		out["spread"] = float(w.spread) * share(rifle, kit, "pattern")
+		out["dmg"] = float(w.dmg) * share(rifle, kit, "dmg")
+		out["range"] = float(w.range) * share(rifle, kit, "range")
+		out["cart"] = String(pick(rifle, kit, "magazine").get("cart", w.cart))
 	if has(rifle, kit, "quiet"):
 		out["quiet"] = true
 		out["snd"] = "quiet"
@@ -209,8 +258,8 @@ static func changes(rifle: String, kit: PackedInt32Array, slot: String, n: int) 
 	for k in now.size():
 		if absf(float(now[k][1]) - float(was[k][1])) > 0.004:
 			out.append([now[k][0], now[k][1] > was[k][1]])
-	var it: Dictionary = choices(rifle, slot)[n]
-	var issued_there: Dictionary = choices(rifle, slot)[0]
+	var it: Dictionary = choices(rifle, slot, kit)[n]
+	var issued_there: Dictionary = choices(rifle, slot, kit)[0]
 	for w: Array in [["zoom", "Four times closer"], ["quiet", "No flash, quiet"], ["light", "Light"], ["laser", "Aiming dot"]]:
 		if it.get(w[0], false) != issued_there.get(w[0], false):
 			out.push_front([w[1], it.has(w[0])])
@@ -218,10 +267,20 @@ static func changes(rifle: String, kit: PackedInt32Array, slot: String, n: int) 
 		out.append(["Bigger flash", false])
 	if it.has("frags"):
 		out.append([_counted(int(it.frags) - 2, "grenade"), int(it.frags) > 2])
+	if it.has("pattern") and not it.has("pellets"):
+		out.append(["Tighter pattern", true])
 	if it.has("ammo"):
-		var usual := int(Defs.WEAPONS[rifle].ammo)
-		out.append([_counted(int(it.ammo) - usual, "round"), int(it.ammo) > usual])
+		var w: Dictionary = Defs.WEAPONS[carried(rifle, kit)]
+		var more := _rounds(rifle, with, w) - int(w.ammo)
+		out.append([_counted(more, "shell" if w.has("shells") else "round"), more > 0])
 	return out
+
+
+## How many rounds he goes with in all. What the pouches hold is told in his
+## rifle's: a man with another weapon has the same share of what's usual for it.
+static func _rounds(rifle: String, kit: PackedInt32Array, w: Dictionary) -> int:
+	var usual := float(Defs.WEAPONS[rifle].ammo)
+	return roundi(number(rifle, kit, "ammo", usual) * float(w.ammo) / usual)
 
 
 static func _counted(n: int, what: String) -> String:
@@ -231,12 +290,16 @@ static func _counted(n: int, what: String) -> String:
 static func _figures(rifle: String, kit: PackedInt32Array) -> Array:
 	var w := weapon(rifle, Defs.WEAPONS[rifle], kit)
 	var h: Array = w.handling
+	# (a shell at a time: as long as filling it takes)
+	var reload := float(w.reload) * (float(w.mag) if w.has("shells") else 1.0)
 	return [
+		["Damage", _bar(float(w.dmg), 10.0, 165.0)],
+		["Range", _bar(float(Ballistics.of(w)[4]), 15.0, 310.0)],
 		["Handling", _bar(float(h[1]), 0.34, 0.13)],
 		["Recoil control", _bar(float(h[2]) * (1.0 + float(h[3])), 0.017, 0.004)],
 		["Hip fire", _bar(float(w.hip), 1.5, 0.45)],
 		["Magazine", _bar(float(w.mag), 5.0, 45.0)],
-		["Reload", _bar(float(w.reload), 3.4, 1.5)],
+		["Reload", _bar(reload, 5.4 if w.has("shells") else 3.4, 1.5)],
 		["Speed", _bar(share(rifle, kit, "pace"), 0.8, 1.15)],
 		["Protection", _bar(100.0 + number(rifle, kit, "hp", 0.0), 45.0, 145.0)],
 	]

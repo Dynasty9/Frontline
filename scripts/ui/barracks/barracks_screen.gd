@@ -268,7 +268,7 @@ func choose_slot(i: int, quiet := false) -> void:
 		b.hide()  # (gone at the end of the frame, and not to be drawn again before)
 		b.queue_free()
 	_tiles.clear()
-	var from := Loadout.choices(rifle, Loadout.SLOTS[slot])
+	var from := Loadout.choices(rifle, Loadout.SLOTS[slot], kit)
 	for n in from.size():
 		var b := _bare_button(TILE)
 		b.pressed.connect(func() -> void: choose(n))
@@ -289,11 +289,14 @@ func choose_named(what: String) -> void:
 
 ## Puts choice `n` in the slot he's on.
 func choose(n: int) -> void:
-	var from := Loadout.choices(rifle, Loadout.SLOTS[slot])
+	var from := Loadout.choices(rifle, Loadout.SLOTS[slot], kit)
 	n = clampi(n, 0, from.size() - 1)
 	if kit[slot] == n:
 		return
 	kit[slot] = n
+	if Loadout.SLOTS[slot] == "weapon":
+		for i in range(1, Loadout.RIFLE_SLOTS):
+			kit[i] = 0  # (what hung on the other doesn't fit this one)
 	Loadout.keep(team, kit)
 	if slot < Loadout.RIFLE_SLOTS:
 		room.show_rifle(team, kit)
@@ -422,7 +425,7 @@ func _lay_out() -> void:
 	_text.position = Vector2(side, top + 32.0)
 	_text.size = Vector2(SIDE_W, 60.0)
 	_bars.position = Vector2(side, top + 116.0)
-	_bars.size = Vector2(SIDE_W, 7.0 * 32.0)
+	_bars.size = Vector2(SIDE_W, 9.0 * 32.0)
 	var foot := _page.size.y - 44.0 - TILE.y
 	for n in _tiles.size():
 		_tiles[n].position = Vector2(LEFT + n * (TILE.x + GAP), foot)
@@ -478,7 +481,7 @@ func _draw_row(b: Button, i: int) -> void:
 
 func _draw_tile(b: Button, n: int) -> void:
 	var s := Loadout.SLOTS[slot]
-	var it: Dictionary = Loadout.choices(rifle, s)[n]
+	var it: Dictionary = Loadout.choices(rifle, s, kit)[n]
 	var on := kit[slot] == n
 	var r := Rect2(Vector2.ZERO, TILE)
 	b.draw_rect(r, UiKit.panel_shade(0.78 if on or b.is_hovered() else 0.58))

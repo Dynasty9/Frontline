@@ -154,6 +154,7 @@ static func clip_files() -> PackedStringArray:
 var _kit_only := false
 ## The steps of the model being made (begin, step), and what each leaves the next.
 var _job := {}
+var carries := ""  # and the weapon he took instead of his trade's (its key in Defs.WEAPONS)
 var armour := "standard"  # what a player chose for his own man (Loadout.GEAR): set before he's built
 var _as_built := false  # drawn as built here, whatever he is (the character couldn't be had)
 
@@ -270,9 +271,9 @@ func _make_kit(utype: String, team: int, rng_seed: int) -> void:
 	# weapon (forward is -z; grip near the origin, handguard ahead of it)
 	gun = _joint(torso, Vector3(0.1, 0.32, -0.3))
 	look = "rifle"
-	var w: String = u.get("weapon", "")
-	fore_z = {"smg": -0.24, "lmg": -0.55, "gpmg": -0.6, "sniper_rifle": -0.42, "pistol": -0.1, "ak": -0.27}.get(w, -0.3)
-	muzzle_local = {"rifle": Vector3(0, 0.02, -0.525), "ak": Vector3(0, 0.0, -0.557), "smg": Vector3(0, 0.02, -0.405),
+	var w: String = carries if carries != "" else str(u.get("weapon", ""))
+	fore_z = {"smg": -0.24, "lmg": -0.55, "gpmg": -0.6, "sniper_rifle": -0.42, "pistol": -0.1, "ak": -0.27, "shotgun": -0.375}.get(w, -0.3)
+	muzzle_local = {"rifle": Vector3(0, 0.02, -0.525), "ak": Vector3(0, 0.0, -0.557), "smg": Vector3(0, 0.02, -0.405), "shotgun": Vector3(0, 0.02, -0.635),
 		"lmg": Vector3(0, 0.0, -0.79) if team == 1 else Vector3(0, 0.0, -0.63),
 		"gpmg": Vector3(0, 0.0, -0.79) if team == 1 else Vector3(0, 0.0, -0.85),
 		"sniper_rifle": Vector3(0, 0.0, -0.88) if team == 1 else Vector3(0, 0.0, -0.855)}.get(w, Vector3(0, 0, -0.6))
@@ -285,6 +286,8 @@ func _make_kit(utype: String, team: int, rng_seed: int) -> void:
 			akm(gun, dark, wood)
 		"smg":
 			m4(gun, dark, dark, true)
+		"shotgun":
+			BakedParts.add(gun, ARMS + "shotgun.res", {"metal": dark})
 		"lmg":
 			look = "lmg"
 			if team == 1:
@@ -434,6 +437,8 @@ func _make_skin() -> void:
 ## and what isn't held in both hands.
 func _held_as() -> Array[Vector3]:
 	var theirs: bool = _job.team == 1
+	if carries == "shotgun":
+		return [Vector3(0, -0.035, 0.3)]
 	match str((Defs.UNITS[_job.utype] as Dictionary).get("weapon", "")) if _job.utype != "rifleman" else "":
 		"rifle", "smg": return [Vector3(0, -0.02, 0.23)]
 		"ak": return [Vector3(0, -0.036, 0.27)]

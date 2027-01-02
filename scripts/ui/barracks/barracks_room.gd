@@ -24,6 +24,7 @@ const RESTS := [[0.545, 0.1278, 0.0649], [-0.12, 0.104, 0.079]]
 ## of the grip), how far off, and how far round to the front of it (rad).
 const LOOKS := {
 	"": [Vector3(0.0, 0.09, -0.2), 1.02, 0.0],
+	"weapon": [Vector3(0.0, 0.09, -0.2), 1.02, 0.0],
 	"sight": [Vector3(0.0, 0.17, -0.12), 0.84, 0.36],
 	"muzzle": [Vector3(0.0, 0.11, -0.60), 0.76, -0.42],
 	"grip": [Vector3(0.0, 0.05, -0.33), 0.84, -0.2],
@@ -171,7 +172,8 @@ func show_rifle(side: int, kit: PackedInt32Array) -> void:
 	add_child(rifle)
 	_stand(side)
 	var key := Loadout.rifle_of(side)
-	var name_of := ViewmodelRifle.of(key)
+	var held := Loadout.carried(key, kit)
+	var name_of := ViewmodelRifle.of(held)
 	if not ViewmodelRifle.has(name_of):
 		# (the browser's build leaves the close-up rifles out: the one he carries on the field)
 		var steel := Color(0.12, 0.125, 0.13)
@@ -182,15 +184,16 @@ func show_rifle(side: int, kit: PackedInt32Array) -> void:
 		return
 	var parts := ViewmodelRifle.add(rifle, name_of, Loadout.pick_id(key, kit, "magazine"))
 	_points.clear()
-	var ak := key == "ak"
-	_points["muzzle"] = (ViewmodelRifle.AKM_MUZZLE if ak else ViewmodelRifle.M4_MUZZLE) + Vector3(0.0, 0.0, 0.022)
+	if held == "shotgun":
+		_show_shells(parts, Loadout.pick_id(key, kit, "magazine") == "slug")
+	_points["muzzle"] = ViewmodelRifle.muzzle_of(held) + Vector3(0.0, 0.0, 0.022)
 	if parts.has("magazine"):
 		_points["magazine"] = (parts.magazine as MeshInstance3D).get_aabb().get_center()
 	for fitting: Array in ViewmodelRifle.fittings(key, kit):
 		var hung := ViewmodelRifle.fit(rifle, name_of, fitting[1])
 		if hung != null:
 			_points[fitting[0]] = hung.get_aabb().get_center()
-	var through: Dictionary = (ViewmodelRifle.AKM_SIGHTS if key == "ak" else ViewmodelRifle.M4_SIGHTS)[Loadout.pick_id(key, kit, "sight")]
+	var through: Dictionary = ViewmodelRifle.sights(held)[Loadout.pick_id(key, kit, "sight")]
 	# (where he looks through it, not the middle of it: a side mount reaches down
 	# the receiver, and iron sights are a forearm apart)
 	var along: float = (_points.sight as Vector3).z if through.has("optic") and _points.has("sight") else float(through.at)
@@ -198,6 +201,24 @@ func show_rifle(side: int, kit: PackedInt32Array) -> void:
 	if through.has("glass"):
 		ViewmodelRifle.glass(rifle, Vector3(0.0, through.eye, through.at), (through.glass as Vector2) * 2.04, through.get("round", false))
 	_lit_as(rifle, ARMS)
+
+
+## The shotgun's shells stand in a row on the bench before it, of the kind he's
+## taking.
+func _show_shells(parts: Dictionary[String, Node3D], slugs: bool) -> void:
+	var one := parts["slug" if slugs else "shell"] as MeshInstance3D
+	(parts["shell" if slugs else "slug"] as MeshInstance3D).hide()
+	_points["grip"] = (parts.pump as MeshInstance3D).get_aabb().get_center()
+	# (on its brass, the floor of it at the bench's top)
+	var stand := rifle.global_transform.affine_inverse() * global_transform if rifle.is_inside_tree() else rifle.transform.affine_inverse()
+	for i in 8:
+		var shell := one if i == 0 else one.duplicate() as MeshInstance3D
+		if i > 0:
+			rifle.add_child(shell)
+		var at := Vector3(RIFLE.x + 0.02 + i * 0.028 + 0.004 * sin(i * 7.0), BENCH.y + 0.0395, RIFLE.z + 0.03 + 0.006 * cos(i * 5.0))
+		if i == 3:
+			_points["magazine"] = stand * at
+		shell.transform = stand * Transform3D(Basis(Vector3.UP, i * 1.9) * Basis(Vector3.RIGHT, PI * 0.5), at)
 
 
 ## `on` and all that's in it, lit as `what` (ROOM, ARMS or HIM).
