@@ -114,6 +114,24 @@ static var SHADOW_LOD_BIAS := float(OS.get_environment("FL_SHADOW_LOD_BIAS")) if
 const DISTANT_SHADOW_LOD_BIAS := 0.1
 
 
+## The same for a block's trees. FL_LEAF_SHADOW_LOD_BIAS: another, to
+## measure; 1 has them cast for themselves, every leaf of them.
+static var LEAF_SHADOW_LOD_BIAS := float(OS.get_environment("FL_LEAF_SHADOW_LOD_BIAS")) if OS.has_environment("FL_LEAF_SHADOW_LOD_BIAS") else 0.25
+
+
+## A merged mesh that can't go into a proxy of plain triangles (leaves are cut
+## out by their picture, and sway) casts through a shadows-only instance of
+## itself under it, which picks its own level of detail.
+static func cast_through_twin(mi: MeshInstance3D) -> void:
+	if LEAF_SHADOW_LOD_BIAS >= 1.0:
+		return
+	var twin := shadow_proxy_of(mi.mesh)
+	twin.material_override = mi.material_override
+	twin.lod_bias = LEAF_SHADOW_LOD_BIAS
+	cast_through_proxy(mi, mi.cast_shadow)
+	mi.add_child(twin)
+
+
 ## One shape drawn many times over (a track's shoes, a wall's sandbags) casts
 ## through a second, shadows-only instance of the same MultiMesh under it. The
 ## two share the transforms, so laying the shoes afresh moves both at once, but

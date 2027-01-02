@@ -1160,6 +1160,8 @@ func _hang_meshes(job: BatchJob, started := -1) -> bool:
 			if job.proxied and key in job.casters:
 				instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			job.holder.add_child(instance)
+			if instance.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_ON:
+				ShadowProxies.cast_through_twin(instance)
 			job.surfaces[key] = made[i]
 		else:
 			var k := i - job.keys.size()
