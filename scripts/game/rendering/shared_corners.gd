@@ -12,11 +12,20 @@ static var on := not OS.has_environment("FL_NO_SHARED_CORNERS")
 
 ## A triangle list's surface (its index none, or every corner in order) and its
 ## levels of detail, given shared corners. `places`: only where a corner is
-## counts, for a mesh that's only ever a shadow. Left as it is off the main
-## thread, where native code can't be called.
+## counts, for a mesh that's only ever a shadow. Native code may only be called
+## on the main thread: a model being built in slices has it do this, and a
+## surface made on any other thread is left as it is.
 static func share(arrays: Array, lods: Dictionary, places := false) -> void:
-	if not on or OS.get_thread_caller_id() != OS.get_main_thread_id():
+	if not on:
 		return
+	var here := OS.get_thread_caller_id()
+	if here == OS.get_main_thread_id():
+		_share(arrays, lods, places)
+	elif here == Mats.slicer_tid:
+		Mats.slicer.call(&"on_main", _share.bind(arrays, lods, places))
+
+
+static func _share(arrays: Array, lods: Dictionary, places: bool) -> void:
 	var v: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 	var n := PackedVector3Array()
 	var c := PackedColorArray()
