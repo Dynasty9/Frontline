@@ -511,7 +511,7 @@ func pose(dt: float, aim: float, sprint: float, reload: float, step: float, stri
 		at += turned[0] * (1.0 - aim * 0.7)
 		rot += turned[1] * (1.0 - aim * 0.7)
 	elif change != null:
-		var turned := change.turn(reload)
+		var turned := change.turn(reload, dt)
 		at += turned[0]
 		rot += turned[1]
 	if look_over != null:
@@ -561,7 +561,7 @@ func pose(dt: float, aim: float, sprint: float, reload: float, step: float, stri
 		change.work(reload, reload_time)
 	if look_over != null and reload < 0.0:
 		look_over.work()
-	if pistol != null and reload < 0.0 and look_over.much <= 0.0:
+	if pistol != null and reload < 0.0 and look_over.much <= 0.0 and change.much <= 0.0:
 		pistol.join(lowered)
 	_work(dt, reload, aim)
 	flash.going = eye().basis * _going if _going != Vector3.INF else Vector3.ZERO
