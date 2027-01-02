@@ -62,7 +62,7 @@ Platforms without the extension use AStar3D. This is not a full Rust server rewr
 - Vehicles retain articulated pivots and use one material surface per part beyond
   100 m. Near materials remain detailed. Wrecks skip this extra baking work during
   combat. This reduces draw submissions but adds work when a new vehicle loads.
-- Neutral walls, floors and crates share drawing surfaces in 64 m cells. Changing
+- Neutral walls, floors and crates share drawing surfaces in 32 m cells. Changing
   an object removes only its triangles and restores its individual meshes; the
   rest of the cell stays batched. Original collision and entity state are retained.
 - Walking observers bypass obstruction-cache bookkeeping for sight lines they

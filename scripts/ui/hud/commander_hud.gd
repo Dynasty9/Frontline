@@ -256,8 +256,10 @@ func _draw_ammo(ci: CanvasItem, size: Vector2) -> void:
 	if loading:
 		var bar := Rect2(right - 160.0 * k, y + 10.0 * k, 160.0 * k, 3.0 * k)
 		ci.draw_rect(bar, UiKit.RULE2)
-		ci.draw_rect(Rect2(bar.position, Vector2(bar.size.x * clampf(float(t.reload), 0.0, 1.0), bar.size.y)), UiKit.ACCENT)
-		UiKit.caps_at(ci, Vector2(right - 160.0 * k, y + 26.0 * k), "reloading", fs(10), UiKit.ACCENT)
+		# (a gun loaded a shell at a time: how full it is, not how far he is with the one)
+		var done := float(mag) / full if w.has("shells") else clampf(float(t.reload), 0.0, 1.0)
+		ci.draw_rect(Rect2(bar.position, Vector2(bar.size.x * done, bar.size.y)), UiKit.ACCENT)
+		UiKit.caps_at(ci, Vector2(right - 160.0 * k, y + 26.0 * k), "loading" if w.has("shells") else "reloading", fs(10), UiKit.ACCENT)
 	# grenades: a pip each
 	var frags := int(t.frags)
 	var gx := right - 160.0 * k
@@ -267,7 +269,8 @@ func _draw_ammo(ci: CanvasItem, size: Vector2) -> void:
 		ci.draw_circle(Vector2(right - 6.0 * k - i * 14.0 * k, gy - 4.0 * k), 4.0 * k, UiKit.TEXT)
 	if frags <= 0:
 		mono_c(ci, Vector2(right - 6.0 * k, gy), "0", fs(11), _small())
-	if mag == 0 and not loading and int(t.reserve) > 0:
+	# (a gun fed a shell at a time he starts on by himself)
+	if mag == 0 and not loading and not w.has("shells") and int(t.reserve) > 0:
 		# the empty click: say what to press (under the word of a man he's just put down)
 		var key := Keys.label("foot_reload")
 		var c := size * 0.5 + Vector2(0.0, 88.0 * k)

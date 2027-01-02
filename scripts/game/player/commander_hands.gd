@@ -43,7 +43,9 @@ var muzzle := Vector3(0.0, 0.02, -0.52)
 var reflex := false  # a reflex sight, whose lit mark is drawn on the glass (CommanderHud)
 var mark := "ring"  # what's lit in it: "ring" (and a dot), "dot", "chevron"
 var kit := PackedInt32Array()  # what he took from the barracks (Loadout)
-var weapon := "rifle"
+var weapon := "rifle"  # his side's rifle, by which his kit is read
+var carried := "rifle"  # and what he has in his hands
+var pump: PumpGun  # the shotgun's works, if that's what it is
 var quiet := false  # a suppressor: no flame at the muzzle to speak of, more smoke
 var flare := 1.0  # how big its flash is (a brake's is bigger)
 var lamp: SpotLight3D  # the torch on the rifle, if he has one
@@ -105,7 +107,8 @@ static func make(team: int, held: String, look: SkinnedRifleman = null, taken :=
 	h.name = "CommanderHands"
 	h.kit = Loadout.clean(held, taken)
 	h.weapon = held
-	h._build(team, look, not simple and FirstPersonArms.has() and ViewmodelRifle.has(ViewmodelRifle.of(held)))
+	h.carried = Loadout.carried(held, h.kit)
+	h._build(team, look, not simple and FirstPersonArms.has() and ViewmodelRifle.has(ViewmodelRifle.of(h.carried)))
 	return h
 
 
@@ -119,7 +122,9 @@ func _build(team: int, look: SkinnedRifleman, modelled: bool) -> void:
 	var fore := -0.3
 	if modelled:
 		_real_arms(team, look)
-		if weapon == "ak":
+		if carried == "shotgun":
+			_real_shotgun()
+		elif weapon == "ak":
 			_real_akm()
 		else:
 			_real_carbine()
@@ -146,9 +151,12 @@ func _build(team: int, look: SkinnedRifleman, modelled: bool) -> void:
 	flash.position = muzzle
 	flash.quiet = quiet
 	flash.flare = flare
-	flash.slots = 3.0 if weapon == "ak" else 5.0
+	flash.slots = 3.0 if weapon == "ak" or pump != null else 5.0
 	gun.add_child(flash)
-	flash.build(rig, ViewmodelCarbine.CASE_762 if weapon == "ak" else ViewmodelCarbine.CASE_556)
+	var cases := ViewmodelCarbine.CASE_762 if weapon == "ak" else ViewmodelCarbine.CASE_556
+	if pump != null:
+		cases = ViewmodelCarbine.SLUG_12 if Loadout.pick_id(weapon, kit, "magazine") == "slug" else ViewmodelCarbine.BUCK_12
+	flash.build(rig, cases)
 	light = OmniLight3D.new()
 	light.light_color = Color(1.0, 0.75, 0.45)
 	light.omni_range = 5.0
@@ -167,12 +175,12 @@ func _real_arms(team: int, look: SkinnedRifleman) -> void:
 	support = FirstPersonArms.make(gloves, true, look)
 	gun.add_child(trigger_arm)
 	gun.add_child(support)
-	var rifle := ViewmodelRifle.of(weapon)
+	var rifle := ViewmodelRifle.of(carried)
 	_grips = FirstPersonArms.hold(rifle + " grip")
 	_ready_grip = FirstPersonArms.hold(rifle + " ready")
 	_opened = FirstPersonArms.hold("open").mirrored()
 	holds = FirstPersonArms.hold(rifle + " guard")
-	_on_magazine = FirstPersonArms.hold(rifle + " magazine")
+	_on_magazine = FirstPersonArms.hold("shell" if carried == "shotgun" else rifle + " magazine")
 	trigger_arm.take(_ready_grip)
 	support.take(holds)
 
@@ -208,7 +216,7 @@ func _fit(rifle: String, sights: Dictionary, muzzles: Dictionary, lamp_at: Vecto
 	quiet = on.get("quiet", false)
 	flare = float(on.get("flash", 1.0)) * (0.3 if quiet else 1.0)
 	var grip := Loadout.pick_id(weapon, kit, "grip")
-	if grip != "none":
+	if grip != "none" and pump == null and rifle != "shotgun":
 		holds = FirstPersonArms.hold(rifle + " " + grip)
 	_mag_up = MAG_UP.get(Loadout.pick_id(weapon, kit, "magazine"), 0.0)
 	laser = Loadout.has(weapon, kit, "laser")
@@ -280,6 +288,24 @@ func _real_akm() -> void:
 	_fit("akm", ViewmodelRifle.AKM_SIGHTS, ViewmodelRifle.AKM_MUZZLES, ViewmodelRifle.AKM_LAMP)
 
 
+## The pump shotgun: his other hand on the pump, a ring to look through.
+func _real_shotgun() -> void:
+	var parts := ViewmodelRifle.add(gun, "shotgun")
+	bolt = parts["bolt"]
+	trigger = parts["trigger"]
+	trigger_at = ViewmodelRifle.SHOTGUN_TRIGGER
+	interval = Gunplay.SHOTGUN[0]
+	_port = ViewmodelRifle.SHOTGUN_PORT
+	muzzle = ViewmodelRifle.SHOTGUN_MUZZLE
+	_real_poses()
+	_fit("shotgun", ViewmodelRifle.SHOTGUN_SIGHTS, {}, Vector3.ZERO)
+	flare = 1.25
+	# (a longer gun with nothing hung under it: held in closer, or it's all barrel)
+	hip_pose = [Vector3(0.145, -0.285, -0.32), Vector3(0.05, 0.17, -0.08)]
+	sprint_pose = [Vector3(0.2, -0.31, -0.36), Vector3(-0.22, 0.5, 0.3)]
+	pump = PumpGun.new(self, parts, Loadout.pick_id(weapon, kit, "magazine") == "slug")
+
+
 ## How the character's arms carry a rifle, kept so the cut ends of his sleeves
 ## (at the elbows) stay below the edge of the view: low at his right hip, turned
 ## in so the receiver shows its side and the muzzle is on the middle of the
@@ -343,7 +369,21 @@ func fired(jump := 1.0, aim := 0.0) -> void:
 	_since = 0.0
 	var off := sin(float(_rounds) * 2.4)
 	_kick_v += Vector3(1.5, 1.7 + 0.35 * sin(float(_rounds) * 4.1), off * 1.5) * jump * lerpf(HIP_KICK, 1.0, aim)
-	flash.fired(aim, _eye(), gun.transform, _port)
+	flash.fired(aim, _eye(), gun.transform)
+	if pump != null:
+		pump.fired()  # (its empty comes out as he hauls the pump back)
+	else:
+		throw_case()
+
+
+## The empty out of the port, from the rifle as it is now.
+func throw_case() -> void:
+	flash.throw_case(_eye(), gun.transform, _port, 0.62 if pump != null else 1.0)
+
+
+## A knock to the rifle from his own hands: back, up and round (m/s, rad/s).
+func jolt(by: Vector3) -> void:
+	_kick_v += by
 
 
 ## His eye in the world: the rifle's frame at full size, for what leaves the rifle.
@@ -416,7 +456,12 @@ func pose(dt: float, aim: float, sprint: float, reload: float, step: float, stri
 			# (what the magazine turned it by, it keeps till the bolt is home)
 			at += reload_dip[0] * (over - dip) * over + RACK_ROLL[0] * over
 			rot += reload_dip[1] * (over - dip) * over + RACK_ROLL[1] * over
-	_change_magazine(reload)
+	if pump != null:
+		var turned := pump.turn(dt, aim)
+		at += turned[0] * (1.0 - aim * 0.7)
+		rot += turned[1] * (1.0 - aim * 0.7)
+	else:
+		_change_magazine(reload)
 	at = at.lerp(LOWERED[0], lowered)
 	rot = rot.lerp(LOWERED[1], lowered)
 	at += jab_pose[0] * jab
@@ -468,7 +513,10 @@ const ON_TRIGGER := 0.7  # how long after a round his finger stays there (s)
 ## (`CHANGE`), and the trigger under his finger.
 func _work(dt: float, reload: float, aim: float) -> void:
 	_since += dt
-	if bolt != null:
+	if pump != null:
+		pump.work(dt, _since, empty)
+		bolt.position.z = pump.back * ViewmodelRifle.PUMP_BACK
+	elif bolt != null:
 		var back := ViewmodelRifle.bolt_at(_since, interval)
 		if empty and stays_open and reload < CATCH:
 			back = maxf(back, smoothstep(0.0, 0.02, _since))
@@ -479,7 +527,7 @@ func _work(dt: float, reload: float, aim: float) -> void:
 		trigger.transform = Transform3D(turn, trigger_at - turn * trigger_at)
 		if trigger_arm != null:
 			# (it stays on the trigger while he aims, and a moment after a burst)
-			var wanted := reload < 0.0 and (pulled or aim > 0.4 or _since < ON_TRIGGER)
+			var wanted := reload < 0.0 and (pump == null or not pump.busy()) and (pulled or aim > 0.4 or _since < ON_TRIGGER)
 			_on_trigger = move_toward(_on_trigger, 1.0 if wanted else 0.0, dt / (0.05 if pulled else 0.16))
 			var one := _ready_grip.toward(_grips, smoothstep(0.0, 1.0, _on_trigger))
 			if _hooked > 0.0:
@@ -596,12 +644,12 @@ func _rack(reload: float) -> void:
 	_hooked = lerpf(RACK[i - 1][3], RACK[i][3], u)
 	_let_go = lerpf(RACK[i - 1][5], RACK[i][5], u)
 	var hook := FirstPersonArms.hold("akm bolt")
-	trigger_arm.transform = _between(_grips.at, hook.at, lerpf(RACK[i - 1][2], RACK[i][2], u), (RACK[i - 1][1] as Vector3).lerp(RACK[i][1], u))
+	trigger_arm.transform = between(_grips.at, hook.at, lerpf(RACK[i - 1][2], RACK[i][2], u), (RACK[i - 1][1] as Vector3).lerp(RACK[i][1], u))
 
 
 ## A hand `much` of the way from one place to another, `off` it: the hollow of
 ## its palm goes straight there, the hand turning about it as it goes.
-static func _between(from: Transform3D, to: Transform3D, much: float, off := Vector3.ZERO) -> Transform3D:
+static func between(from: Transform3D, to: Transform3D, much: float, off := Vector3.ZERO) -> Transform3D:
 	var turn := Basis(from.basis.get_rotation_quaternion().slerp(to.basis.get_rotation_quaternion(), much))
 	var palm := (from * FirstPersonArms.PALM).lerp(to * FirstPersonArms.PALM, much) + off
 	return Transform3D(turn, palm - turn * FirstPersonArms.PALM)
@@ -623,7 +671,7 @@ func _change_step(reload: float) -> Array:
 func _change_at(reload: float) -> Transform3D:
 	var now := _change_step(reload)
 	var u: float = now[2]
-	return _between(holds.at, _magazine_hand(), lerpf(now[0][2], now[1][2], u), (now[0][1] as Vector3).lerp(now[1][1], u))
+	return between(holds.at, _magazine_hand(), lerpf(now[0][2], now[1][2], u), (now[0][1] as Vector3).lerp(now[1][1], u))
 
 
 ## And how its fingers are: they open as it leaves one thing and close on the next.

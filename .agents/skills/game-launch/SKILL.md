@@ -51,6 +51,9 @@ happen", that's `sim` (a counter in `--stats`, or the test port), never a render
   extension (`python tools/build_native.py`), where the game would hang at a parse error,
   and makes the folders of `--screenshot`/movie paths. `live` runs
   aren't queued; `--no-queue` skips the queue and caps (timing runs on a quiet machine only).
+- **Its raw films and stills clear themselves away** (`tools/takes.py`): films a day after they
+  were made, stills after three, sooner if they pass 3 GB or the disk has under 10 GB free, never
+  in the first two hours. Cut and push the clip the same day, or add `--keep`.
 - **`--max-fps 60`** on rendered profiles (`--max-fps 0` to lift it, e.g. for GPU timing).
 - Rendered profiles add `--perf=0` (the user's settings may show the FPS overlay) and their
   `--preset`; your own switches after `--` win (they come last).
