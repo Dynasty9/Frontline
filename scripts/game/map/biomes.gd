@@ -101,7 +101,8 @@ static func of(settings: Dictionary) -> String:
 	var mission := String(settings.get("mission", ""))
 	if mission != "":
 		return String(MissionList.find(mission).get("biome", VALLEY))
-	if String(settings.get("scenario", "")) != "":
+	# (a premade battlefield is the country its maker drew)
+	if String(settings.get("scenario", "")) != "" or String(settings.get("map", "")) != "":
 		return VALLEY
 	var want := String(settings.get("biome", VALLEY))
 	if want == RANDOM:

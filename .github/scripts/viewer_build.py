@@ -87,7 +87,7 @@ try:
     # the characters and the soundtrack go beside the game, not in it
     presets = root / "export_presets.cfg"
     text = presets.read_text()
-    web = re.search(r'name="Web".*?include_filter="assets/infantry/\*\.zip"', text, re.S)
+    web = re.search(r'name="Web".*?include_filter="[^"]*assets/infantry/\*\.zip"', text, re.S)
     assert web and "[preset." not in web[0], "The Web preset no longer includes the characters by name"
     changed[presets] = text
     after = text[web.end() :]

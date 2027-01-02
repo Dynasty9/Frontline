@@ -42,6 +42,7 @@
   "path-wait.test.mjs": 19,
   "perf-report.test.mjs": 30,
   "pilot.test.mjs": 24,
+  "premade-maps.test.mjs": 45,
   "relay-host.test.mjs": 111,
   "replay-orders-hosted.test.mjs": 57,
   "replay-orders-relay.test.mjs": 64,
