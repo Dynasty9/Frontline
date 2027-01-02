@@ -354,9 +354,9 @@ func _make_kit(utype: String, team: int, rng_seed: int) -> void:
 			BakedParts.add(tube, ARMS + "rpg7.res", {"metal": dark, "wood": wood, "round": Color(0.3, 0.33, 0.24)})
 		tube.transform = SOCK_BACK
 	if u.get("engineer", false):
-		back_item = _joint(torso, Vector3(-0.1, 0.35, 0.28))
-		Res.mi(back_item, Res.box(Vector3(0.05, 0.75, 0.05)), Res.mat(wood), Vector3.ZERO, Vector3(0, 0, 0.5), false)
-		Res.mi(back_item, Res.box(Vector3(0.18, 0.22, 0.03)), Res.mat(steel), Vector3(-0.17, 0.35, 0), Vector3(0, 0, 0.5), false)
+		# (strapped across his back, its blade up by his left shoulder)
+		back_item = _joint(torso, Vector3(-0.02, 0.3, 0.2 if team == 0 else 0.16))
+		spade(back_item, Transform3D(Basis.from_euler(Vector3(0.0, 0.0, PI + 0.42)), Vector3.ZERO))
 	# stretcher (shown while carried)
 	stretcher = Node3D.new()
 	root.add_child(stretcher)
@@ -480,6 +480,7 @@ func _make_whole() -> void:
 	for item: Node3D in [tube, back_item]:
 		if item:
 			_attach_kit(_mount(item), "Spine2")
+	skinned.spade_slung = back_item
 	if medical_pack:
 		_attach_kit(medical_pack, "Spine2")
 	if medical_band:
@@ -495,6 +496,14 @@ func _make_whole() -> void:
 	for mesh in root.find_children("*", "MeshInstance3D", true, false):
 		if mesh.get_child_count() == 0: mesh.queue_free()
 	_job = {}
+
+
+## An engineer's spade, its blade down and 0.96 m from that to its grip, its
+## middle at `at`: a scan (assets/scans/LICENSE.md), cut down further off.
+static func spade(parent: Node3D, at: Transform3D) -> MeshInstance3D:
+	var it := Res.mi(parent, BakedParts.of("res://assets/scans/spade.res")["spade"], Mats.get_mat("spade"), Vector3.ZERO, Vector3.ZERO, false)
+	it.transform = at
+	return it
 
 
 ## Preserve the kit's authored position as the animated bone takes over.

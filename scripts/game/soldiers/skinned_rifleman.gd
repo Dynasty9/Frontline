@@ -53,6 +53,7 @@ var weapon: Node3D
 var socket := Transform3D.IDENTITY
 var support_basis := Basis.IDENTITY
 var reaction := ImpactResponse.new()
+const BLOW := 16.0  # how hard a rifle's butt throws him over (rad/s)
 var dead := false
 var ragdoll: SkinnedRagdoll
 var ratio := 1.0
@@ -120,6 +121,7 @@ var equip_previous := Transform3D.IDENTITY
 var equip_start := Transform3D.IDENTITY
 var equip_poses: Array[Transform3D] = []
 var shovel: Node3D
+var spade_slung: Node3D  # the one on his back, which is the one he digs with
 var dig_soil: MeshInstance3D
 var _dig_last := Vector3.INF
 var _dig_loaded := false
@@ -506,8 +508,14 @@ func _seat_weapon(dt: float, authored_gun: Node3D = null, minimum_muzzle_y := -I
 
 
 
-func hit(direction: Vector3, strength := 1.0) -> void:
-	reaction.kick(Vector3(direction.z, direction.x * 0.25, -direction.x) * strength * 2.5)
+## Hit from the way `direction` goes. A `blow`, a rifle's butt and not a bullet,
+## throws his whole back over and his head after it.
+func hit(direction: Vector3, strength := 1.0, blow := false) -> void:
+	var over := Vector3(direction.z, direction.x * 0.25, -direction.x) * strength
+	if blow:
+		reaction.kick(over * BLOW, BLOW)
+	else:
+		reaction.kick(over * 2.5)
 	# Further impacts add momentum without rewinding or erasing the current flinch.
 	if native_hit_clip != null and native_hit_time < native_hit_clip.length and native_hit_strength > 0.0:
 		return
@@ -727,7 +735,7 @@ func finish_equipment(dt: float, stow: bool, urgent := false) -> void:
 		if not stow: _ladder_draw = false
 		equip_previous = global_transform.affine_inverse() * weapon.global_transform
 		return
-	if shovel != null: shovel.visible = false
+	_dig_out(false)
 	equip_time = minf(equip_time + dt, duration)
 	var fraction := equip_time / duration
 	equip_fraction = fraction
@@ -796,8 +804,14 @@ func fire_kick(strength: float) -> void:
 	recoil.kick(Vector3(0, 0, minf(strength, 1.5) * 0.5))
 
 
+## His spade in his hands, or back on his back.
+func _dig_out(digging: bool) -> void:
+	if shovel != null: shovel.visible = digging
+	if spade_slung != null: spade_slung.visible = not digging
+
+
 func _begin_pose(mode: int) -> void:
-	if shovel != null: shovel.visible = mode == 21
+	_dig_out(mode == 21)
 	if mode != 21 and dig_soil != null:
 		dig_soil.visible = false
 		_dig_loaded = false
@@ -958,28 +972,7 @@ func pose_activity(dt: float, clip: String, throw_time := -1.0, prone_throw := f
 		if shovel == null:
 			shovel = Node3D.new()
 			add_child(shovel)
-			var shaft := MeshInstance3D.new()
-			var handle := CylinderMesh.new()
-			handle.top_radius = 0.014
-			handle.bottom_radius = 0.014
-			handle.height = 1.1
-			shaft.mesh = handle
-			var wood := StandardMaterial3D.new()
-			wood.albedo_color = Color(0.22, 0.13, 0.06)
-			wood.roughness = 0.85
-			shaft.material_override = wood
-			shovel.add_child(shaft)
-			var blade := MeshInstance3D.new()
-			var spade := BoxMesh.new()
-			spade.size = Vector3(0.2, 0.28, 0.025)
-			blade.mesh = spade
-			blade.position.y = -0.64
-			var steel := StandardMaterial3D.new()
-			steel.albedo_color = Color(0.13, 0.15, 0.14)
-			steel.metallic = 0.65
-			steel.roughness = 0.6
-			blade.material_override = steel
-			shovel.add_child(blade)
+			SoldierModel.spade(shovel, Transform3D(Basis.IDENTITY, Vector3(0.0, -0.27, 0.0)))
 		var right := joint("RightHandMiddle1").origin
 		var left := joint("LeftHandMiddle1").origin
 		var up := (right - left).normalized()

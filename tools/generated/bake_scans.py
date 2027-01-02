@@ -18,6 +18,8 @@ object the set says:
     plain       hues (a colour) taken out of its paint, so the game can give
                 it another colour: that paint comes out a light grey
     centred     true to put its middle at the origin, not its foot
+    reach       how far off its light shape its full one may lie, as a share of
+                its longest side (0.03): less for what's long and thin
     unit        true to fill a box one metre each way (the game stretches it)
 
 OUT_DIR gets SET_color.jpg and SET_surface.png (normal and roughness, as the
@@ -275,6 +277,15 @@ def bake_set(name: str, fulls: dict, specs: dict, size: int, out: Path) -> None:
     scene.render.bake.use_pass_direct = False
     scene.render.bake.use_pass_indirect = False
     scene.render.bake.use_pass_color = True
+    for full in fulls.values():
+        for material in full.data.materials:
+            for node in material.node_tree.nodes:
+                # (bare metal has no colour of its own to bake: it came out black)
+                if node.type == "BSDF_PRINCIPLED":
+                    metal = node.inputs["Metallic"]
+                    for link in list(metal.links):
+                        material.node_tree.links.remove(link)
+                    metal.default_value = 0.0
     lows = {key: lightened(full, key, specs[key]) for key, full in fulls.items()}
     laid_out(lows, specs)
     for low in lows.values():
@@ -289,7 +300,7 @@ def bake_set(name: str, fulls: dict, specs: dict, size: int, out: Path) -> None:
         image = bpy.data.images.new(kind, size, size, float_buffer=True)
         image.colorspace_settings.name = "Non-Color"
         for i, (key, low) in enumerate(lows.items()):
-            reach = 0.03 * max(low.dimensions)
+            reach = specs[key].get("reach", 0.03) * max(low.dimensions)
             baked(low, fulls[key], kind, image, reach, i == 0)
         maps[kind] = pixels(image, size)
     color = maps["DIFFUSE"]

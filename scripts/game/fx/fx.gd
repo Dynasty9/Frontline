@@ -22,7 +22,7 @@ const DIE := 15
 const FIRE := 16  # a grass fire: [FIRE, pos, radius, seconds]
 const BURNT_OUT := 17  # something burnt through falls in: [BURNT_OUT, pos, half extents, yaw]
 const SINK := 18  # a boat founders: [SINK, eid, pos]
-const UNIT_HIT := 19  # [UNIT_HIT, eid, world direction, normalized strength]
+const UNIT_HIT := 19  # [UNIT_HIT, eid, world direction, normalized strength(, struck with a rifle's butt)]
 const FLARE := 20  # an illumination flare bursts: [FLARE, id, burst point, burst time, burn, swing phase, team] (Flares)
 const DECOYS := 27  # an aircraft fires a salvo of decoy flares: [DECOYS, eid, where it is, its velocity] (AirDefence)
 const FIREBRAND := 29  # a burning ember carried off a fire on the wind: [FIREBRAND, from, where it lands] (Fires._brands)
@@ -198,7 +198,7 @@ func play(ev: Array, blast_bus := &"Effects") -> void:
 			if man and man.model and man.visible:
 				man.model.motion.react(man.global_basis.inverse() * (ev[2] as Vector3), float(ev[3]))
 				if man.model.skinned:
-					man.model.skinned.hit(ev[2], float(ev[3]))
+					man.model.skinned.hit(ev[2], float(ev[3]), ev.size() > 4 and bool(ev[4]))
 					world.stat("skinned_hit")
 			elif victim is Vehicle and victim.visible:
 				(victim as Vehicle).impact_react(ev[2], float(ev[3]))

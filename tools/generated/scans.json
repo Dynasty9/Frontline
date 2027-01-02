@@ -38,5 +38,13 @@
 				"stone_5": {"at": [0.21, 0.35], "size": 2.0, "centred": true, "triangles": 90}
 			}
 		}
+	},
+	"spade": {
+		"picture": 1024,
+		"sheets": {
+			"spade": {
+				"spade": {"at": [0.0, 0.0], "tall": 0.96, "centred": true, "triangles": 560, "reach": 0.006}
+			}
+		}
 	}
 }

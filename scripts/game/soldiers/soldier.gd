@@ -1495,6 +1495,8 @@ func sim(dt: float) -> void:
 ## settled, see _settled_tick), 2 his "doing" label is due.
 func sim_after_upkeep(dt: float, bits: int) -> void:
 	var motion_start := position
+	if hp <= 0.0 and not debug_pose.is_empty():
+		debug_pose = []  # (posed for a picture, he still falls if he's killed)
 	if not debug_pose.is_empty():
 		posture = int(debug_pose[0])
 		act = int(debug_pose[1])

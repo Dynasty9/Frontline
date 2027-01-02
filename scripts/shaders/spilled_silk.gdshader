@@ -17,8 +17,10 @@ void vertex() {
 	float r = min(length(flat_at), 1.0);
 	float round_it = atan(flat_at.y, flat_at.x);
 	// the crown goes last: the rim's what lets the air out. And no two gores together
-	float uneven = 0.5 + 0.28 * sin(round_it * 3.0 + 1.0) + 0.22 * sin(round_it * 7.0 + 2.6);
-	limp = smoothstep(0.0, 1.0, clamp(spilt * 1.7 - 0.42 * (1.0 - r) - 0.28 * uneven, 0.0, 1.0));
+	// (at the very crown every gore meets: anything that goes round it dies away there, or it tears)
+	float round_out = smoothstep(0.02, 0.35, r);
+	float uneven = 0.5 + (0.28 * sin(round_it * 3.0 + 1.0) + 0.22 * sin(round_it * 7.0 + 2.6)) * round_out;
+	limp = smoothstep(0.0, 1.0, clamp(spilt * 1.7 - 0.42 * (1.0 - r * r) - 0.28 * uneven, 0.0, 1.0));
 	if (limp < 1.0) {
 		float up = r * 1.5708;
 		float seam = pow(abs(sin(round_it * 6.0)), 2.0);
@@ -27,7 +29,7 @@ void vertex() {
 		vec3 faces = normalize(vec3(open.x, max(open.y, 0.0) * 3.5 + 0.02, open.z));
 		open *= wide * vec3(0.84, 0.8, 0.84);
 		// folds run in from the rim as it slackens, and shake
-		float slack = limp * (1.0 - limp) * 4.0;
+		float slack = limp * (1.0 - limp) * 4.0 * round_out;
 		float fold = sin(round_it * 12.0 + sin(r * 5.0 + round_it * 3.0) * 1.6 + TIME * 3.0);
 		open += faces * fold * slack * (0.08 + 0.16 * r);
 		open.y += sin(flat_at.x * 5.0 - TIME * 9.0) * slack * 0.1;
@@ -41,5 +43,7 @@ void vertex() {
 void fragment() {
 	ALBEDO = colour * texture(gores, UV).rgb;
 	ROUGHNESS = mix(0.95, 0.68, limp); // (nylon: a dull sheen along its folds)
+	// (under it the grass threw its green up as if the sun were in there)
+	AO = FRONT_FACING ? 1.0 : 0.45;
 	BACKLIGHT = sunlit;
 }

@@ -452,6 +452,10 @@ static func of(kind: String) -> Dictionary:
 			# scan's paint was taken out to a light grey, in the part's colour
 			return {"pattern": SCANNED, "col_a": SCAN_PLAIN, "photo_mean": SCAN_PLAIN, "rough": 0.9, "metal": 0.0, "bump": 0.0, "grime": 0.35,
 				"photo_color": Pictures.of("res://assets/scans/field_color.jpg"), "photo_surface": Pictures.of("res://assets/scans/field_surface.png")}
+		"spade":
+			# an engineer's spade (SoldierModel.spade), worn steel on an ash shaft
+			return {"pattern": SCANNED, "col_a": Color(0.7, 0.7, 0.7), "photo_mean": Color(1, 1, 1), "rough": 0.7, "metal": 0.0, "bump": 0.0, "grime": 0.2,
+				"photo_color": Pictures.of("res://assets/scans/spade_color.jpg"), "photo_surface": Pictures.of("res://assets/scans/spade_surface.png")}
 		"wall_picture":
 			# the pictures on a house's walls, a sheet of sixteen (BuildingFurnishings.picture),
 			# yellowed under their varnish

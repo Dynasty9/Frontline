@@ -799,7 +799,7 @@ func _feel(dt: float) -> void:
 			_swap(dt)
 			hands.visible = hands.visible or view_name() == EYES and not CommanderBody.in_air(s) and s.life == Soldier.Life.ALIVE
 		else:
-			hands.lowered = move_toward(hands.lowered, 1.0 if away else 0.0, dt * (8.0 if away else 4.0))
+			hands.lowered = move_toward(hands.lowered, 1.0 if away else 0.0, dt * (4.0 if not away else 5.0 if _ladder != null else 8.0))
 			if hands.lowered >= 1.0 and (_ladder != null or throwing and grenade_hands != null):
 				hands.visible = false
 		if hands.visible and _raised != s.eid:

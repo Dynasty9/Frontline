@@ -215,9 +215,9 @@ func build(character: SkinnedRifleman, travel: Vector3, impulse: Vector3, kind :
 		tool_body.physics_material_override = material
 		var tool_shape := CollisionShape3D.new()
 		var tool_box := BoxShape3D.new()
-		tool_box.size = Vector3(0.22, 1.35, 0.05)
+		tool_box.size = Vector3(0.15, 0.96, 0.05)
 		tool_shape.shape = tool_box
-		tool_shape.position.y = -0.115
+		tool_shape.position.y = -0.27
 		tool_body.add_child(tool_shape)
 		add_child(tool_body)
 		tool_body.global_transform = actor.shovel.global_transform

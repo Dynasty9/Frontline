@@ -59,6 +59,10 @@ func test_he_reaches_for_it_from_where_he_is() -> void:
 	add_child(h)
 	h.pose(0.016, Transform3D(Basis.IDENTITY, Vector3(0.0, 1.6, 1.3)), Transform3D.IDENTITY, Vector3.UP * 0.3, 30)
 	check(not h.visible, "not from a stride off")
+	h.pose(0.5, Transform3D(Basis.IDENTITY, Vector3(0.0, 1.6, 1.15)), Transform3D.IDENTITY, Vector3.UP * 0.3, 30)
+	for arm in h._arms:
+		check((arm.transform * FirstPersonArms.PALM).y < -0.5, "a step off they're hardly up from his sides")
+	h.pose(0.016, Transform3D.IDENTITY)
 	var eye := Transform3D(Basis.IDENTITY, Vector3(0.0, 1.6, 0.45))
 	h.pose(0.016, eye, Transform3D.IDENTITY, Vector3.UP * 0.3, 30)
 	check(h.visible, "within reach of it")

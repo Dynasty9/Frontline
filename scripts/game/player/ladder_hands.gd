@@ -17,7 +17,8 @@ const CLEAR := 0.085  # and brought this far off the ladder on its way
 ## Where his elbows are from his eyes: [out to the side, up, back from the rungs].
 const ELBOW := Vector3(0.3, -0.42, -0.04)
 const ELBOWS_IN := 0.24  # his fists turned in a little on the rung, so that his elbows come in with them (rad)
-const NEAR_BY := 0.7  # he doesn't reach for it from further off than this (m): a hand out there was a sleeve with no man in it
+const NEAR_BY := 1.25  # his hands start up for it this far off (m),
+const REACH := 0.55  # and are on it this near: one held out further was a sleeve with no man in it
 const RISES := 0.32  # his hands come up from his sides and close on it (s)
 const FROM := Vector3(0.24, -0.62, -0.16)  # from there, off his eyes
 const ELBOW_HELD := 0.694  # how far over its elbow is in the hold "bar", its bar turned level (rad)
@@ -101,7 +102,7 @@ func pose(dt: float, cam: Transform3D, first := Transform3D.IDENTITY, next := Ve
 		var bar := Transform3D(Basis(Vector3.UP, -side * ELBOWS_IN) * Basis(Vector3.RIGHT, tip) * Basis(Vector3.BACK, side * PI * 0.5), at)
 		var on_it := to_view * first * bar * _holds[i].at
 		# (up from his side and open, as he takes hold of the first, the one hand before the other)
-		var got := smoothstep(0.0, 1.0, clampf(much * 1.3 - 0.3 * i, 0.0, 1.0))
+		var got := smoothstep(0.0, 1.0, clampf(much * 1.3 - 0.3 * i, 0.0, 1.0)) * (1.0 - smoothstep(REACH, NEAR_BY, off))
 		if got < 1.0:
 			on_it.origin += (FROM * Vector3(side, 1.0, 1.0) - on_it * FirstPersonArms.PALM) * (1.0 - got)
 			loose = maxf(loose, 1.0 - got * got)
