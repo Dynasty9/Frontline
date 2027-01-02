@@ -3060,6 +3060,13 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
 - Body camera sound (Settings > Audio, on by default) is the microphone on his chest: a compressor slow enough to let
   the crack of a shot through before it clamps down, an overload, a narrow tone, and the ambience pushed down by the
   same shots, so echoes, brass and birds swell back up after a burst. All of it is off when he isn't on foot.
+- The mix is a window on loudness (`Loudness`), as Battlefield's is. Every battle sound has a loudness as it is for
+  real (`Loudness.BASE`), less what it loses on the way to the ear. The window rides up to the loudest: a shell bursts
+  and the rifles sink under it, by up to 14 dB, and come back over the next second. What is 45 dB under the loudest
+  isn't played. With all 32 players busy, the faintest sound gives up its place, where the oldest used to.
+- On foot, a gun or a bang more than 110 m off goes through the `Distance` bus: the crack is lost and a low thump
+  arrives with the country's long answer behind it. An enemy's shot aimed the player's way is up to 6 dB louder than
+  one aimed elsewhere (`Fx._threat`).
 - Camera shake (`RtsCamera.shake`) is trauma: blasts add to it and the view moves by its square on smooth noise,
   sideways, up and a little roll, so a grenade nudges and a heavy shell close by throws the view about, and it dies
   away quickly. The ground wave arrives with the bang (`shake(amount, delay)`), a heavy shell is felt further off

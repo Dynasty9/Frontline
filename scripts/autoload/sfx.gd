@@ -28,7 +28,12 @@ var _cabin_filters := {}
 
 const EFFECT_RANGE := 300.0
 var pool: Array = []
-var pool_i := 0
+## How loud it all is, and what gives way to what (each player's sound: how loud
+## it is at the ear, the level it was asked for, and when it's over, in ms).
+var loudness := Loudness.new()
+var _loud := PackedFloat32Array()
+var _asked_db := PackedFloat32Array()
+var _over := PackedInt64Array()
 var ui_player: AudioStreamPlayer
 var ui_pool: Array = []  # interface sounds overlap (a whoosh under an impact, ticks over both)
 var ui_i := 0
@@ -103,6 +108,9 @@ func _ready() -> void:
 		p.bus = &"Effects"
 		add_child(p)
 		pool.append(p)
+	_loud.resize(pool.size())
+	_asked_db.resize(pool.size())
+	_over.resize(pool.size())
 	for i in 5:
 		var up := AudioStreamPlayer.new()
 		up.bus = &"Interface"
@@ -116,7 +124,7 @@ func _ready() -> void:
 		far_pool.append(fp)
 
 
-func _process(_dt: float) -> void:
+func _process(dt: float) -> void:
 	if _synth >= 0 and WorkerThreadPool.is_group_task_completed(_synth):
 		_ensure()
 	if not _due.is_empty():
@@ -134,8 +142,12 @@ func _process(_dt: float) -> void:
 			if bool(d[1]):
 				_far_now(sound, float(d[4]), float(d[5]), 0.0, d[6])
 			else:
-				_play_now(sound, d[3], float(d[4]), float(d[5]), d[6])
-	set_process(_synth >= 0 or not _due.is_empty())
+				_play_now(sound, d[3], float(d[4]), float(d[5]), d[6], String(d[2]))
+	var loud := loudness.top > Loudness.QUIET
+	if loud:
+		loudness.tick(dt)
+		_ride()
+	set_process(_synth >= 0 or loud or not _due.is_empty())
 
 
 ## The sounds, once they're all made (waiting for them if they aren't yet).
@@ -148,7 +160,6 @@ func _ensure() -> void:
 		streams[_recipes_made[i][0]] = _made[i]
 	_recipes_made = []
 	_made = []
-	set_process(not _due.is_empty())
 
 
 ## One sound, for a player of your own (null if there's no such sound).
@@ -403,7 +414,7 @@ func play(sname: String, pos: Vector3, vol_db := 0.0, pitch := 1.0, bus := &"Eff
 			_due.append([now + int(wait * 1000.0), false, sname, pos, vol_db, pitch, bus])
 			set_process(true)
 		else:
-			_play_now(sound, pos, vol_db, pitch, bus)
+			_play_now(sound, pos, vol_db, pitch, bus, sname)
 	if travel and ROLLS_ON.has(sname):
 		_roll_on(sname, heard, bus, now)
 
@@ -535,22 +546,71 @@ func snap(at: Vector3, miss: float) -> void:
 		return  # (a burst reads as a few cracks, not a buzz)
 	if _debug:
 		print("SOUND snap miss=%.1f" % miss)
-	var sound := stream("snap_%d" % (randi() % 3))
+	var crack := "snap_%d" % (randi() % 3)
+	var sound := stream(crack)
 	if sound == null:
 		return
 	_snap_ms = now
-	_play_now(sound, at, lerpf(2.0, -10.0, clampf(miss / 6.0, 0.0, 1.0)), 1.0, &"Effects")
+	_play_now(sound, at, lerpf(2.0, -10.0, clampf(miss / 6.0, 0.0, 1.0)), 1.0, &"Effects", crack)
 
 
-func _play_now(sound: AudioStream, pos: Vector3, vol_db: float, pitch: float, bus: StringName) -> void:
-	var p: AudioStreamPlayer3D = pool[pool_i]
-	pool_i = (pool_i + 1) % pool.size()
+## `sname` says how loud it is for real (Loudness).
+func _play_now(sound: AudioStream, pos: Vector3, vol_db: float, pitch: float, bus: StringName, sname := "") -> void:
+	var c := get_viewport().get_camera_3d()
+	var dist := c.global_position.distance_to(pos) if c else 0.0
+	var loud := Loudness.at_ear(sname, vol_db, dist)
+	if bus == &"Effects":
+		if behind.is_valid():  # (on foot)
+			if bool(behind.call(pos)):
+				bus = FieldMix.WALLS
+				loud += FieldMix.WALLS_DB
+			elif dist > FieldMix.FAR_FROM and float(Loudness.BASE.get(sname, 0.0)) >= FieldMix.FAR_LOUD:
+				bus = FieldMix.DISTANCE
+		if loudness.lost(loud):
+			return
+		loudness.heard(loud)
+		set_process(true)
+	var i := _free_player(loud)
+	if i < 0:
+		return
+	var p: AudioStreamPlayer3D = pool[i]
 	p.stream = sound
-	p.bus = FieldMix.WALLS if bus == &"Effects" and behind.is_valid() and bool(behind.call(pos)) else bus
+	p.bus = bus
 	p.global_position = pos
-	p.volume_db = vol_db
+	_loud[i] = loud
+	_asked_db[i] = vol_db
+	p.volume_db = vol_db + _yield(i)
 	p.pitch_scale = pitch * randf_range(0.9, 1.1)
+	_over[i] = Time.get_ticks_msec() + int(sound.get_length() / p.pitch_scale * 1000.0) + 30
 	p.play()
+
+
+## A player that has nothing left to play, or the one playing the faintest
+## sound, if this one is louder than that (else -1).
+func _free_player(loud: float) -> int:
+	var now := Time.get_ticks_msec()
+	var faintest := 0
+	for i in _over.size():
+		if _over[i] <= now:
+			return i
+		if _loud[i] < _loud[faintest]:
+			faintest = i
+	return faintest if loud >= _loud[faintest] else -1
+
+
+## What player i's sound gives up to the louder ones. The ambience keeps its
+## own level (`duck`), and so do a film's buses.
+func _yield(i: int) -> float:
+	var b := (pool[i] as AudioStreamPlayer3D).bus
+	return loudness.gain(_loud[i]) if b == &"Effects" or b == FieldMix.WALLS or b == FieldMix.DISTANCE else 0.0
+
+
+## The sounds still playing sink as something louder goes off, and come back.
+func _ride() -> void:
+	var now := Time.get_ticks_msec()
+	for i in _over.size():
+		if _over[i] > now:
+			(pool[i] as AudioStreamPlayer3D).volume_db = _asked_db[i] + _yield(i)
 
 
 ## Heard rather than placed: aircraft overhead, a gunship's guns two hundred
@@ -595,6 +655,8 @@ func own_shot(cart: String, low: float, quiet := false) -> void:
 			_own_pool.append(_own_player())
 		_own_tail = _own_player()
 	_own_take = (_own_take + 1 + randi() % 2) % 3
+	loudness.heard(Loudness.OWN_QUIET if quiet else Loudness.OWN)
+	set_process(true)
 	if quiet:
 		_own_play("own_quiet_%d" % _own_take, -9.0, randf_range(0.97, 1.03))
 		_own_play("own_action", lerpf(-13.0, -6.0, low), lerpf(1.0, 1.1, low) * randf_range(0.97, 1.03))

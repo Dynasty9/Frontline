@@ -53,6 +53,8 @@ const HIT_STONE := 5
 const HIT_SAND := 6  # sandbags, earthworks
 const HIT_LEAVES := 7  # a hedge, a tree's crown
 
+const THREAT_DB := 6.0
+
 var world: World
 var gunfx: GunFx
 var talk: Array = []  # what's being said right now: [eid, text, born msec, seconds]; the HUD draws it
@@ -353,7 +355,7 @@ func _shot(from: Vector3, to: Vector3, impact: int, sound: String, src: Variant)
 	# (the player's own rifle is heard as he pulls the trigger, not when the
 	# host's word of the round gets back: CommanderView._fired)
 	if world.pilot == null or world.pilot.cview == null or world.pilot.cview.s == null or world.pilot.cview.s != src:
-		Sfx.play(snd, from, {"mg": -2.0, "sniper": 1.0, "quiet": -14.0}.get(snd, -4.0))
+		Sfx.play(snd, from, float({"mg": -2.0, "sniper": 1.0, "quiet": -14.0}.get(snd, -4.0)) + _threat(src, from, to))
 	var span := to - from
 	if span.length() < 0.05:
 		return
@@ -745,6 +747,22 @@ func _play_tank_sound(sound: String, at: Vector3, distance: float, bus: StringNa
 ## Rounds fast enough to crack as they go past (pistols and sub-machine guns
 ## fire slower than sound, and only hiss).
 const SNAPS := {"rifle": true, "quiet": true, "mg": true, "hmg": true, "minigun": true, "ac": true, "sniper": true}
+
+
+## (view) How much louder a shot is for being meant for the player on foot (dB):
+## an enemy's muzzle that points at him stands out of the din, so he hears which
+## of twenty rifles to worry about.
+func _threat(src: Variant, from: Vector3, to: Vector3) -> float:
+	if not Sfx.field.on or not is_instance_valid(src) or not (src is Entity) or (src as Entity).team == world.local_team:
+		return 0.0
+	var ear := Sfx.ear_at()
+	return 0.0 if ear == Vector3.INF else THREAT_DB * aimed_at(from, to, ear)
+
+
+## 1 when a line from `from` through `to` goes right by `ear`, down to 0 when it
+## points well wide of it.
+static func aimed_at(from: Vector3, to: Vector3, ear: Vector3) -> float:
+	return 1.0 - smoothstep(0.05, 0.2, (to - from).angle_to(ear - from))
 
 
 ## (view) A round passing close to where the player stands cracks overhead

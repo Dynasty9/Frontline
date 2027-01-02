@@ -20,6 +20,12 @@ extends RefCounted
 const WALLS := &"Walls"
 const WALLS_HZ := 850.0
 const WALLS_DB := -5.0
+## And a gun or a bang further off than this through this one: the crack of it is
+## lost on the way, and what arrives is the thump and the country answering.
+const DISTANCE := &"Distance"
+const FAR_FROM := 110.0
+const FAR_LOUD := 96.0  # (only what's loud enough to carry: Loudness.BASE)
+const FAR_HZ := 2300.0
 const SOUND_SPEED := 343.0
 
 ## How fast the place changes as he walks from one into another (1/s), and how
@@ -40,6 +46,7 @@ var _first := 0  # where on each bus these effects start
 var _first_amb := 0
 var _echo := AudioEffectDelay.new()
 var _reverb := AudioEffectReverb.new()
+var _distance := -1
 var _echo_k := [0.0, 0.0]  # left, right: how loud each echo is now
 var _echo_m := [0.0, 0.0]  # and how far off the wall that sends it
 
@@ -100,6 +107,26 @@ func fit() -> void:
 		dull.resonance = 0.3
 		dull.db = AudioEffectFilter.FILTER_12DB
 		AudioServer.add_bus_effect(i, dull)
+	_distance = AudioServer.get_bus_index(DISTANCE)
+	if _distance < 0:
+		_distance = AudioServer.bus_count
+		AudioServer.add_bus(_distance)
+		AudioServer.set_bus_name(_distance, DISTANCE)
+		AudioServer.set_bus_send(_distance, &"Effects")
+		var air := AudioEffectLowPassFilter.new()
+		air.cutoff_hz = FAR_HZ
+		air.resonance = 0.3
+		air.db = AudioEffectFilter.FILTER_12DB
+		AudioServer.add_bus_effect(_distance, air)
+		var country := AudioEffectReverb.new()
+		country.dry = 0.85
+		country.wet = 0.35
+		country.room_size = 0.9
+		country.damping = 0.75
+		country.predelay_msec = 110.0
+		country.predelay_feedback = 0.0
+		country.spread = 1.0
+		AudioServer.add_bus_effect(_distance, country)
 	_enable()
 
 
@@ -114,6 +141,7 @@ func switch(standing: bool, camera: bool) -> void:
 
 
 func _enable() -> void:
+	AudioServer.set_bus_effect_enabled(_distance, 1, on)
 	for i in 2:
 		AudioServer.set_bus_effect_enabled(_effects, _first + i, on)
 	for i in 3:
