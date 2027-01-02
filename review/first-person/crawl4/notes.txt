@@ -1,0 +1,17 @@
+Crawl, commit 1c9132d1c, Cinematic, 1600x900. crawl.webm is seconds 18.2 to 26. crawl-sheet is every 8th frame from 19.50 s, grass-against-sky every 30th from 20 s.
+GPU ms a frame: standing at the line-up 24.72 (main d1e7856b5: 24.50), lying prone in the tall grass 22.02 (main: 21.84).
+
+[crawl4]
+python3 tools/launch.py film --timeout 1800 --engine=--write-movie --engine=build/fp/crawl4.avi --engine=--fixed-fps --engine=60 -- --scenario=lineup --seed=3 --play --drop=0,20 --nohud --pilot-view=Eyes "--pilot-track=at:0,throttle:0,lift:0,aim:0,point:0/at:18.5,throttle:0,lift:0,aim:0.7,point:0/at:18.51,throttle:0,lift:-1,aim:0.7,point:0/at:19.5,throttle:0,lift:-1,aim:0.7,point:0/at:19.51,throttle:1,lift:-1,aim:0.7,point:0/at:24,throttle:1,lift:-1,aim:0.7,point:0/at:24.01,throttle:0,lift:-1,aim:0.7,point:0/at:25,throttle:0,lift:-1,aim:0.7,point:0/at:25.01,throttle:0,lift:0,aim:0.7,point:0/at:60,throttle:0,lift:0,aim:0.7,point:0" --quit-after=26.4
+
+[gpulineup]
+python3 tools/launch.py film --timeout 900 -- --scenario=lineup --seed=3 --play --drop=0\,20 --pilot-view=Eyes --nohud --pilot-track=at:0\,aim:0/at:60\,aim:0 --gpu-bench=r2-stride4/gpulineup.json --gpu-bench-at=20 --gpu-bench-only=ssao
+
+[gpuprone]
+python3 tools/launch.py film --timeout 900 -- --scenario=lineup --seed=3 --play --drop=0\,20 --pilot-view=Eyes --nohud --pilot-track=at:0\,throttle:0\,lift:0\,aim:0/at:18.5\,throttle:0\,lift:0\,aim:0.7/at:18.51\,throttle:0\,lift:-1\,aim:0.7/at:60\,throttle:0\,lift:-1\,aim:0.7 --gpu-bench=r2-stride4/gpuprone.json --gpu-bench-at=22 --gpu-bench-only=ssao
+
+sha256
+01db50c69eb66f1a3a614f27cc55d9abaa908d956f8e35661804fea504eb8615  crawl-sheet.jpg
+19aedccb01c4b4db0676c66e0be3fd8998caf31a6b09a6d466712979ec187c52  crawl.webm
+f5c3abe4b8f772cc29c227ce8017f371d5a492c627f2bfcffada8c9f33b9c242  grass-against-sky.jpg
+eacbf0395c9b785281d290994380efb9c4fcfd34f5ad3275fb40848f68559795  hand.jpg
