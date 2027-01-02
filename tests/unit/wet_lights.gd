@@ -150,6 +150,23 @@ func test_the_ground_roads_and_streets_draw_the_reflection() -> void:
 	# the road ribbons (drawn over the ground, so out of the engine's own
 	# screen-space reflections) mirror the street themselves, switched with the rest
 	check(Atmosphere.ROAD_SHADER.contains("vec4 mir = wet_mirror(VERTEX, NORMAL, PROJECTION_MATRIX, INV_PROJECTION_MATRIX, ROUGHNESS, film);"), "the road ribbons mirror the street")
+	# a dry road names neither the screen nor the depth and isn't blended, or the
+	# engine draws it after everything solid, over ground already lit under it
+	var wet_road := Atmosphere.road_source()
+	check(wet_road.contains("hint_screen_texture") and wet_road.contains("ALPHA = paved;"), "a wet road mirrors the street and is blended")
+	var dry_road := Atmosphere.road_source(false)
+	check(not dry_road.contains("hint_screen_texture") and not dry_road.contains("hint_depth_texture") and not dry_road.contains("ALPHA ="), "a dry road is solid")
+	check(dry_road.contains("if (paved <= 0.5) {"), "and its broken edge is cut where the blended one is half there")
+	if not Vfx.gl:
+		var view := Atmosphere.new()
+		view.road_mat = ShaderMaterial.new()
+		view._set_wet(0.0)
+		var dry := view.road_mat.shader
+		view._set_wet(0.02)
+		check(view.road_mat.shader != dry and view.road_mat.shader.code.contains("hint_screen_texture"), "the road takes its mirror as the rain sets in")
+		view._set_wet(0.0)
+		check(view.road_mat.shader == dry, "and is solid again once dry")
+		view.free()
 	var m := WetLights.MIRROR_GLSL
 	check(m.contains("if (wet_light_info.z <= 0.0 || wm_wet <= 0.01") and m.contains("for (int i = 0; i < 28; i++)"), "only where it's wet and switched on, in a bounded march")
 	# fine enough steps that an edge's reflection doesn't fall into stair steps,

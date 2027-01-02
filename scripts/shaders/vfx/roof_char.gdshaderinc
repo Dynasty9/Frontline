@@ -43,6 +43,9 @@ void fragment() {
 		soot = max(soot, (1.0 - smoothstep(1.0, 1.8 + 1.6 * above, r)) * (0.75 + 0.2 * fine.r));
 	}
 	hole *= slope;
+	// (a batten end alight here and there, the rest black: glowing all the way
+	// round, the hole wore a string of beads)
+	float lit = smoothstep(0.5, 0.72, texture(noise_tex, wp.xz * 0.47 + vec2(0.13, TIME * 0.012)).g);
 	rim *= slope;
 	soot *= mix(0.45, 1.0, slope);
 	vec3 c = vec3(0.022, 0.02, 0.018) * (0.8 + 0.4 * fine.b);
@@ -53,6 +56,6 @@ void fragment() {
 	// (in the hole: the dark of the loft, the odd coal of a fallen rafter;
 	// round it the charred batten ends, a dull red)
 	float coals = smoothstep(0.62, 0.85, texture(noise_tex, wp.xz * 0.6 + 0.81).r) * (0.5 + 0.5 * flick);
-	EMISSION = vec3(0.9, 0.17, 0.025) * glow * (hole * coals * 0.7 + rim * (0.25 + 0.3 * flick));
+	EMISSION = vec3(0.9, 0.17, 0.025) * glow * (hole * (0.02 + coals * 0.8) + rim * lit * (0.25 + 0.3 * flick));
 	ALPHA = clamp(max(max(soot * 0.85, hole), rim), 0.0, 1.0);
 }

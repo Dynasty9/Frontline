@@ -69,6 +69,7 @@ const LOADING_BAKING_MAX := 32
 var _stand_in := {}
 var _detail_frame := -1
 var _detail_spent := 0
+var hurry := false  # every man in sight is made his own model at once, however long the frame (BarracksScreen, under its black)
 var _detail_turn := 0  # the man (instance id) whose step comes before the others' this frame
 var _detail_next := 0  # the nearest to ask this frame: next frame's turn
 var _detail_far := INF
@@ -123,10 +124,17 @@ func prepare(unit: String, team: int) -> void:
 
 
 ## Whether a point is inside this frame's view (as the camera's own
-## is_position_in_frustum says, from the planes read once this frame).
-func in_frame(p: Vector3) -> bool:
-	for plane: Plane in frame_planes:
-		if plane.is_point_over(p):
+## is_position_in_frustum says, from the planes read once this frame), or no
+## further than `reach` out of it.
+func in_frame(p: Vector3, reach := 0.0) -> bool:
+	return within(frame_planes, p, reach)
+
+
+## Whether `p` is inside a camera's planes (Camera3D.get_frustum), or no
+## further than `reach` outside any of them.
+static func within(planes: Array[Plane], p: Vector3, reach: float) -> bool:
+	for plane: Plane in planes:
+		if plane.distance_to(p) > reach:
 			return false
 	return true
 
@@ -151,6 +159,8 @@ func warming() -> bool:
 ## first. Taken as they came in the army, the man in front of the lens waited
 ## for everyone on the field behind him.
 func may_make_model(man: Soldier, far: float, begun: bool) -> bool:
+	if hurry:
+		return true
 	var frame := Engine.get_process_frames()
 	if frame != _detail_frame:
 		_detail_frame = frame
@@ -225,46 +235,36 @@ func _process(dt: float) -> void:
 	world.vp("distant soldiers", started)
 
 
-## Each man's frame. Watching a battle hosted elsewhere, most men's is run in
-## their bodies, which leaves the script the men drawn close up; in one this
-## computer runs itself, the script does them all.
+## Each man's frame. Most men's is run in their bodies, which leaves the
+## script the men drawn close up: watching a battle hosted elsewhere they are
+## eased after the host's snapshots, and in one this computer runs itself drawn
+## between their last two ticks.
 func _view_men(dt: float) -> void:
 	var blend := 1.0 - exp(-dt * 14.0)
 	var men := world.soldiers.size()
 	var from := _pose_from if _pose_from < men else 0
 	_pose_spent = 0
 	_pose_from = -1
-	if world.srv:
-		frame_cam = get_viewport().get_camera_3d()
-		if frame_cam != null:
-			frame_cam_pos = frame_cam.global_position
-			frame_planes = frame_cam.get_frustum()
-		for k in men:
-			var i := from + k
-			if i >= men:
-				i -= men
-			var soldier: Soldier = world.soldiers[i]
+	var camera := get_viewport().get_camera_3d()
+	if camera == null:
+		for soldier: Soldier in world.soldiers:
 			if not soldier.gone:
 				soldier._view_process(dt, blend)
-			_mark_waiting(i)
-		frame_cam = null
 	else:
-		var camera := get_viewport().get_camera_3d()
-		if camera == null:
-			for soldier: Soldier in world.soldiers:
-				if not soldier.gone:
-					soldier._view_process(dt, blend)
-		else:
-			var grow := Vector3(Soldier.VIEW_GROW, Soldier.VIEW_GROW_NEAR, Soldier.VIEW_GROW_FAR)
-			var left := SoldierBody.view_men(world.soldier_rows(), from, dt, blend, world.view_team, camera.global_position, camera.get_frustum(), Soldier.view_plain, grow)
-			for due in left:
-				var i := due & 0xffffff
-				var soldier: Soldier = world.soldiers[i]
-				if due >> VIEW_WHAT == VIEW_WHOLE:
-					soldier._view_process(dt, blend)
-				else:
-					soldier.view_drawn(dt, camera)
-				_mark_waiting(i)
+		var grow := Vector3(Soldier.VIEW_GROW, Soldier.VIEW_GROW_NEAR, Soldier.VIEW_GROW_FAR)
+		var host := world.srv
+		var left := SoldierBody.view_men(world.soldier_rows(), from, dt, blend, world.view_team, camera.global_position, camera.get_frustum(),
+				Soldier.view_plain, grow, host, world.simulation_fraction() if host else 0.0)
+		var eye := camera.global_position
+		for due in left:
+			var i := due & 0xffffff
+			var soldier: Soldier = world.soldiers[i]
+			if due >> VIEW_WHAT == VIEW_WHOLE:
+				soldier._view_process(dt, blend)
+			else:
+				# his body found him near and in frame, as _choose_view_lod would
+				soldier.view_drawn_framed(dt, camera, eye.distance_to(soldier.position))
+			_mark_waiting(i)
 	if _pose_from < 0:
 		_pose_from = 0
 
@@ -281,7 +281,7 @@ func _mark_waiting(i: int) -> void:
 func _place_men() -> void:
 	var planes: Array[Plane] = []
 	var eye := Vector3.INF
-	var shapes := UnitSilhouette.enabled and not (world.photo != null and world.photo.active)
+	var shapes := UnitSilhouette.shown(world)
 	if world.cam:
 		planes = world.cam.cam.get_frustum()
 	if shapes:

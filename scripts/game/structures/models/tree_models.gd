@@ -261,7 +261,9 @@ static func _broadleaf(bake: Mats.Bake, rng: RandomNumberGenerator, small: bool)
 				away * rng.randf_range(0.35, 0.6)))
 		for i in stems.size():
 			var pose := stems[i]
-			_bark_part(bake, _scan_lod("res://assets/foliage/woodland/tree_small_02-0-trunk.res", 0), pose, color)
+			# (the trunk whole: it's what a man on foot stands beside, and it has
+			# lighter versions of its own from a few tens of metres)
+			_bark_part(bake, _scan("res://assets/foliage/woodland/tree_small_02-0-trunk.res") if i == 0 else _scan_lod("res://assets/foliage/woodland/tree_small_02-0-trunk.res", 0), pose, color)
 			# (the second stem's limbs, half hidden in the first one's crown, at
 			# their lighter level of detail)
 			var limbs2 := "res://assets/foliage/woodland/tree_small_02-0-branches.res"

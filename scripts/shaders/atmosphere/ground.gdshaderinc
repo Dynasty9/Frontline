@@ -32,6 +32,11 @@ float ground_view_d(vec3 at, vec3 cam) {
 	return distance(cam, at);
 #endif
 }
+// Whether a direction isn't a number, told by its bits (isnan() may be compiled
+// away on Metal).
+bool ground_unreal(vec3 v) {
+	return (floatBitsToUint(dot(v, vec3(1.0))) & 0x7F800000u) == 0x7F800000u;
+}
 #ifdef GROUND_BAKE
 uniform int ground_bake_pass = 0;
 // four opaque passes, RGB each (what the bake clears to, 0, reads as "not kept"):
@@ -271,6 +276,14 @@ bool ground_cache_read(vec2 p, float dist, vec2 fdx, vec2 fdy, out vec3 col, out
 		wet_k = d.y;
 		grey = floor(d.z) / 15.0;
 		ring_on = fract(d.z) * 2.0;
+		// (here and there the normal comes out of the cache as no number at all.
+		// It is one black dot in the picture, but caught by the mountains'
+		// reflection, Atmosphere._terrain_probe, it spread through all of that and
+		// every lit surface on the map went black. Of all that's read only this
+		// needs looking at, and looking at everything cost 0.3 ms a frame.)
+		if (ground_unreal(n)) {
+			GROUND_CACHE_NOT(1.0, 0.0, 1.0)
+		}
 #ifdef GROUND_CACHE_WHY
 		col = mix(col, vec3(0.6, 0.0, 0.0), 0.6);
 		// (and with the ring paint on, cyan: proof the switch reaches the ground)
@@ -1307,6 +1320,10 @@ void fragment() {
 					gravel_col = mix(gravel_col, fines * 0.55, pothole);
 					stony *= 1.0 - pothole;
 					puddle = max(puddle, wet * pothole * gravelled * track);
+					// (a desert's roads lie under the sand that blows across them: tan
+					// like the ground beside them, only packed darker by the wheels)
+					float pale = dot(gravel_col, vec3(0.2126, 0.7152, 0.0722));
+					gravel_col = mix(gravel_col, vec3(0.34, 0.262, 0.16) * clamp(0.55 + pale * 2.2, 0.7, 1.15), land_sand * 0.8);
 					dust = mix(dust, gravel_col, gravelled);
 					road_data = mix(road_data, mix(vec2(trail_data.x, 0.7), stones_data, stony), gravelled);
 					road_n = normalize(mix(road_n, mix(normalize(mix(geometric, trail_n, 0.4)), stones_n, stony), gravelled));
@@ -1396,6 +1413,8 @@ void fragment() {
 					vec3 pressed = vec3(0.07, 0.058, 0.041) * pow(clamp(lane_light, 0.3, 1.6), 0.5);
 					// (churned: darker, wetter mud, the tread's marks in it)
 					pressed = mix(pressed, vec3(0.045, 0.036, 0.026) * (0.75 + 0.5 * lane_grain), churn * 0.8);
+					// (in sand a wheel turns up only the damper, browner sand under it)
+					pressed = mix(pressed, moss * vec3(0.66, 0.6, 0.53) * (0.8 + 0.4 * lane_grain), land_sand);
 					// the turf at its edges is flattened and bruised, not torn away
 					float bare = height_blend(moss_sample.a, 1.0 - lane_soil.a * 0.5, min(1.0, wheel * 1.25));
 					moss = mix(moss, moss * vec3(0.8, 0.78, 0.62), smoothstep(0.05, 0.6, wheel) * 0.5);
@@ -1514,7 +1533,10 @@ void fragment() {
 				moss = mix(moss, moss * vec3(0.42, 0.39, 0.36), smudge * 0.75);
 				float soot = smoothstep(0.25, 0.85, scars.a + (fleck - 0.5) * 0.35 + (lumps - 0.5) * 0.3);
 				vec3 soot_col = mix(vec3(0.03, 0.027, 0.024), vec3(0.014, 0.013, 0.012), smoothstep(0.6, 1.0, scars.a)) * (0.8 + 0.4 * fleck);
-				soot_col = mix(soot_col, vec3(0.075, 0.073, 0.07), smoothstep(0.8, 0.9, fleck) * smoothstep(0.6, 1.0, scars.a) * (1.0 - wet));
+				// (where a fire burnt right out its ash lies grey, in drifts with
+				// char between, as burn.gdshaderinc leaves it)
+				float ash_drift = max(smoothstep(0.42, 0.68, lumps * 0.6 + fleck * 0.4) * smoothstep(0.72, 0.98, scars.a), smoothstep(0.8, 0.9, fleck) * smoothstep(0.6, 1.0, scars.a) * 0.4);
+				soot_col = mix(soot_col, mix(vec3(0.07, 0.067, 0.063), vec3(0.2, 0.192, 0.18), fleck), ash_drift * (1.0 - wet));
 				moss = mix(moss, soot_col, soot * 0.85);
 				moss_data.y = mix(moss_data.y, 0.97, soot * (1.0 - wet));
 				exposed *= 1.0 - max(soot, smudge * 0.5);

@@ -68,6 +68,10 @@ func _check_shaders() -> void:
 		assert(vgrass.find("probe_v_k = probe_vk.x;") < vgrass.find("void fragment()"), "in vertex()")
 		var fern := CloudShadow.shader(Woodland.SHADER, CloudShadow.BACKLIGHT | CloudShadow.NO_SPECULAR | CloudShadow.FOLD | CloudShadow.PROBES_VERTEX, on)
 		assert(fern.contains("AO *= probe_v_k;"), "the wood's undergrowth reads them too")
+		# (packed: a whole plant's light, read where it stands, never blended corner by corner)
+		var packed := CloudShadow.shader("#define WOOD_PACKED\n#define PROBE_V_LOCAL\n" + Woodland.SHADER, CloudShadow.BACKLIGHT | CloudShadow.NO_SPECULAR | CloudShadow.FOLD | CloudShadow.PROBES_VERTEX | CloudShadow.PROBES_MAP, on)
+		assert(not packed.contains("varying float probe_v_k;"), "the packed undergrowth hands the light on itself")
+		assert(packed.find("textureLod(grass_light_a") < packed.find("wood_a = uvec4("), "worked out before it's packed")
 		assert(not vgrass.contains("__LOCAL__") and not s.contains("__LOCAL__"), "every placeholder filled in")
 	var px := LightProbes.PIXEL
 	# reflections shut in with the sky: the probes' bent normal handed to Godot's own
@@ -379,3 +383,24 @@ func test_the_last_of_the_load_is_all_the_probes() -> void:
 	eq(LightProbes.loading_budget(160000, false), LightProbes.LAY_LOADING_US, "a share while the scenery builds")
 	eq(LightProbes.loading_budget(160000, true), 160000, "all of it once the scenery is up")
 	eq(LightProbes.loading_budget(0, true), LightProbes.LAY_LOADING_US, "and never less than the share")
+
+
+## The room the shader is given is the one under the roof: a point in it comes
+## out within half its size, whichever way the house is turned.
+func test_a_room_is_where_its_roof_is() -> void:
+	var roof := Structure.new()
+	roof.skind = StructureKind.ROOF
+	roof.position = Vector3(20, 1, -8)
+	roof.size = Vector3(8, 3, 5)
+	roof.yaw = 0.7
+	var room := LightProbes.room_of(roof)
+	var mid: Vector4 = room[0]
+	var at: Vector4 = room[1]
+	for corner: Vector2 in [Vector2(3.9, 2.4), Vector2(-3.9, 2.4), Vector2(3.9, -2.4)]:
+		var p := roof.position + Basis(Vector3.UP, roof.yaw) * Vector3(corner.x, 1, corner.y)
+		# (as probe_indoors turns it)
+		var q := Vector2(p.x - mid.x, p.z - mid.y)
+		var l := Vector2(at.x * q.x - at.y * q.y, at.y * q.x + at.x * q.y)
+		check(l.distance_to(corner) < 0.001, "%s comes out at %s" % [corner, l])
+	check(at.z == 1.0 and at.w == 4.0, "floor and eaves")
+	roof.free()

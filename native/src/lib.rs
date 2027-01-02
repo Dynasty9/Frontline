@@ -2,6 +2,7 @@ use godot::prelude::*;
 
 mod cell_pockets;
 mod cluster_costs;
+mod corner_weld;
 mod formation_ground;
 mod ground_view;
 mod hull_step;
@@ -13,6 +14,7 @@ mod nav_cells;
 mod probe_voxels;
 mod route_graph;
 mod route_planner;
+mod shade_cells;
 mod side_intel;
 mod side_sight;
 mod sight_lines;

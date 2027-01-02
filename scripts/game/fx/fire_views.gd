@@ -28,25 +28,37 @@ func tick_burns(dt: float) -> void:
 	_tick_timed_burns(dt)
 	_tick_burners()
 	_tick_smoulders(dt)
+	if _catching > 0:
+		_catching -= 1
+		_catch_smoke()
+		if _catching == 0:
+			_caught.clear()
 
 
+## How far off (m) the small embers over a fire are drawn: further, all of
+## them together don't fill a pixel. (Its brands, bigger and higher, carry on.)
+const EMBERS_SEEN := 140.0
+const BRANDS_SEEN := 320.0
 var burners: Array = []  # [node, target, t, life]
 
 
 ## Continuous fire + smoke for burning vehicles and wrecks. Returns a holder whose
 ## children are the emitters; call set_burning(holder, fire, smoke) to tune.
 func make_burner(size: float, engine_grille := false) -> Node3D:
-	return make_fire(Vector3(0.55, 0.45, 0.55) * size, Vfx.SMOKE_FUEL, engine_grille)
+	return make_fire(Vector3(0.55, 0.45, 0.55) * size, Vfx.SMOKE_FUEL, engine_grille, false, engine_grille)
 
 
 var _smoulders: Array = []  # [holder, t, secs]
+## How far nearer the eye than its smoke column a fire's flames count as (m).
+const FLAMES_FIRST := 2.5
 
 
 ## A fire filling the box `ext` (half extents) around the holder: flames,
 ## sparks, smoke, light and sound, all off until set_burning / set_fire.
 ## Add it to the tree and place it where the fire is. `ground`: a grass fire
 ## (ground_fire), which throws up flecks of burning grass, not sparks.
-func make_fire(ext: Vector3, smoke_kind := Vfx.SMOKE_WOOD, engine_grille := false, ground := false) -> Node3D:
+## `rides`: it burns on something that may drive on, and leaves its smoke behind.
+func make_fire(ext: Vector3, smoke_kind := Vfx.SMOKE_WOOD, engine_grille := false, ground := false, rides := false) -> Node3D:
 	var h := Node3D.new()
 	var area := maxf(ext.x * ext.z * 4.0, 0.4)
 	var k := clampf(sqrt(area) * 0.5, 0.45, 2.6)
@@ -54,7 +66,22 @@ func make_fire(ext: Vector3, smoke_kind := Vfx.SMOKE_WOOD, engine_grille := fals
 	_fire_flames(h, ext, smoke_kind, area, aabb, ground)
 	if k >= 1.0 and not engine_grille and not ground:
 		_fire_brands(h, ext, area)
-	_fire_smoke(h, ext, smoke_kind, k, area, engine_grille, aabb)
+	if SmokeColumn.wanted() and not rides and not ground and smoke_kind != Vfx.SMOKE_GRASS:
+		# (a long narrow fire's is no broader than there is fire to feed it: as
+		# broad as a hedge is long, it stood round the hedge and hid it)
+		var broad := minf(maxf(ext.x, ext.z) * 0.8, sqrt(ext.x * ext.z))
+		var column := SmokeColumn.new(smoke_kind, clampf(broad, 0.45, 5.0))
+		column.position.y = ext.y * 0.6
+		h.set_meta(&"smoke_kind", smoke_kind)
+		h.add_child(column)
+		# (its flames after it. Neither writes depth, and the smoke starts higher
+		# up, so from above it was the nearer of the two and painted out the fire
+		# it comes off. By enough for a hedge's or hull's next fire along, too)
+		var flames := h.get_node(^"Fire") as GeometryInstance3D
+		flames.sorting_use_aabb_center = false
+		flames.sorting_offset = ext.y * 0.6 + FLAMES_FIRST
+	else:
+		_fire_smoke(h, ext, smoke_kind, k, area, engine_grille, aabb)
 	_fire_glow(h, ext, k)
 	_fire_sound(h, smoke_kind, k)
 	h.set_meta("fire", 0.0)
@@ -67,14 +94,18 @@ func make_fire(ext: Vector3, smoke_kind := Vfx.SMOKE_WOOD, engine_grille := fals
 ## A fire's flames, and the sparks (or, on the ground, burning grass) it throws up.
 func _fire_flames(h: Node3D, ext: Vector3, smoke_kind: int, area: float, aabb: AABB, ground: bool) -> void:
 	var fuel := smoke_kind == Vfx.SMOKE_FUEL
-	if FilmedBlasts.wanted() and (fuel or (smoke_kind == Vfx.SMOKE_WOOD and ext.y < maxf(ext.x, ext.z))):
-		var film := FilmedFire.new()
+	if FilmedBlasts.wanted():
+		var film := FilmedFire.new(vfx.noise_tex)
 		film.name = "Fire"
+		if not fuel:
+			film.clean()
 		film.emission_box_extents = ext
 		h.add_child(film)
 	else:
 		h.add_child(Vfx.part(_flame_puffs(ext, fuel, area, aabb)))
-	if ground:
+	# (spilt fuel has no grass to throw up: its flecks hung before a burning
+	# tank like scraps of paper)
+	if ground and not fuel:
 		h.add_child(Vfx.part(_grass_flecks(ext, aabb)))
 	else:
 		h.add_child(Vfx.part(_sparks(ext, area, aabb)))
@@ -126,10 +157,10 @@ func _fire_brands(h: Node3D, ext: Vector3, area: float) -> void:
 	pm.turbulence_influence_min = 0.08
 	pm.turbulence_influence_max = 0.2
 	pm.scale_curve = vfx._curve([Vector2(0, 1.0), Vector2(0.6, 0.85), Vector2(1, 0.0)])
-	pm.color_ramp = vfx._ramp([0.0, 0.35, 0.75, 1.0], [Color(1, 1, 1, 1), Color(1, 0.65, 0.35, 0.9), Color(1, 0.35, 0.12, 0.6), Color(0.8, 0.2, 0.05, 0)])
+	pm.color_ramp = vfx._ramp([0.0, 0.35, 0.75, 1.0], [Color(1, 1, 1, 1), Color(1, 0.65, 0.35, 0.95), Color(1, 0.35, 0.12, 0.75), Color(0.8, 0.12, 0.05, 0)])
 	var bq := QuadMesh.new()
 	bq.size = Vector2(0.05, 0.09)
-	var br := vfx._sys(clampi(int(4 + area * 0.6), 4, 18), 6.5, pm, vfx.spark_mat, bq)
+	var br := vfx._sys(clampi(int(4 + area * 0.6), 4, 18), 6.5, pm, vfx.ember_mat, bq)
 	br.one_shot = false
 	br.explosiveness = 0.0
 	br.randomness = 0.8
@@ -137,6 +168,7 @@ func _fire_brands(h: Node3D, ext: Vector3, area: float) -> void:
 	br.draw_order = GPUParticles3D.DRAW_ORDER_INDEX
 	br.position.y = ext.y
 	br.visibility_aabb = AABB(Vector3(-ext.x - 10.0, -ext.y - 4.0, -ext.z - 10.0), Vector3(ext.x * 2.0 + 70.0, ext.y + 30.0, ext.z * 2.0 + 70.0))
+	br.visibility_range_end = BRANDS_SEEN
 	br.name = "Brands"
 	h.add_child(Vfx.part(br))
 
@@ -263,16 +295,17 @@ func _sparks(ext: Vector3, area: float, aabb: AABB) -> GPUParticles3D:
 	pm.turbulence_influence_min = 0.06
 	pm.turbulence_influence_max = 0.16
 	pm.scale_curve = vfx._curve([Vector2(0, 1.0), Vector2(0.7, 0.8), Vector2(1, 0.0)])
-	pm.color_ramp = vfx._ramp([0.0, 0.5, 1.0], [Color(1, 1, 1, 1), Color(1, 0.7, 0.4, 0.9), Color(1, 0.5, 0.2, 0)])
+	pm.color_ramp = vfx._ramp([0.0, 0.35, 0.75, 1.0], [Color(1, 1, 1, 1), Color(1, 0.7, 0.4, 1), Color(1, 0.3, 0.2, 0.8), Color(1, 0.08, 0.1, 0)])
 	var emq := QuadMesh.new()
-	emq.size = Vector2(0.035, 0.13)
-	var em := vfx._sys(clampi(int(6 + area * 1.4), 6, 32), 2.4, pm, vfx.spark_mat, emq)
+	emq.size = Vector2(0.03, 0.06)
+	var em := vfx._sys(clampi(int(10 + area * 2.6), 10, 56), 2.8, pm, vfx.ember_mat, emq)
 	em.one_shot = false
 	em.explosiveness = 0.0
 	em.randomness = 0.7
 	em.transform_align = GPUParticles3D.TRANSFORM_ALIGN_Z_BILLBOARD_Y_TO_VELOCITY
 	em.draw_order = GPUParticles3D.DRAW_ORDER_INDEX
 	em.visibility_aabb = aabb
+	em.visibility_range_end = EMBERS_SEEN
 	em.name = "Embers"
 	return em
 
@@ -311,6 +344,7 @@ func _grass_flecks(ext: Vector3, aabb: AABB) -> GPUParticles3D:
 	fl.transform_align = GPUParticles3D.TRANSFORM_ALIGN_Z_BILLBOARD_Y_TO_VELOCITY  # (facing the camera: SPARK_SHADER has no billboard of its own)
 	fl.draw_order = GPUParticles3D.DRAW_ORDER_INDEX
 	fl.visibility_aabb = aabb
+	fl.visibility_range_end = EMBERS_SEEN
 	fl.name = "Embers"
 	return fl
 
@@ -396,7 +430,7 @@ func firebrand(from: Vector3, to: Vector3) -> void:
 	pm.color_ramp = vfx._ramp([0.0, 0.4, 1.0], [Color(1, 1, 1, 1), Color(1, 0.6, 0.3, 0.8), Color(1, 0.4, 0.15, 0)])
 	var q := QuadMesh.new()
 	q.size = Vector2(0.05, 0.12)
-	var trail := vfx._sys(14, 0.55, pm, vfx.spark_mat, q)
+	var trail := vfx._sys(14, 0.55, pm, vfx.ember_mat, q)
 	trail.one_shot = false
 	trail.explosiveness = 0.0
 	trail.transform_align = GPUParticles3D.TRANSFORM_ALIGN_Z_BILLBOARD_Y_TO_VELOCITY
@@ -433,6 +467,40 @@ func _tick_brands(dt: float) -> void:
 
 
 var _timed: Array = []  # [holder, t, fire_secs, smoke_secs]
+
+
+## How far (s) a fire's smoke is run on when the view cuts to it: a puff's life.
+const CATCH_UP := 9.0
+
+
+## Runs every burning thing's smoke on to where it would be by now. Particles
+## out of view are not moved, so a view that jumps to a wreck long alight found
+## flames with no smoke, and then a first few puffs climbing off on their own.
+## (Those too far off to be lit until the view came are lit over the next few
+## frames, so it goes on looking for a moment.)
+func catch_up() -> void:
+	_catching = CATCH_FRAMES
+	_caught.clear()
+	_catch_smoke()
+
+
+const CATCH_FRAMES := 20
+var _catching := 0  # frames left of a catch-up
+var _caught := {}  # the smoke already run on in it
+
+
+func _catch_smoke() -> void:
+	for b: Variant in burners:
+		if not is_instance_valid(b):
+			continue
+		var column := (b as Node3D).get_node_or_null(^"Smoke") as SmokeColumn
+		if column and column.emitting and not _caught.has(column):
+			_caught[column] = true
+			column.run_on(CATCH_UP)
+		var s := (b as Node3D).get_node_or_null(^"Smoke") as GPUParticles3D
+		if s and s.emitting and s.is_visible_in_tree() and not _caught.has(s):
+			_caught[s] = true
+			s.request_particles_process(CATCH_UP)
 
 
 ## Burns for `fire_s` seconds, then smoulders for `smoke_s` more and frees itself.
@@ -484,10 +552,26 @@ func set_burning(h: Node3D, fire: float, smoke: float) -> void:
 	_burn_flames(h, f, e, fire, fx, grille)
 	_burn_brands(h, fire, fx)
 	_burn_smoke(h, s, fire, smoke, fx)
+	if grille and not Vfx.gl:
+		_leak(s, fire > 0.0, smoke)
 	_burn_sound(h, fire)
 	h.set_meta("fire", fire)
 	_smoke_glow(h, fire)
 	_show_while_burning(h, f, e, s)
+
+
+## An engine deck's smoke. A hull that is only hurt leaks a thin haze, drawn from
+## the dust's soft wisps: a burning one's dense billows, few and far between
+## behind a tank on the move, were a string of grey balls.
+func _leak(s: GeometryInstance3D, alight: bool, smoke: float) -> void:
+	if alight:
+		var frames: Vector2 = Vfx.SMOKE_LOOKS[Vfx.SMOKE_FUEL].frames
+		s.material_override = vfx.flare_smoke_mat
+		Mats.set_inst(s, &"frame_start", frames.x)
+		Mats.set_inst(s, &"frame_end", frames.y)
+	else:
+		s.material_override = vfx.dust_smoke_mat
+		Vfx.baked(s, Vfx.DUST_F0 + 12.0, Vfx.DUST_F1 + 8.0, 0.2 + 0.35 * smoke)
 
 
 ## A burning thing's flames and embers, as strong as its fire.
@@ -519,6 +603,11 @@ func _burn_brands(h: Node3D, fire: float, fx: float) -> void:
 ## A burning thing's smoke: black while it burns, paling as it goes out.
 func _burn_smoke(h: Node3D, s: GeometryInstance3D, fire: float, smoke: float, fx: float) -> void:
 	Vfx.set_emitting(s, smoke > 0.02)
+	if s is SmokeColumn:
+		if smoke > 0.02:
+			var left := float(h.get_meta(&"left", 1.0))
+			(s as SmokeColumn).burn(smoke * left, clampf(1.0 - fire / 0.15, 0.0, 1.0) * 0.8 * (1.0 - left if h.has_meta(&"left") else 1.0))
+		return
 	if Vfx.is_emitting(s) and h.has_meta(&"smoke_kind"):
 		# a fire going out stops pouring soot: what smoulders on after it is
 		# thin pale smoke, grey-white off wood and even off a burnt-out hulk

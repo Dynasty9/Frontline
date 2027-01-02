@@ -38,6 +38,17 @@ const MOODS := {
 	# falling snow closing the distance in
 	"snow": {"elev": 34.0, "azim": 30.0, "sun": Color(0.8, 0.85, 0.95), "energy": 0.55, "zenith": Color(0.5, 0.55, 0.63),
 		"horizon": Color(0.76, 0.79, 0.83), "fog": Color(0.7, 0.73, 0.78), "fog_d": 0.0046, "ambient": 0.95, "soft": 9.0, "clouds": 0.0, "exposure": 1.0},
+	# a sandstorm late in the afternoon: a low sun burning through the blown
+	# sand, so that everything standing on the desert throws a long soft shadow,
+	# and the desert itself gone a few hundred metres out in a wall of the same
+	# colour as the sky
+	"sandstorm": {"elev": 13.0, "azim": -43.0, "sun": Color(1.0, 0.85, 0.66), "energy": 3.0, "zenith": Color(0.42, 0.375, 0.31),
+		"horizon": Color(0.63, 0.55, 0.44), "fog": Color(0.53, 0.46, 0.365), "fog_d": 0.0052, "ambient": 0.62, "soft": 1.6, "clouds": 0.0, "exposure": 1.05},
+	# the same storm as the sun goes down in it: the light the red of a dying
+	# fire and nearly level, the sky over it going dark, and what's burning on
+	# the field soon brighter than the day
+	"sand_dusk": {"elev": 9.0, "azim": -52.0, "sun": Color(1.0, 0.63, 0.38), "energy": 1.8, "zenith": Color(0.17, 0.175, 0.225),
+		"horizon": Color(0.42, 0.31, 0.235), "fog": Color(0.29, 0.225, 0.185), "fog_d": 0.0052, "ambient": 0.6, "soft": 3.5, "clouds": 0.0, "exposure": 1.35},
 }
 
 # Atmospheric haze is scenery, not concealment. Keep its optical depth low at
@@ -56,8 +67,13 @@ const HAZE_SPAN := 2500.0
 ## How far past the camera's focus the ground stays clear (m), by mood
 ## (otherwise CLEAR_REACH_ELSE): in rain, snow and haze the weather itself
 ## is in the air close by.
-const CLEAR_REACH := {"rain": 40.0, "rain_dusk": 40.0, "rain_night": 40.0, "snow": 80.0, "hazy": 120.0}
+const CLEAR_REACH := {"rain": 40.0, "rain_dusk": 40.0, "rain_night": 40.0, "snow": 80.0, "hazy": 120.0, "sandstorm": 45.0, "sand_dusk": 45.0}
 const CLEAR_REACH_ELSE := 300.0
+## Moods whose air really does hide what's beyond the battlefield in view: how
+## far past the clear reach the fog closes in (m), and how much of what's there
+## it hides then. (Looks only, like the rest: who sees whom is Vision's.)
+const MURK_SPAN := {"sandstorm": 480.0, "sand_dusk": 480.0}
+const MURK := {"sandstorm": 0.99, "sand_dusk": 0.99}
 const VOLUME_STRENGTH := 0.15
 const HAZE_DISTANCE := 32.0
 ## How often a random battle's weather is snow (see pick_mood).
@@ -238,7 +254,8 @@ func _make_noise() -> void:
 	# (a scenario's level field, a fen or the steppe: the land round it is
 	# lowland, not mountains)
 	var lowland := is_lowland(world.settings)
-	var flatness := Biomes.horizon(Biomes.of(world.settings))
+	# (a mission fought on a real plain says how flat its own horizon is)
+	var flatness := float(MissionList.find(String(world.settings.get("mission", ""))).get("horizon", Biomes.horizon(Biomes.of(world.settings))))
 	# The country beyond the map is most of a second to work out, and nothing
 	# is drawn of it under the loading screen: a worker makes it while the rest
 	# of the view is put together, and the texture everything already holds
@@ -807,8 +824,35 @@ static func _ground_cuts(code: String) -> String:
 	return "\n".join(lines)
 
 
-static func road_source() -> String:
-	return Mats.code(MapDims.shader(ROAD_SHADER.replace("// STREET_SURFACE", Mats.ASPHALT_SHADER).replace("// RAIN_DROPS", Mats.RAIN_DROPS + WetLights.GLSL + WetLights.MIRROR_GLSL)))
+static func road_source(wet := true) -> String:
+	var src: String = ROAD_SHADER
+	if not wet:
+		src = src.replace("ALPHA = paved;", "").replace("if (paved <= 0.001) {", "if (paved <= 0.5) {")
+	return Mats.code(MapDims.shader(src.replace("// STREET_SURFACE", Mats.ASPHALT_SHADER).replace("// RAIN_DROPS", Mats.RAIN_DROPS + WetLights.GLSL + (WetLights.MIRROR_GLSL if wet else NO_MIRROR))))
+
+
+## WetLights.MIRROR_GLSL for a dry road, which mirrors nothing.
+const NO_MIRROR := """
+vec4 wet_mirror(vec3 vp, vec3 vn, mat4 proj, mat4 inv_proj, float wm_rough, float wm_wet) {
+	return vec4(0.0);
+}
+"""
+var _road_shaders: Array[Shader] = [null, null]  # the town's roads dry and wet, each made when first wanted
+
+
+## Draws the town's roads for how wet they are. A wet road mirrors the street,
+## so it reads the picture drawn so far, and the engine draws whatever does
+## that after everything solid: over ground already lit under it, and blended.
+## That's 1.0 to 1.3 ms a frame in a town at Cinematic (1728x1080 on the Mac)
+## that a dry road needn't pay: it's solid, and hides the ground under it.
+## (The browser mirrors nothing and keeps the one road; FL_ROAD_WET=1 keeps the
+## wet one everywhere, to compare.)
+func _pick_road(wet: float) -> void:
+	var i := 1 if wet > 0.0 or Vfx.gl or OS.has_environment("FL_ROAD_WET") else 0
+	if _road_shaders[i] == null:
+		_road_shaders[i] = CloudShadow.make(road_source(i == 1), CloudShadow.PROBES)
+	if road_mat.shader != _road_shaders[i]:
+		road_mat.shader = _road_shaders[i]
 
 
 ## The battlefield's chunks of ground, each drawn on the grid its nearest
@@ -1016,7 +1060,7 @@ func _build_ground(staged := false) -> void:
 	if staged:
 		await world._view_breath("ground: trenches")
 	road_mat = ShaderMaterial.new()
-	road_mat.shader = CloudShadow.make(road_source(), CloudShadow.PROBES)
+	_pick_road(1.0 if soaked() else 0.0)
 	road_mat.set_shader_parameter("detail_tex", detail_tex)
 	road_mat.set_shader_parameter("paving_noise", Pictures.of("res://assets/town/aerial_asphalt_01_color.jpg"))
 	road_mat.set_shader_parameter("street_detail", Pictures.of("res://assets/town/road_damaged_clean_color.jpg"))
@@ -1129,6 +1173,7 @@ var _snowfall: Snowfall
 
 
 func _setup_snow() -> void:
+	_setup_sand()
 	var want := mood == "snow" and world.has_view
 	if not want:
 		if _snowfall:
@@ -1138,6 +1183,21 @@ func _setup_snow() -> void:
 	if _snowfall == null:
 		_snowfall = Snowfall.new()
 		add_child(_snowfall)
+
+
+var _sand: BlowingSand
+
+
+func _setup_sand() -> void:
+	var want := mood in ["sandstorm", "sand_dusk"] and world.has_view
+	if want and _sand == null:
+		_sand = BlowingSand.new()
+		add_child(_sand)
+	elif not want and _sand:
+		_sand.queue_free()
+		_sand = null
+	if _sand:
+		_sand.shade(_d.fog)
 
 
 ## The illumination flares in the air, as each player sees them (FlareViews).
@@ -1159,14 +1219,14 @@ func _flares_tick() -> void:
 ## sky draws no disc there and the sunlight's mirror highlight goes too: a wet
 ## windscreen or a chrome bumper used to catch the disc as a white-hot spot that
 ## flared the lens across the frame. (The sunlight itself still lights.)
-const SUN_DISC := {"overcast": 0.0, "rain": 0.0, "rain_dusk": 0.0, "rain_night": 0.0, "snow": 0.0, "hazy": 0.5}
+const SUN_DISC := {"overcast": 0.0, "rain": 0.0, "rain_dusk": 0.0, "rain_night": 0.0, "snow": 0.0, "hazy": 0.5, "sandstorm": 0.3, "sand_dusk": 0.25}
 ## How much of the glow round the sun (or the moon) shows in the sky. Under
 ## the rain's lid by night none: the moon is lost behind it, and the cloud is
 ## one even dark grey-blue all round, not bright on the moon's side and black
 ## on the other (and the wet roads, mirroring the sky, showed the split as a
 ## bright film beside black puddles). At dusk a little of the sunset's side
 ## still shows through.
-const SUN_GLOW := {"rain_night": 0.0, "rain_dusk": 0.5}
+const SUN_GLOW := {"rain_night": 0.0, "rain_dusk": 0.5, "sandstorm": 0.4, "sand_dusk": 0.6}
 ## The sunlight's mirror highlight with no disc to mirror: none. Even a tenth of
 ## it was still a white-hot spot on wet glass (the engine hardly widens a
 ## highlight for a broad light, and a near-mirror's peak runs to thousands);
@@ -1174,13 +1234,13 @@ const SUN_GLOW := {"rain_night": 0.0, "rain_dusk": 0.5}
 const DISC_SPECULAR := 0.0
 ## (Rain after dark lights them as the dry dusk and night do, a little sooner
 ## at dusk: the cloud has taken the last of the daylight.)
-const LAMPLIGHT := {"night": 1.0, "rain_night": 1.0, "dusk": 0.55, "rain_dusk": 0.65, "dawn": 0.35, "rain": 0.18, "overcast": 0.12, "snow": 0.15}
+const LAMPLIGHT := {"night": 1.0, "rain_night": 1.0, "dusk": 0.55, "rain_dusk": 0.65, "dawn": 0.35, "rain": 0.18, "overcast": 0.12, "snow": 0.15, "sandstorm": 0.1, "sand_dusk": 0.5}
 ## The painted sky's cloud, the volumetric haze's density, the colour
 ## grading's saturation and the stars, by mood (what
 ## isn't listed takes the default given where it's used).
-const CLOUDINESS := {"overcast": 1.0, "rain": 1.0, "rain_dusk": 1.0, "rain_night": 1.0, "snow": 1.0, "day": 0.3}
-const VOLUME_FOG := {"hazy": 0.003, "snow": 0.0022}
-const SATURATION := {"golden": 1.05, "dusk": 1.1, "dawn": 1.05, "rain_dusk": 0.9, "rain_night": 0.92}
+const CLOUDINESS := {"overcast": 1.0, "rain": 1.0, "rain_dusk": 1.0, "rain_night": 1.0, "snow": 1.0, "sandstorm": 1.0, "sand_dusk": 1.0, "day": 0.3}
+const VOLUME_FOG := {"hazy": 0.003, "snow": 0.0022, "sandstorm": 0.004, "sand_dusk": 0.004}
+const SATURATION := {"golden": 1.05, "dusk": 1.1, "dawn": 1.05, "rain_dusk": 0.9, "rain_night": 0.92, "sandstorm": 0.88, "sand_dusk": 0.88}
 ## How far the painted sky's horizon away from the sun cools into the earth's
 ## shadow: the warm glow all round used to light dusk's shade the same brown
 ## as its sunlight, and the whole field went one muddy colour.
@@ -1281,6 +1341,17 @@ func apply_mood(m: String) -> void:
 		light_probes.relight()
 
 
+## The view has jumped (a cut in a mission's film): the air's light and the
+## eye's adaptation start afresh, not from what the last shot looked at.
+func cut() -> void:
+	# (blended with none of the last frame's, not switched off: off, the fog
+	# keeps the old shot's light, and shows it the moment it is on again)
+	env.volumetric_fog_temporal_reprojection_amount = 0.0
+	_fresh_air = 3
+	if passes.cine:
+		passes.cine.reset_adaptation = true
+
+
 func apply_settings() -> void:
 	var s := Settings
 	ground_mat.set_shader_parameter("terrain_detail", int(s.get_v("lod")) >= 1)
@@ -1305,6 +1376,15 @@ func apply_settings() -> void:
 		world.cam.cam.fov = clampf(float(s.get_v("fov")), 35.0, 75.0)
 		world.cam.edge_pan = bool(s.get_v("edge_pan"))
 	env.ssil_enabled = s.get_v("ssil")
+	if OS.has_environment("FL_SSAO"):
+		# (measuring: intensity, radius, power and share on direct light, to
+		# match a look with fewer passes)
+		var o := OS.get_environment("FL_SSAO").split_floats(",")
+		if o.size() == 4:
+			env.ssao_intensity = o[0]
+			env.ssao_radius = o[1]
+			env.ssao_power = o[2]
+			env.ssao_light_affect = o[3]
 	env.sdfgi_enabled = s.get_v("gi")
 	env.volumetric_fog_enabled = s.get_v("vol_fog")
 	env.glow_enabled = s.get_v("glow")
@@ -1333,8 +1413,10 @@ func apply_settings() -> void:
 	# filter's extra taps cost 0.9 ms a frame at 1728x1080 on the Mac, and its
 	# penumbrae, enlarged three times round trees, bushes, trenches and rocks,
 	# came out the same)
-	RenderingServer.directional_soft_shadow_filter_set_quality(
-		[RenderingServer.SHADOW_QUALITY_HARD, RenderingServer.SHADOW_QUALITY_SOFT_LOW, RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM, RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM][sh])
+	var sun_filter: RenderingServer.ShadowQuality = [RenderingServer.SHADOW_QUALITY_HARD, RenderingServer.SHADOW_QUALITY_SOFT_LOW, RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM, RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM][sh]
+	if OS.has_environment("FL_SUN_FILTER"):  # (measuring: 0 hard to 5 ultra)
+		sun_filter = int(OS.get_environment("FL_SUN_FILTER")) as RenderingServer.ShadowQuality
+	RenderingServer.directional_soft_shadow_filter_set_quality(sun_filter)
 	# the cascades' own splits; the adaptive fit (_fit_shadows) moves them next frame
 	sun.directional_shadow_split_1 = 0.1
 	sun.directional_shadow_split_2 = 0.2
@@ -1386,6 +1468,8 @@ var _clock_pace := OS.get_environment("FL_DEBUG_TOD_PACE").to_float() if OS.has_
 ## nothing that came before: a client joining late, a replay sought back and
 ## forth and a seed played again all light alike.
 func _time_tick() -> void:
+	if _story_light():
+		return
 	if not bool(Settings.get_v("time_passes")) or not TimeOfDay.runs(_clock_start):
 		if _clock_on:
 			apply_mood(_clock_start)  # time stands still again, in the battle's own light
@@ -1436,6 +1520,31 @@ func _debug_gpu() -> void:
 				a.append(0.0)
 			out.append_array([a[a.size() >> 1], a[mini(a.size() - 1, int(a.size() * 0.95))], a[a.size() - 1], a.size()])
 		print("TIME OF DAY gpu ms (median, p95, worst, frames): after a step %.2f %.2f %.2f (%d); after a re-bake %.2f %.2f %.2f (%d); the rest %.2f %.2f %.2f (%d)" % out)
+
+
+## A mission's own light (its info's "light": [the mood it turns to, the
+## world times it starts and ends turning]): the afternoon going while the
+## battle is fought, however long Time passes would have taken over it. Every
+## player's game works it out from the same three figures. True if it has the
+## light.
+func _story_light() -> bool:
+	var fall: Array = world.mission_info.get("light", [])
+	if fall.size() < 3 or (world.photo and world.photo.active):
+		return false
+	var k := clampf(inverse_lerp(float(fall[1]), float(fall[2]), world.time), 0.0, 1.0)
+	var step := floorf(k * STORY_STEPS)
+	if _clock_on and step == _clock_step:
+		return true
+	_clock_on = true
+	_clock_step = step
+	_apply_light(TimeOfDay.between(_clock_start, String(fall[0]), step / STORY_STEPS))
+	if _sand:
+		_sand.shade(_d.fog)
+	return true
+
+
+## How many relightings a mission's change of light is made in.
+const STORY_STEPS := 120.0
 
 
 ## The light at a moment of the clock, set the cheap way: what's under the sun
@@ -1495,7 +1604,8 @@ func _apply_clock_sky() -> void:
 	_set_painted(sky_mat)
 	var sun_elev := (_clock.sun as Vector2).x
 	var photo := 0.0 if _vclouds_wanted() else float(_clock.photo)
-	var phys := bool(Settings.get_v("phys_sky")) and not OS.has_feature("web")
+	# (a mission's turn of the light is from one weather to another: painted, as each is)
+	var phys := bool(Settings.get_v("phys_sky")) and not OS.has_feature("web") and float(_clock.hour) >= 0.0
 	var mat: ShaderMaterial = sky_mat
 	if photo >= 0.999:
 		if _photo_sky == null:
@@ -1719,6 +1829,8 @@ const TONES := {
 	"rain": [Vector3(0.97, 1.0, 1.04), Vector3(1.0, 1.0, 1.0)],
 	"hazy": [Vector3(0.99, 1.0, 1.02), Vector3(1.03, 1.0, 0.95)],
 	"snow": [Vector3(0.96, 0.99, 1.06), Vector3(1.01, 1.0, 0.99)],
+	"sandstorm": [Vector3(0.98, 1.0, 1.02), Vector3(1.05, 1.0, 0.92)],
+	"sand_dusk": [Vector3(0.94, 0.97, 1.04), Vector3(1.08, 1.0, 0.86)],
 	"night": [Vector3(0.94, 0.99, 1.1), Vector3(0.98, 1.0, 1.03)],
 	# (wet dark: cold shade, and the sodium lamps' warmth left to the lamps)
 	"rain_dusk": [Vector3(0.96, 0.99, 1.07), Vector3(1.02, 1.0, 0.97)],
@@ -1803,6 +1915,7 @@ func _set_wet(v: float) -> void:
 	if ground_mat:
 		ground_mat.set_shader_parameter("wet", v)
 	if road_mat:
+		_pick_road(v)
 		Mats.set_shared(road_mat, &"wet", v)
 	Mats.set_street_wet(v)
 
@@ -1893,7 +2006,7 @@ static func rain_fx_for(fall: float, effects: int, vertex_lit: bool, clock: floa
 ## this with, put it near 0.3 to 0.4: grass and walls that should read as
 ## mid-tones sat in the shadows. Night keeps its own (it is meant to be
 ## dark), and snow, which is bright already, opens up less.
-const EXPOSURE_LIFT := {"night": 1.0, "rain_night": 1.0, "snow": 1.05, "dusk": 1.2, "rain_dusk": 1.1}
+const EXPOSURE_LIFT := {"night": 1.0, "rain_night": 1.0, "snow": 1.05, "dusk": 1.2, "rain_dusk": 1.1, "sandstorm": 1.1, "sand_dusk": 1.15}
 const EXPOSURE_LIFT_ELSE := 1.25  # (the rest)
 
 
@@ -1906,9 +2019,86 @@ var ground_lift := 1.0:
 			env.tonemap_exposure = base_exposure()
 
 
-## The exposure the time of day and the player's brightness give.
+## How far a man's eyes open in a room, seen through them: with its roof on
+## (Structure._roof_view) and the windows' light alone, it was near black by
+## day. By night they're open already, and a dark house stays dark. They take
+## ROOM_EASE seconds to it, and ROOM_LEAVE back in the daylight, which was
+## glaring white till they had.
+const ROOM_LIFT := {"night": 1.15, "rain_night": 1.15, "dusk": 1.7, "rain_dusk": 1.7, "sand_dusk": 1.7}
+const ROOM_LIFT_ELSE := 2.7  # (by day)
+const ROOM_EASE := 0.9
+const ROOM_LEAVE := 0.35
+const ROOM_AHEAD := 0.6  # (they close for the daylight this long before he's out in it: he sees the door coming)
+const ROOM_OUT := 1.5  # how long the lens meters the daylight afresh once he's out (s)
+var _in_room := 0.0  # 0 outside, 1 used to the room
+var _room_t := 0.0  # the next look at what's over him
+var _roofed := false
+var _room_out := 0.0  # 1 as he goes out, and down to 0 (ROOM_OUT)
+var _eye_was := Vector3.ZERO  # where his eyes were at the last look, and how long ago
+var _eye_age := 0.0
+
+
+## Whether `p` is in a room: inside a house's walls, under its roof.
+static func in_room(w: World, p: Vector3) -> bool:
+	for e: Structure in w.structures_near(p, 1.0):
+		if e.skind == StructureKind.ROOF and p.y < e.position.y + e.size.y \
+				and Defs.point_in_obb(Vector2(p.x, p.z), Vector2(e.position.x, e.position.z), Vector2(e.size.x, e.size.z) * 0.5, e.yaw):
+			return true
+	return false
+
+
+## Eases the eyes to the room or back to the daylight (never while a picture
+## is being taken: photo mode sets the exposure itself).
+func _ease_room(dt: float) -> void:
+	if world == null or (world.photo != null and world.photo.active):
+		return
+	_room_t -= dt
+	_eye_age += dt
+	if _room_t <= 0.0:
+		_room_t = 0.05 if _in_room > 0.0 else 0.15
+		var cam := get_viewport().get_camera_3d()
+		var was := _roofed
+		_roofed = cam != null and FogView.in_person(world) and in_room(world, cam.global_position)
+		if cam != null:
+			var at := cam.global_position
+			LightProbes.light_rooms(world, at, FogView.in_person(world))
+			var going := (at - _eye_was) / maxf(_eye_age, 0.001)
+			if _roofed and _in_room > 0.0 and going.length() < 12.0:
+				# (a wall in the way: he's only crossing the room)
+				var ahead := at + going * ROOM_AHEAD
+				_roofed = in_room(world, ahead) or (world.combat != null and world.combat.line_blocked(at, ahead))
+			_eye_was = at
+			_eye_age = 0.0
+		if was and not _roofed:
+			_room_out = 1.0
+	_room_out = 0.0 if _roofed else move_toward(_room_out, 0.0, dt / ROOM_OUT)
+	var to := move_toward(_in_room, 1.0 if _roofed else 0.0, dt / (ROOM_EASE if _roofed else ROOM_LEAVE))
+	if to != _in_room:
+		_in_room = to
+		env.tonemap_exposure = base_exposure()
+
+
+## How the lens meters what he sees (CinematicFx): 1 in a room, where it holds
+## what it had outside; below 0, to -1, as he comes out, when it takes the
+## daylight in at once; 0 as ever.
+func metering() -> float:
+	return 1.0 if _roofed else -_room_out
+
+
+## Is he looking out from a room, his eyes used to it?
+func eyes_in_room() -> bool:
+	return _in_room > 0.5
+
+
+## How much further his eyes are open for the room he's in.
+func room_lift() -> float:
+	return lerpf(1.0, by_mood(ROOM_LIFT, ROOM_LIFT_ELSE), smoothstep(0.0, 1.0, _in_room)) if _in_room > 0.0 else 1.0
+
+
+## The exposure the time of day, the player's brightness and the room he's in
+## give.
 func base_exposure() -> float:
-	return float(_d.exposure) * ground_lift * by_mood(EXPOSURE_LIFT, EXPOSURE_LIFT_ELSE) * float(Settings.get_v("brightness"))
+	return room_lift() * float(_d.exposure) * ground_lift * by_mood(EXPOSURE_LIFT, EXPOSURE_LIFT_ELSE) * float(Settings.get_v("brightness"))
 
 
 ## A part of the dents and craters map is on the graphics card (TerrainTexture):
@@ -1924,6 +2114,7 @@ func _deform_uploaded(rect: Rect2i) -> void:
 func _process(_dt: float) -> void:
 	var t0 := Time.get_ticks_usec()
 	_view_process(_dt)
+	_ease_room(_dt)
 	_ground_lod()
 	if ground_cache:
 		var cam := get_viewport().get_camera_3d()
@@ -2091,7 +2282,13 @@ func _view_process(_dt: float) -> void:
 		_rain_tick(_dt / maxf(0.0001, Engine.time_scale) if Engine.time_scale > 0.001 else 0.016)
 	if _snowfall:
 		_snowfall.follow(world.cam.cam)
+	if _sand:
+		_sand.follow(world.cam.cam, world.cam.focus_pos)
 	_apply_haze(world.cam.dist)
+	if _fresh_air > 0:
+		_fresh_air -= 1
+		if _fresh_air == 0:
+			env.volumetric_fog_temporal_reprojection_amount = AIR_CARRY
 	var real_dt := _dt / maxf(0.0001, Engine.time_scale) if Engine.time_scale > 0.001 else 0.016
 	_rain_fx_tick(real_dt)
 	_fit_shadows()
@@ -2100,8 +2297,10 @@ func _view_process(_dt: float) -> void:
 		window_lights.tick(real_dt)
 	passes.tick(real_dt)
 	# (that softness is for looking down on the battle: through a man's own eyes
-	# it would blur the rifle in his hands and the dials in front of him)
-	var soft: bool = Settings.get_v("dof") and not FogView.in_person(world)
+	# it would blur the rifle in his hands and the dials in front of him, and
+	# in a mission's film, whose lens is metres from what it shows, that itself)
+	var film := world.get_node_or_null(^"MissionScene") as MissionScene
+	var soft: bool = Settings.get_v("dof") and not FogView.in_person(world) and not (film != null and film.playing)
 	cam_attr.dof_blur_far_enabled = soft
 	cam_attr.dof_blur_near_enabled = soft
 	if not soft:
@@ -2121,6 +2320,9 @@ func _view_process(_dt: float) -> void:
 
 ## The sun's shadow reach for each Shadow quality (as apply_settings sets it).
 const SHADOW_REACH := [0.0, 140.0, 800.0, 1200.0]
+## How much of the last frame's air each frame keeps (the engine's own share).
+const AIR_CARRY := 0.9
+var _fresh_air := 0  # frames still to draw before the air is smoothed over time again (cut)
 var _fit_far := -1.0  # the reach the adaptive fit last set (-1: not fitted)
 var _fit_person := false  # and whether that was for someone's own eyes
 
@@ -2403,12 +2605,14 @@ const RAIN_VEIL_INSIDE := {"rain_dusk": 1.0, "rain_night": 1.0}
 const RAIN_VEIL_GLOW := {"rain_dusk": 1.0, "rain_night": 1.0}
 ## How much the fog lies over the sky too, by mood (otherwise 0.35, and the
 ## volume's 0.15).
-const FOG_SKY := {"rain_dusk": 1.0, "rain_night": 1.0}
+const FOG_SKY := {"rain_dusk": 1.0, "rain_night": 1.0, "sandstorm": 0.75, "sand_dusk": 0.75}
 ## How much the fog brightens looking toward the sun (otherwise FOG_SCATTER_K).
 ## The engine does it for every directional light, the cool rim light as well,
 ## so under the rain's lid by night, with neither sun nor moon to see, it
-## lit one side of the murk a cold blue and left the other black.
-const FOG_SCATTER := {"rain_night": 0.0, "rain_dusk": 0.04}
+## lit one side of the murk a cold blue and left the other black. Blown sand
+## throws it forward hard: the storm glows on the sun's side and is dull on the
+## other, which is what tells where the light comes from.
+const FOG_SCATTER := {"rain_night": 0.0, "rain_dusk": 0.04, "sandstorm": 0.05, "sand_dusk": 0.09}
 const FOG_SCATTER_K := 0.12
 
 
@@ -2476,7 +2680,8 @@ func _set_depth_fog(fog: FogPlan, distance: float, k: float, volume_k: float) ->
 	fog.fog_depth_curve = 1.0
 	fog.fog_density = haze_amount(float(_d.fog_d) * HAZE_STRENGTH * k)
 	fog.fog_depth_begin = distance + by_mood(CLEAR_REACH, CLEAR_REACH_ELSE)
-	fog.fog_depth_end = fog.fog_depth_begin + HAZE_SPAN
+	fog.fog_depth_end = fog.fog_depth_begin + by_mood(MURK_SPAN, HAZE_SPAN)
+	fog.fog_density = maxf(fog.fog_density, by_mood(MURK, 0.0))
 	# (in the rain after dark the far sky is the same murk as the far hills:
 	# with the sky clear of the fog they stood out against it, lit paler)
 	fog.fog_sky_affect = by_mood(FOG_SKY, 0.35)

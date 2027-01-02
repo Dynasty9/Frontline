@@ -26,10 +26,12 @@ ditto -x -k "$zip" "$stage"
 ln -s /Applications "$stage/Applications"
 codesign --verify --deep --strict "$stage/Frontline.app"
 
-# hdiutil now and then finds the image busy on a CI runner: try again
+# hdiutil now and then finds the image busy on a CI runner, or stalls: try
+# again, giving up on a try after 8 minutes (one takes about 3; perl's alarm,
+# as macOS has no timeout command)
 rm -f "$dmg"
 for try in 1 2 3; do
-  if hdiutil create -volname Frontline -srcfolder "$stage" -fs HFS+ -format UDZO -imagekey zlib-level=9 -ov "$dmg"; then
+  if perl -e 'alarm shift; exec @ARGV' 480 hdiutil create -volname Frontline -srcfolder "$stage" -fs HFS+ -format UDZO -imagekey zlib-level=9 -ov "$dmg"; then
     break
   fi
   [ "$try" = 3 ] && exit 1

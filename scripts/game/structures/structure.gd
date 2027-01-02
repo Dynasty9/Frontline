@@ -481,6 +481,8 @@ func set_view_active(value: bool) -> void:
 	for wf: Variant in _window_fires:
 		if is_instance_valid(wf):
 			wf.visible = value
+	if _blaze != null:
+		_blaze.visible = value
 	for v: Variant in _vents:
 		if is_instance_valid(v[0]):
 			v[0].visible = value
@@ -1139,6 +1141,9 @@ static func preview_parts(kind: String, sz: Vector3, v := 0) -> Array:
 
 
 var _roof_t := 0.0
+## (view) Men are in the house under this roof, whether it's lifted off them or
+## not (its lamp shows in the room: WindowLights.open_rooms).
+var men_under := false
 ## A house roof's form as its model was built, for what it keeps dry
 ## (RainCover): its pitch (degrees; 0 flat, -1 not built yet) and whether
 ## it's hipped rather than gabled.
@@ -1156,7 +1161,9 @@ var _snow_cap: MeshInstance3D
 
 ## A roof is hidden while anyone is inside (so you can see your men), and
 ## comes back when they leave. While a man is up on it (a lookout gone up a
-## roof ladder, Vantage) it stays, men inside or not: he stands on it.
+## roof ladder, Vantage) it stays, men inside or not: he stands on it. It
+## stays too while the player sees the field through someone's own eyes: he
+## stood in a room open to the sky.
 func _roof_view(dt: float) -> void:
 	_roof_t -= dt
 	if _roof_t > 0.0:
@@ -1172,6 +1179,8 @@ func _roof_view(dt: float) -> void:
 			inside_v = false
 			break
 		inside_v = true
+	men_under = inside_v
+	inside_v = inside_v and not FogView.in_person(world)
 	if model.visible == inside_v:
 		model.visible = not inside_v
 	if world.atmo and world.atmo.snow_cover > 0.0 and not _roof_form.is_empty() and not burnt and (_snow_cap == null or not is_instance_valid(_snow_cap) or _snow_cap.get_parent() != model) and SnowRoof.turn():
@@ -2075,6 +2084,12 @@ func _damage_view() -> void:
 
 # --- fire --------------------------------------------------------------------------
 
+## Whether a bunker is one of the Rebels' log-and-earth dugouts. In the desert
+## there's no timber to build one of, so theirs are concrete like anyone's.
+func log_built() -> bool:
+	return skind == StructureKind.BUNKER and team == 1 and (world == null or Biomes.of(world.settings) != Biomes.DESERT)
+
+
 ## What it burns as (a key of Fires.FUEL), or "" if it won't burn: wood, cloth
 ## and fuel do; stone, brick, concrete, earth, sandbags and steel don't.
 func fire_kind() -> String:
@@ -2097,7 +2112,7 @@ func fire_kind() -> String:
 			# pitched roofs are tiles on timber; a church's slate on great oak trusses
 			return "church_roof" if BuildingMaterials.house(variant / 2) == "church" else "roof"
 		StructureKind.BUNKER:
-			return "log_bunker" if team == 1 else ""
+			return "log_bunker" if log_built() else ""
 		StructureKind.AMMO_CACHE:
 			return "crates"  # (and when it's burnt through, it cooks off)
 		StructureKind.CAMO_NET, StructureKind.BARRICADE:
@@ -2322,6 +2337,10 @@ func _burn_view() -> void:
 		for wf: Variant in _window_fires:
 			world.fx.vfx.fire_views.smoulder(wf, 25.0, false)
 		_window_fires.clear()
+		for blaze: Variant in _blazes:
+			if is_instance_valid(blaze):
+				(blaze as WindowBlaze).set_burn(0.0)
+		_blazes.clear()
 
 
 ## (view, a roof) The house under a burning roof is burning too: once it's
@@ -2330,6 +2349,8 @@ func _burn_view() -> void:
 ## own flames carry the light; these add none). As the roof dies down so do
 ## they.
 var _window_fires: Array = []
+var _blazes: Array = []  # (view) the rooms burning behind those (WindowBlaze, each its wall's own)
+var _blaze: WindowBlaze  # (view, a house wall) the room behind its window burning, or burnt black
 var _windows_lit := false
 ## (view, a burning pitched roof) Where the fire burns through the roof: one
 ## vent and then another opening in the slopes as the fire under them takes
@@ -2363,7 +2384,8 @@ func _vents_view() -> void:
 			_vents.append([null, 0.05 + 0.6 * float(i) / float(n) + rng.randf_range(0.0, 0.08), at, rng.randf_range(0.7, 1.15)])
 	for v: Variant in _vents:
 		var open := clampf((_char - float(v[1])) / 0.25, 0.0, 1.0)
-		if open <= 0.0:
+		# (the tiles go first: with the hole still a crack, its smoke stood on a sound roof)
+		if open <= 0.25:
 			continue
 		if v[0] == null:
 			var r: float = v[3]
@@ -2395,7 +2417,7 @@ func _vent_holes() -> Array:
 ## the eye, would paint over the flames leaping out in front of it.
 static func _draw_over_roof(n: Node) -> void:
 	if n is GeometryInstance3D:
-		(n as GeometryInstance3D).sorting_offset = 12.0
+		(n as GeometryInstance3D).sorting_offset += 12.0  # (its flames still go over its smoke)
 	for ch in n.get_children():
 		_draw_over_roof(ch)
 
@@ -2425,15 +2447,38 @@ func _window_fires_view() -> void:
 		# (a few of them: the fire breaks out of one window here and another there)
 		found.sort_custom(func(a: Structure, b: Structure) -> bool: return absi(hash(a.eid * 31 + eid)) < absi(hash(b.eid * 31 + eid)))
 		for st: Structure in found.slice(0, WINDOW_FIRES):
-			var head := 1.75 if st.variant == 2 else 1.85
-			var wf: Node3D = world.fx.vfx.fire_views.make_fire(Vector3(0.45, 0.3, 0.1), Vfx.SMOKE_WOOD)
+			# (as wide as it is, up from the sill, or from half way up a door)
+			var gap: Rect2 = st._openings()[0]
+			var sill := maxf(gap.position.y + 0.25, gap.end.y - 1.0)
+			var wf: Node3D = world.fx.vfx.fire_views.make_fire(Vector3(gap.size.x * 0.18, 0.35, 0.1), Vfx.SMOKE_WOOD)
 			wf.set_meta(&"unlit", true)
 			world.fx.vfx.add_child(wf)
-			wf.global_transform = Transform3D(Basis(Vector3.UP, st.yaw), st.to_global(Vector3(0, head, 0.32)))
+			wf.global_transform = Transform3D(Basis(Vector3.UP, st.yaw), st.to_global(Vector3(0, sill, 0.26)))
+			# (its smoke rolls out from under the head of the window and up past the
+			# eaves, not through them and out of the tiles)
+			var smoke: Node3D = wf.get_node(^"Smoke")
+			if smoke is SmokeColumn:
+				smoke.position = Vector3(0, gap.end.y - sill - 0.45, -0.06)
+				var out := Basis(Vector3.UP, st.yaw).z
+				(smoke as SmokeColumn).out_of = out
+				# (where the wind blows in, it takes the smoke in with it: drawn
+				# outside, it went through the end of the roof and out of the tiles)
+				if out.dot(Fires.WIND) < -0.25:
+					(smoke as SmokeColumn).mesh = null
+			else:
+				smoke.position += Vector3(0, gap.end.y - sill - 0.35, 0.7)
 			_window_fires.append(wf)
+			if st._blaze == null:
+				st._blaze = WindowBlaze.new(gap, world.fx.vfx.noise_tex)
+				st.add_child(st._blaze)
+			_blazes.append(st._blaze)
+	var out_of_it := clampf((burn - 0.3) * 1.4, 0.0, 1.0)
 	for wf: Variant in _window_fires:
 		if is_instance_valid(wf):
-			world.fx.vfx.fire_views.set_fire(wf, clampf((burn - 0.3) * 1.4, 0.0, 1.0))
+			world.fx.vfx.fire_views.set_fire(wf, out_of_it)
+	for blaze: Variant in _blazes:
+		if is_instance_valid(blaze):
+			(blaze as WindowBlaze).set_burn(out_of_it)
 
 
 ## (view) In the snow, the heat of its own fire melting the snow off it
@@ -3092,9 +3137,12 @@ func _build_model() -> void:
 	# (and the concrete bunker and the research post: their stains, which
 	# merge_static would leave as a draw call each, go into their merged
 	# meshes with the rest)
-	_bake = Mats.Bake.new() if skind in BAKED or (skind == StructureKind.BUNKER and team != 1) or skind == StructureKind.RESEARCH else null
+	_bake = Mats.Bake.new() if skind in BAKED or (skind == StructureKind.BUNKER and not log_built()) or skind == StructureKind.RESEARCH else null
 	_body = []
 	_ruined = _ruin_wall()
+	if _ruined and _blaze != null:
+		_blaze.queue_free()  # (its window is a hole in a burnt-out wall now)
+		_blaze = null
 	_crown_parts = []
 	var rng := RandomNumberGenerator.new()
 	rng.seed = (absi(share) if share != 0 else look if look > 0 else eid) * 7919 + variant
@@ -3117,7 +3165,7 @@ func _draw_parts(rng: RandomNumberGenerator, bags: Array) -> void:
 	for p: Variant in parts:
 		if skind in [StructureKind.WATCHTOWER, StructureKind.TREE, StructureKind.TRENCH, StructureKind.CAR, StructureKind.WRECK, StructureKind.LOW_WALL, StructureKind.ROOF, StructureKind.BRIDGE, StructureKind.DOCK, StructureKind.TOWN, StructureKind.CHURCH, StructureKind.CRATES, StructureKind.CLOCKTOWER, StructureKind.WATER_TOWER, StructureKind.RADAR, StructureKind.ROOF_LADDER] or skind in WorksModels.OWN_KINDS:
 			break
-		if skind == StructureKind.BUNKER and team != 1:
+		if skind == StructureKind.BUNKER and not log_built():
 			break  # (the pillbox draws its walls from its parts itself, as one pour)
 		if skind == StructureKind.FOB and p.s.y > 2.0:
 			continue  # (the command post: HESCO, drawn below)

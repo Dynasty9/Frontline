@@ -80,6 +80,15 @@ func tick(dt: float) -> void:
 		queue_redraw()
 
 
+## The line on the net now, for whoever else draws it (MissionScene, with the
+## rest of the interface put away): [who, the words, how far faded in]; empty
+## for silence.
+func speaking() -> Array:
+	if _cur.is_empty():
+		return []
+	return [_cur[0], _cur[1], clampf(minf(_age / 0.15, (_hold + 0.25 - _age) / 0.25), 0.0, 1.0)]
+
+
 func busy() -> bool:
 	return not _cur.is_empty()
 

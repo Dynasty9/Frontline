@@ -75,11 +75,13 @@ on:
     paths:
       - export_presets.cfg
       - installer/**
-      - native/**
+      # (not native/**: a change to the sums themselves compiles them for each
+      # platform in native.yml, without exporting the game)
       - tools/build_native.py
       - tools/brand_windows_template.mjs
       - tools/patch_pack.mjs
       - .github/workflows/release.yml
+      - .github/workflows/native.yml
       # the scripts the rehearsal runs (not every CI script: a change to the
       # lint or the guards needn't export the game for four platforms)
       - .github/scripts/release.py
@@ -184,46 +186,14 @@ jobs:
 
   native:
     needs: plan
-    strategy:
-      matrix:
-        # (every platform's game has the extension: a replay plays back exactly only where the same sums are done)
-        # (an Intel Mac: GitHub often has no Apple silicon ones free, and gives up on the job after 15 minutes. The
-        # library is built for both kinds of Mac either way.)
-        os: [ubuntu-latest, windows-latest, macos-26-intel]
-        web: [false]
-        include:
-          - os: ubuntu-latest
-            web: true
-    runs-on: ${{ matrix.os }}
-    steps:
-      - uses: actions/checkout@v7
-      - name: Build simulation extension
-        if: ${{ !matrix.web }}
-        run: |
-          rustup toolchain install 1.94.0 --profile minimal
-          python tools/build_native.py
-      - name: Build the browser's simulation extension
-        if: ${{ matrix.web }}
-        run: |
-          version=$(sed -n 's/^EMSCRIPTEN = "\(.*\)"/\1/p' tools/build_native.py)
-          git clone -q --depth 1 https://github.com/emscripten-core/emsdk "$RUNNER_TEMP/emsdk"
-          "$RUNNER_TEMP/emsdk/emsdk" install "$version"
-          "$RUNNER_TEMP/emsdk/emsdk" activate "$version"
-          source "$RUNNER_TEMP/emsdk/emsdk_env.sh"
-          python tools/build_native.py --web
-      - uses: actions/upload-artifact@v7
-        with:
-          name: native-${{ matrix.web && 'web' || matrix.os }}
-          path: |
-            bin/native/*
-            frontline_sim.gdextension
+    uses: ./.github/workflows/native.yml
 
   build:
     needs: [plan, database, native]
     # after the database, or without it for a pull request's trial export
     if: ${{ !cancelled() && needs.plan.result == 'success' && needs.native.result == 'success' && contains(fromJSON('["success", "skipped"]'), needs.database.result) }}
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 50  # takes 23 to 30 on most runners, longer on a slow one
     env:
       GODOT_VERSION: "4.8"
       VERSION: ${{ needs.plan.outputs.version }}
@@ -266,6 +236,17 @@ jobs:
           unzip -q -j templates.tpz templates/version.txt templates/windows_release_x86_64.exe templates/linux_release.x86_64 templates/macos.zip templates/web_dlink_nothreads_release.zip -d "$dest"
           rm godot.zip templates.tpz
           ls -la "$dest"
+
+      # Most of the import is compressing textures, ten minutes of it. A trial
+      # export starts from the ones the tests keep (.github/actions/godot; Godot
+      # imports again whatever has changed); a release makes its own.
+      - name: Restore imported assets
+        if: github.event_name == 'pull_request'
+        uses: actions/cache/restore@v6
+        with:
+          path: .godot/imported
+          key: godot-imported-${{ env.GODOT_VERSION }}-${{ hashFiles('**/*.import', 'project.godot') }}
+          restore-keys: godot-imported-${{ env.GODOT_VERSION }}-
 
       - name: Stamp the version
         run: |
@@ -362,12 +343,23 @@ jobs:
             -DOUT=build/Frontline-windows-setup.exe installer/windows.nsi
           ls -la build/Frontline-windows-setup.exe
 
-      - name: Hand the build to the Mac installer and the release
+      # (an artifact of its own: the Mac installer's job fetches the Mac app, about
+      # a fifth of the whole export, and a slow line to its runner gave up on all of it)
+      - name: Hand the Mac app to its installer and the release
+        uses: actions/upload-artifact@v7
+        with:
+          name: export-macos
+          path: build/Frontline-macos.zip
+          retention-days: 1
+          compression-level: 0
+
+      - name: Hand the rest of the build to the release
         uses: actions/upload-artifact@v7
         with:
           name: export
           path: |
             build/Frontline-*.zip
+            !build/Frontline-macos.zip
             build/Frontline-windows-setup.exe
           retention-days: 1
           compression-level: 0
@@ -388,7 +380,8 @@ jobs:
     needs: [plan, build]
     if: ${{ !cancelled() && needs.build.result == 'success' }}
     runs-on: macos-26-intel  # (as for the native library above)
-    timeout-minutes: 15
+    # (three tries at the disk image, 8 minutes each at most: installer/macos-dmg.sh)
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v7
         with:
@@ -396,7 +389,7 @@ jobs:
 
       - uses: actions/download-artifact@v7
         with:
-          name: export
+          name: export-macos
           path: build
 
       - name: Make the Mac installer
@@ -424,7 +417,7 @@ jobs:
           # the changelog looks up which pull request added each entry
           fetch-depth: 0
 
-      # the run's artifacts so far: the export and the disk image
+      # the run's artifacts so far: the exports, the pieces and the disk image
       - uses: actions/download-artifact@v7
         with:
           merge-multiple: true

@@ -36,7 +36,7 @@ const NIGHT_VISION := {"night": 0.8, "rain_night": 0.85, "dusk": 0.18, "rain_dus
 
 
 ## How strongly the sun streams through what stands against it, by mood.
-const SHAFTS_BY_MOOD := {"day": 0.55, "golden": 1.0, "dawn": 1.15, "dusk": 1.15, "hazy": 1.35, "overcast": 0.12, "rain": 0.0, "rain_dusk": 0.0, "rain_night": 0.0, "snow": 0.05, "night": 0.3}
+const SHAFTS_BY_MOOD := {"day": 0.55, "golden": 1.0, "dawn": 1.15, "dusk": 1.15, "hazy": 1.35, "overcast": 0.12, "rain": 0.0, "rain_dusk": 0.0, "rain_night": 0.0, "snow": 0.05, "sandstorm": 0.4, "sand_dusk": 0.7, "night": 0.3}
 
 
 ## The lens and eye passes as photo mode or the player's settings have them.
@@ -340,6 +340,8 @@ func _cine_tick(dt: float) -> void:
 	var ahead := -c.global_transform.basis.z
 	p[32] = maxf(atmo._fall, 0.0) * smoothstep(-0.45, -0.1, ahead.y)
 	p[33] = atmo._rain_clock
+	p[34] = log(atmo.room_lift()) / log(2.0)
+	p[35] = atmo.metering()
 	cine.params = p
 	if cine.heat_haze:
 		_heat_tick(c, dt)

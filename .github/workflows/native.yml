@@ -1,0 +1,67 @@
+name: Native library
+
+# The battle's sums (native/) compiled for every platform the game ships on.
+#
+#   - The Release workflow calls it for all of them, and packs what it makes.
+#   - A pull request that changes the sums compiles them here for Windows and
+#     the Mac, and no more: its tests build and play the Linux one (check.yml)
+#     and its website image the browser's (viewer.yml), and exporting the game
+#     and its installers over again would say nothing new about them.
+
+on:
+  pull_request:
+    paths:
+      - native/**
+      - .github/workflows/native.yml
+  workflow_call:
+
+# a newer push to a pull request replaces its older run (named after the
+# workflow that calls it, so a release's doesn't wait on or stop this one)
+concurrency:
+  group: native-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  native:
+    name: Library (${{ matrix.web && 'web' || matrix.os }})
+    strategy:
+      matrix:
+        # (every platform's game has the extension: a replay plays back exactly only where the same sums are done)
+        # (an Intel Mac: GitHub often has no Apple silicon ones free, and gives up on the job after 15 minutes. The
+        # library is built for both kinds of Mac either way.)
+        include: >-
+          ${{ fromJSON(github.workflow == 'Native library'
+          && '[{"os": "windows-latest"}, {"os": "macos-26-intel"}]'
+          || '[{"os": "ubuntu-latest"}, {"os": "windows-latest"}, {"os": "macos-26-intel"}, {"os": "ubuntu-latest", "web": true}]') }}
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            native
+            tools
+      - name: Build simulation extension
+        if: ${{ !matrix.web }}
+        run: |
+          rustup toolchain install 1.94.0 --profile minimal
+          python tools/build_native.py
+      - name: Build the browser's simulation extension
+        if: ${{ matrix.web }}
+        run: |
+          version=$(sed -n 's/^EMSCRIPTEN = "\(.*\)"/\1/p' tools/build_native.py)
+          git clone -q --depth 1 https://github.com/emscripten-core/emsdk "$RUNNER_TEMP/emsdk"
+          "$RUNNER_TEMP/emsdk/emsdk" install "$version"
+          "$RUNNER_TEMP/emsdk/emsdk" activate "$version"
+          source "$RUNNER_TEMP/emsdk/emsdk_env.sh"
+          python tools/build_native.py --web
+      # (for the release to pack)
+      - uses: actions/upload-artifact@v7
+        if: github.workflow != 'Native library'
+        with:
+          name: native-${{ matrix.web && 'web' || matrix.os }}
+          path: |
+            bin/native/*
+            frontline_sim.gdextension

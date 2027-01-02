@@ -42,7 +42,14 @@ const MOOD := {
 	# (the falling snow thickens the air, and the sun behind the cloud barely
 	# lights it: a flat grey-white murk, the same all round)
 	"snow": [4.0, 0.0008, 0.35, 0.3, 0.0],
+	"sandstorm": [4.0, 0.0008, 0.7, 0.7, 0.0008],
+	"sand_dusk": [4.0, 0.0008, 0.7, 0.7, 0.0008],
 }
+## How thick the bank of dust along a vehicle's route is, by mood. In a
+## sandstorm the air is full already, and a bank as thick as on a clear day
+## was a flat brown sheet over the whole column: there it only softens the
+## plumes at the tracks (VehicleFx.make_dust).
+const TRAIL_DUST := {"sandstorm": 0.3, "sand_dusk": 0.3}
 ## Densities (a metre) where the grid's channel is full: mist at the ground
 ## (a thin, dense band), and the far field's smoke, dust and rain (close up
 ## the smoke is SmokePlumes').
@@ -274,7 +281,7 @@ func _process(dt: float) -> void:
 	if plumes:
 		plumes.tick(dt, volume != null and volume.visible)
 	if trails:
-		trails.light_k = 1.0 - 0.7 * clampf(atmo.by_mood(Atmosphere.LAMPLIGHT, 0.0), 0.0, 1.0)
+		trails.light_k = (1.0 - 0.7 * clampf(atmo.by_mood(Atmosphere.LAMPLIGHT, 0.0), 0.0, 1.0)) * atmo.by_mood(TRAIL_DUST, 1.0)
 		if grid.dust_fresh:
 			grid.dust_fresh = false
 			trails.feed(grid.vehicle_dust)

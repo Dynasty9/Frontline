@@ -100,6 +100,27 @@ static func of(kind: String) -> Dictionary:
 			# (a room's plaster is never made good in cement patches as a
 			# render is: a ruin's room has none)
 			return {"plaster_loss": 0.04 if kind == "ruin_plaster" else 0.0, "masonry": 1.0, "salts": 1.0, "patches": 0.0 if kind == "ruin_plaster" else 1.0, "photo_color": Pictures.of("res://assets/town/plastered_wall_color.jpg"), "photo_surface": Pictures.of("res://assets/town/plastered_wall_surface.png"), "brick_photo": true, "stone_texture": Pictures.of("res://assets/town/brick_wall_001_color.jpg"), "photo_mean": PHOTO_MEAN.get_meta("brick_wall_001"), "pattern": PLASTER, "col_a": Color(0.74, 0.69, 0.6), "col_b": Color(0.6, 0.57, 0.5), "col_c": COMMON_BRICK, "col_d": Color(0.45, 0.42, 0.37), "rough": 0.92, "bump": 1.2, "grime": 0.7}
+		"room_plaster":
+			# a lived-in room's walls: the same plaster kept dry and painted, so
+			# none of what the weather does to a render (damp, salts, moss,
+			# patches of cement, brick laid bare); scuffed a little low down
+			var rp := of("plaster")
+			rp["masonry"] = 0.0
+			rp["salts"] = 0.0
+			rp["patches"] = 0.0
+			rp["plaster_loss"] = -0.5
+			rp["grime"] = 0.3
+			rp["bump"] = 0.6
+			rp["snow_hold"] = 0.0
+			return rp
+		"room_paint":
+			# enamel indoors (radiators, skirting, cupboards): none of the chips
+			# and rust the weather gives painted steel
+			return {"pattern": PLAIN, "col_a": Color(0.86, 0.85, 0.8), "rough": 0.42, "bump": 0.0, "grime": 0.0, "snow_hold": 0.0}
+		"furniture":
+			# planed, stained and waxed, where "wood" is boards out in the rain; its
+			# grain runs upright, as a wardrobe's doors have it
+			return {"pattern": WOOD, "col_a": Color(0.42, 0.28, 0.17), "col_b": Color(0.33, 0.21, 0.12), "scale": 1.0, "rough": 0.5, "bump": 0.15, "grime": 0.0, "snow_hold": 0.0, "grain_horizontal": true}
 		"ruin_brick", "ruin_brick_z":
 			# a ruin's broken brick (Structure._ruin_crown), laid on the brick
 			# wall's photograph's joints: its beds and broken ends drawn from
@@ -207,7 +228,7 @@ static func of(kind: String) -> Dictionary:
 			# paint or metal left to shine
 			return {"pattern": WEATHERED_PHOTO, "photo_mean": PHOTO_MEAN.get_meta("tree_bark_03"), "col_a": Color(0.05, 0.045, 0.04), "rough": 0.97, "matte": 0.97, "bump": 0.0, "grime": 0.0, "scale": 3.2, "weathering": 0.3, "photo_color": Pictures.of("res://assets/town/tree_bark_03_color.jpg"), "photo_surface": Pictures.of("res://assets/town/tree_bark_03_surface.png")}
 		"bark":
-			return {"pattern": WEATHERED_PHOTO, "photo_mean": PHOTO_MEAN.get_meta("tree_bark_03"), "col_a": Color(0.32, 0.25, 0.18), "col_b": Color(0.18, 0.14, 0.1), "rough": 0.95, "bump": 0.0, "grime": 0.2, "scale": 0.65, "weathering": 0.5, "photo_color": Pictures.of("res://assets/town/tree_bark_03_color.jpg"), "photo_surface": Pictures.of("res://assets/town/tree_bark_03_surface.png")}
+			return {"faceted": true, "pattern": WEATHERED_PHOTO, "photo_mean": PHOTO_MEAN.get_meta("tree_bark_03"), "col_a": Color(0.32, 0.25, 0.18), "col_b": Color(0.18, 0.14, 0.1), "rough": 0.95, "bump": 0.0, "grime": 0.2, "scale": 1.1, "weathering": 0.5, "photo_color": Pictures.of("res://assets/town/tree_bark_03_color.jpg"), "photo_surface": Pictures.of("res://assets/town/tree_bark_03_surface.png")}
 		"paint":
 			return {"pattern": PAINT, "col_a": Color(0.6, 0.6, 0.6), "col_b": Color(0.38, 0.37, 0.35), "rough": 0.45, "metal": 0.15, "bump": 0.6, "grime": 0.7}
 		"aircraft":
@@ -373,6 +394,10 @@ static func of(kind: String) -> Dictionary:
 			return {"pattern": CAMO, "col_a": Color("a29471") if sand else Color("707447"), "col_b": Color("918060") if sand else Color("514a35"), "col_c": Color("ae9d7c") if sand else Color("393e30"), "col_d": Color("978665") if sand else Color("939068"), "scale": 0.60, "rough": 0.82, "metal": 0.12, "bump": 0.52, "grime": 0.72, "local_space": true}
 		"camo_tank":
 			return {"pattern": CAMO, "col_a": Color(0.3, 0.32, 0.23), "col_b": Color(0.27, 0.29, 0.21), "col_c": Color(0.31, 0.29, 0.22), "col_d": Color(0.21, 0.21, 0.17), "scale": 0.7, "rough": 0.68, "metal": 0.25, "bump": 0.6, "grime": 0.9, "local_space": true}
+		"camo_gulf":
+			# the Iraqi army's desert sand (the Battles campaign): a flat pale
+			# coat sprayed over the factory green, faded and sand-scoured
+			return {"pattern": CAMO, "col_a": Color(0.56, 0.485, 0.345), "col_b": Color(0.53, 0.455, 0.32), "col_c": Color(0.585, 0.51, 0.37), "col_d": Color(0.47, 0.42, 0.3), "scale": 0.7, "rough": 0.82, "metal": 0.12, "bump": 0.6, "grime": 0.9, "local_space": true}
 		"camo_ru":
 			# the Russian Army's protective green (4BO): one flat colour from
 			# the factory, the mottling only fading and touch-up paint

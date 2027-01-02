@@ -25,6 +25,21 @@ func test_aimed_his_rounds_go_where_the_sight_is() -> void:
 	eq(Gunplay.scatter(dir, 0.0, 0.7, 0.2), dir, "no cone, no scatter")
 
 
+## A magazine changed early is topped up to full, never past it.
+func test_a_full_magazine_holds_a_magazine() -> void:
+	var o := _man(Vector3.ZERO)
+	o.gun_override = {"mag": 30, "range": 100.0}
+	o.mag = 24
+	o.reserve = 150
+	o._finish_reload()
+	eq([o.mag, o.reserve], [30, 144], "only the missing rounds taken")
+	o.mag = 0
+	o.reserve = 12
+	o._finish_reload()
+	eq([o.mag, o.reserve], [12, 0], "and no more than he has")
+	o.free()
+
+
 func test_a_round_meets_a_mans_body() -> void:
 	var o := _man(Vector3(0.0, 0.0, -40.0))
 	var eye := Vector3(0.0, 1.62, 0.0)
@@ -112,7 +127,7 @@ func test_a_quick_click_counts_and_goes_where_he_aimed() -> void:
 ## However the rifle jumps in a burst, his eye still looks through the sight's
 ## glass, where the lit dot is; and a case flies out of the side.
 func test_the_sight_stays_round_the_mark_as_the_rifle_kicks() -> void:
-	var h := CommanderHands.make(0, "rifle", null, self)
+	var h := CommanderHands.make(0, "rifle")
 	if not h.reflex:
 		h.free()
 		return  # (no infantry pack in this build: no reflex sight)
@@ -126,8 +141,135 @@ func test_the_sight_stays_round_the_mark_as_the_rifle_kicks() -> void:
 		for p in h.glass():
 			seen.append(Vector2(p.x, p.y) / -p.z)
 		check(Geometry2D.is_point_in_polygon(Vector2.ZERO, seen), "frame %d: the dot is in the glass" % i)
-	check(h._brass[1].visible, "an empty case in the air")
+	check(h.flash.cases[1].visible, "an empty case in the air")
 	h.free()
+
+
+## The bolt behind the M4's open port runs back and home with each round, stays
+## back on an empty magazine, and goes home on a new one; the trigger moves
+## under his finger.
+func test_the_rifles_works_move() -> void:
+	near(ViewmodelRifle.bolt_at(0.0, 0.075), 0.0, 0.001, "home as the round goes")
+	near(ViewmodelRifle.bolt_at(0.0225, 0.075), 1.0, 0.001, "all the way back")
+	near(ViewmodelRifle.bolt_at(0.07, 0.075), 0.0, 0.001, "and home before the next")
+	var h := CommanderHands.make(0, "rifle")
+	if h.bolt == null:
+		h.free()
+		return  # (no infantry pack in this build)
+	add_child(h)
+	var finger := h.trigger_arm.skeleton.find_bone("Index2")
+	h.pose(0.1, 0.0, 0.0, -1.0, 0.0, 0.0, Vector2.ZERO)
+	var waiting := h.trigger_arm.skeleton.get_bone_pose_rotation(finger)
+	var around := h.support.skeleton.get_bone_pose_rotation(finger)
+	h.fired(1.0, 0.0)
+	h.pose(0.02, 0.0, 0.0, -1.0, 0.0, 0.0, Vector2.ZERO)
+	check(h.bolt.position.z > 0.04, "the bolt thrown back (%.3f)" % h.bolt.position.z)
+	h.pose(0.1, 0.0, 0.0, -1.0, 0.0, 0.0, Vector2.ZERO)
+	near(h.bolt.position.z, 0.0, 0.001, "and home")
+	h.pose(0.1, 0.0, 0.0, -1.0, 0.0, 0.0, Vector2.ZERO)
+	var set_to_fire := h.trigger_arm.skeleton.get_bone_pose_rotation(finger)
+	check(set_to_fire.angle_to(waiting) > 0.5, "his finger comes off the receiver and onto the trigger to fire")
+	h.pulled = true
+	h.empty = true
+	h.pose(0.1, 0.0, 0.0, -1.0, 0.0, 0.0, Vector2.ZERO)
+	near(h.bolt.position.z, ViewmodelRifle.BOLT_BACK, 0.001, "held back on an empty magazine")
+	check((h.trigger.transform * (ViewmodelRifle.M4_TRIGGER + Vector3.DOWN * 0.02)).z > ViewmodelRifle.M4_TRIGGER.z + 0.003, "the trigger pulled back")
+	near(h.trigger_arm.skeleton.get_bone_pose_rotation(finger).angle_to(set_to_fire), FirstPersonArms.PULL[1], 0.01, "by his finger")
+	h.pose(0.1, 0.0, 0.0, 0.09, 0.0, 0.0, Vector2.ZERO)
+	check(h.support.skeleton.get_bone_pose_rotation(finger).angle_to(around) > 0.2, "his other hand opens to let go of the handguard")
+	h.pose(0.1, 0.0, 0.0, 0.5, 0.0, 0.0, Vector2.ZERO)
+	near(h.bolt.position.z, ViewmodelRifle.BOLT_BACK, 0.001, "still back as he changes it")
+	h.pose(0.1, 0.0, 0.0, 0.85, 0.0, 0.0, Vector2.ZERO)
+	near(h.bolt.position.z, 0.0, 0.001, "let go on the new one")
+	near(h.trigger_arm.skeleton.get_bone_pose_rotation(finger).angle_to(waiting), 0.0, 0.01, "his finger along the receiver again")
+	h.free()
+
+
+## The AKM's bolt goes home on an empty magazine; with the new one in, his
+## trigger hand draws it back and lets it fly. A magazine changed early needs
+## none of that, and his hand is on the grip again at the end either way.
+func test_the_akms_bolt_is_drawn_by_hand() -> void:
+	var h := CommanderHands.make(1, "ak")
+	if h.bolt == null:
+		h.free()
+		return  # (no infantry pack in this build)
+	add_child(h)
+	var arm: Node3D = h.gun.get_node(^"RightArm")
+	for emptied: bool in [true, false]:
+		h.empty = emptied
+		h.pose(0.2, 0.0, 0.0, -1.0, 0.0, 0.0, Vector2.ZERO)
+		var grip := arm.position
+		near(h.bolt.position.z, 0.0, 0.001, "home, empty or not")
+		h.pose(0.1, 0.0, 0.0, 0.5, 0.0, 0.0, Vector2.ZERO)
+		h.empty = false  # (the new one is in)
+		h.pose(0.1, 0.0, 0.0, 0.86, 0.0, 0.0, Vector2.ZERO)
+		near(h.bolt.position.z, CommanderHands.RACK_BACK if emptied else 0.0, 0.001, "drawn back by hand: %s" % emptied)
+		h.pose(0.1, 0.0, 0.0, 0.99, 0.0, 0.0, Vector2.ZERO)
+		near(h.bolt.position.z, 0.0, 0.001, "and let go")
+		near(arm.position.distance_to(grip), 0.0, 0.001, "his hand on the grip again")
+	h.free()
+
+
+## The rifle has weight: it's left behind as he sets off, sinks as he lands,
+## hardly stirs at his eye, and comes back to rest where he holds it.
+func test_the_rifle_has_weight() -> void:
+	var h := CommanderHands.make(0, "rifle")
+	add_child(h)
+	var off := func(v: Vector3, aim: float) -> Vector3:
+		h._going = Vector3.INF
+		h._heft = Vector3.ZERO
+		h._heft_v = Vector3.ZERO
+		h._breath = 0.0
+		h.pose(0.0, aim, 0.0, -1.0, 0.0, 0.0, Vector2.ZERO)
+		var rest := h.gun.position
+		h.weigh(0.016, Vector3.ZERO)
+		for i in 6:
+			h.weigh(0.016, v)
+		h.pose(0.0, aim, 0.0, -1.0, 0.0, 0.0, Vector2.ZERO)
+		return h.gun.position - rest
+	check(off.call(Vector3(0.0, 0.0, -4.0), 0.0).z > 0.005, "left behind as he sets off")
+	check(off.call(Vector3(3.0, 0.0, 0.0), 0.0).x < -0.005, "and as he steps to the right")
+	check(off.call(Vector3(0.0, 4.0, 0.0), 0.0).y < -0.005, "sinking as the ground stops him")
+	check(off.call(Vector3(0.0, 4.0, 0.0), 1.0).length() < 0.007, "hardly stirring at his eye")
+	for i in 90:
+		h.weigh(0.016, Vector3(0.0, 4.0, 0.0))
+	near(h._heft.length(), 0.0, 0.001, "and back where he holds it")
+	h.free()
+
+
+## On another computer than the host's, his eyes go at an even pace between the
+## host's words on where he is, however unevenly those come.
+func test_his_eyes_dont_shiver_with_the_hosts_words() -> void:
+	var path := SnapshotPath.new()
+	var told := Vector3.ZERO
+	var word := 0.0
+	var i := 0
+	var was := path.follow(told, 0.0)
+	var least := INF
+	var most := 0.0
+	for frame in range(1, 433):  # three seconds at 144 a second, walking 5 m/s
+		var now := frame / 144.0
+		if now >= word:
+			told = Vector3(word * 5.0, 0.0, 0.0)
+			i += 1
+			word += 0.05 + (0.004 if i & 1 == 0 else -0.004)
+		var at := path.follow(told, 1.0 / 144.0)
+		if now > 1.5:
+			var speed := (at.x - was.x) * 144.0
+			least = minf(least, speed)
+			most = maxf(most, speed)
+		was = at
+	check(least > 3.2 and most < 6.8, "an even pace (%.1f to %.1f m/s)" % [least, most])
+	check(told.x - was.x < 0.6, "and not far behind (%.2f m)" % (told.x - was.x))
+	eq(path.follow(told + Vector3(20.0, 0.0, 0.0), 0.01), told + Vector3(20.0, 0.0, 0.0), "put elsewhere, he's there at once")
+
+
+## The keys along the foot of the glass are there as he comes down, and gone
+## once he's found his feet.
+func test_the_keys_make_way_for_the_rifle() -> void:
+	eq(CommanderHud.keys_shown(0.0), 1.0, "there as he lands")
+	eq(CommanderHud.keys_shown(CommanderHud.KEYS_FOR), 1.0, "for a while")
+	eq(CommanderHud.keys_shown(CommanderHud.KEYS_FOR + CommanderHud.KEYS_GO), 0.0, "then gone")
 
 
 ## The empty cases are the size of the real ones, closed at the head and open
@@ -137,13 +279,93 @@ func test_the_cases_are_real_ones_out_of_the_port() -> void:
 		var size := ViewmodelCarbine.case(made[0]).get_aabb().size
 		near(size.y, made[1], 0.0002, "as long as the cartridge's own")
 		near(size.x, made[2], 0.0003, "and as thick")
-	var h := CommanderHands.make(0, "rifle", null, self)
+	var h := CommanderHands.make(0, "rifle")
 	if h.reflex:
 		add_child(h)
 		h.pose(1.0, 1.0, 0.0, -1.0, 0.0, 0.0, Vector2.ZERO)
 		h.fired(1.0, 1.0)
-		var from: Vector3 = h.gun.transform.affine_inverse() * h._brass[1].position
+		var from: Vector3 = h.gun.transform.affine_inverse() * h.flash.cases[1].position
 		check(from.y > 0.12 and from.y < 0.155, "level with the bolt (%.3f)" % from.y)
 		check(from.z < -0.09, "ahead of the trigger (%.3f)" % from.z)
-		check(h.gun.has_node(^"ChargingHandle"), "with a charging handle across its back")
+		check(h.gun.has_node(^"Handle"), "with a charging handle across its back")
 	h.free()
+
+
+## Each round's flame is out again in a few frames; its smoke and its case stay
+## in the air where they were as he turns, and the case is soon out of his way.
+func test_what_comes_out_of_the_rifle_is_left_behind() -> void:
+	var h := CommanderHands.make(0, "rifle")
+	add_child(h)
+	h.pose(1.0, 0.0, 0.0, -1.0, 0.0, 0.0, Vector2.ZERO)
+	h.fired(1.0, 0.0)
+	h.pose(1.0 / 60.0, 0.0, 0.0, -1.0, 0.0, 0.0, Vector2.ZERO)
+	check(h.flash.star.visible and h.light.light_energy > 0.0, "the flame, and its light")
+	var case := h.flash.cases[1]
+	var before := case.position
+	h.rotation.y = 0.5
+	h.pose(0.0001, 0.0, 0.0, -1.0, 0.0, 0.0, Vector2.ZERO)
+	near(case.position.distance_to(before.rotated(Vector3.UP, -0.5)), 0.0, 0.01, "the case doesn't turn with his head")
+	h.rotation.y = 0.0
+	for i in 4:
+		h.pose(1.0 / 60.0, 0.0, 0.0, -1.0, 0.0, 0.0, Vector2.ZERO)
+	check(not h.flash.star.visible and h.light.light_energy == 0.0, "out again")
+	check(case.position.x > before.x + 0.15, "the case thrown clear to the right (%.2f)" % (case.position.x - before.x))
+	h.pose(1.0, 0.0, 0.0, -1.0, 0.0, 0.0, Vector2.ZERO)
+	check(not case.visible, "and gone")
+	h.free()
+
+
+## The word of a man put down is under the cross from the hip, and out of the
+## way of the sight with the rifle at his eye.
+func test_a_man_down_isnt_written_over_the_sight() -> void:
+	check(CommanderHud.down_at(900.0, 0.0, false, 1.0) > 0.0, "under the cross")
+	check(CommanderHud.down_at(900.0, 1.0, false, 1.0) < -130.0, "above an open sight")
+	check(CommanderHud.down_at(900.0, 1.0, true, 1.0) > 200.0, "below a scope's marks")
+
+
+## What he picks in the barracks (Loadout): only what's in the lists counts,
+## and the first of each is the rifle as issued.
+func test_a_kit_is_what_the_lists_have() -> void:
+	eq(Loadout.clean("rifle", null), Loadout.issued(), "no word: as issued")
+	eq(Loadout.clean("rifle", [2, 99, -1, 1.0, "x"]), PackedInt32Array([2, 0, 0, 1, 0, 0, 0]), "nonsense: as issued, slot by slot")
+	for rifle: String in ["rifle", "ak"]:
+		var w: Dictionary = Defs.WEAPONS[rifle]
+		var plain := Loadout.weapon(rifle, w, Loadout.issued())
+		eq([plain.mag, plain.ammo, plain.reload, plain.snd], [w.mag, w.ammo, w.reload, w.snd], rifle + ": issued, it's the side's own")
+		eq(Gunplay.handling(plain), Gunplay.handling(w), rifle + ": and handles as it does")
+		for slot in Loadout.SLOTS:
+			var ids := {}
+			for it: Dictionary in Loadout.choices(rifle, slot):
+				check(not ids.has(it.id) and it.name != "" and it.text != "", "%s %s %s: told once, in words" % [rifle, slot, it.id])
+				ids[it.id] = true
+			for n in range(1, Loadout.choices(rifle, slot).size()):
+				check(not Loadout.changes(rifle, Loadout.issued(), slot, n).is_empty(), "%s %s %d: does something" % [rifle, slot, n])
+
+
+func test_what_hangs_on_the_rifle_changes_it() -> void:
+	var w: Dictionary = Defs.WEAPONS["rifle"]
+	var kit := Loadout.issued()
+	kit[Loadout.SLOTS.find("magazine")] = 2
+	kit[Loadout.SLOTS.find("muzzle")] = 1
+	kit[Loadout.SLOTS.find("grip")] = 1
+	kit[Loadout.SLOTS.find("pouches")] = 1
+	var his := Loadout.weapon("rifle", w, kit)
+	eq([his.mag, his.ammo, his.snd], [40, 150, "quiet"], "a long magazine, fewer rounds, a suppressor")
+	check(float(his.reload) > float(w.reload), "slower to change")
+	check(float(Gunplay.handling(his)[2]) < float(Gunplay.handling(w)[2]), "it climbs less")
+	check(float(Gunplay.handling(his)[1]) > float(Gunplay.handling(w)[1]), "and is slower to his eye")
+	eq(w, Defs.WEAPONS["rifle"], "nobody else's rifle has changed")
+	check(Gunplay.cone(Soldier.Post.STAND, 0.0, 0.0, false, 0.0, 0.68) < Gunplay.cone(Soldier.Post.STAND, 0.0, 0.0, false, 0.0), "a laser is truer from the hip")
+
+
+## His kit goes to every player's computer with him, and comes back the same.
+func test_his_kit_crosses_the_wire() -> void:
+	var o := _man(Vector3.ZERO)
+	var kit := PackedInt32Array([1, 1, 0, 2, 1, 2, 1])
+	o.apply_props({"kit": kit})
+	eq(o.loadout, kit, "taken")
+	eq(o.get_props().get("kit"), kit, "and told on")
+	var other := _man(Vector3.ZERO)
+	check(not other.get_props().has("kit"), "nothing told of a man with none")
+	o.free()
+	other.free()

@@ -248,6 +248,8 @@ func _cam_header(render_data: RenderData, view: Array, fresh: bool, frame: int) 
 func _run(pass_name: String, groups: Vector2i) -> void:
 	if not skip.is_empty() and skip.has(pass_name.get_slice("_", 0)):
 		return
+	if TIMES:
+		rd.capture_timestamp("ssgi " + pass_name)
 	var cl := rd.compute_list_begin()
 	rd.compute_list_bind_compute_pipeline(cl, _pipes[pass_name.get_slice("_", 0)])
 	rd.compute_list_bind_uniform_set(cl, _sets[pass_name], 0)
@@ -259,7 +261,7 @@ func _run(pass_name: String, groups: Vector2i) -> void:
 ## when the view is resized and come back at the new size). Two of the
 ## surface and history images, so last frame's can be read while this
 ## frame's is written.
-const IMAGES := ["gbuf_0", "gbuf_1", "rad", "raw", "hist_0", "hist_1", "filt"]
+const IMAGES := ["gbuf_0", "gbuf_1", "rad", "raw", "hist_0", "hist_1", "filt", "seen"]
 
 
 func _textures(buffers: RenderSceneBuffersRD, hs: Vector2i, size: Vector2i) -> Dictionary:
@@ -306,14 +308,15 @@ func _build_sets(color: RID, depth: RID, normal: RID, t: Dictionary) -> void:
 		var hist: RID = t["hist_" + cur]
 		var hist_prev: RID = t["hist_" + prev]
 		_sets["prep_" + cur] = _uniforms("prep", [_smp(1, color, true), _smp(2, depth, true), _smp(3, normal, true),
-			_img(4, gb), _img(5, t["rad"]), _smp(6, t["filt"], false), _smp(7, t["opaque"], true), _smp(8, gb_prev, true)])
+			_img(4, gb), _img(5, t["rad"]), _smp(6, t["filt"], false), _smp(7, t["opaque"], true), _smp(8, gb_prev, true),
+			_img(9, t["seen"])])
 		_sets["gather_" + cur] = _uniforms("gather", [_smp(1, gb, true), _smp(2, t["rad"], true), _img(3, t["raw"])])
 		_sets["temporal_" + cur] = _uniforms("temporal", [_smp(1, gb, true), _smp(2, t["raw"], true), _smp(3, gb_prev, true),
 			_smp(4, hist_prev, false), _img(5, hist)])
 		_sets["denoise_" + cur] = _uniforms("denoise", [_smp(1, gb, true), _smp(2, hist, true), _img(3, t["filt"])])
 		_sets["composite_" + cur] = _uniforms("composite", [_img(1, color), _smp(2, depth, true), _smp(3, normal, true),
 			_smp(4, gb, true), _smp(5, t["filt"], true), _smp(6, t["rad"], true), _smp(7, t["raw"], true), _smp(8, hist, true),
-			_smp(9, t["opaque"], true)])
+			_smp(9, t["opaque"], true), _smp(13, t["seen"], false)])
 
 
 func _uniforms(shader: String, uniforms: Array[RDUniform]) -> RID:

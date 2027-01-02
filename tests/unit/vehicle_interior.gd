@@ -120,8 +120,8 @@ func test_his_hands_reach_the_controls() -> void:
 		var cab := view.interior
 		if cab.hands.is_empty():
 			_done()
-			continue  # (no character to take them from on this machine)
-		var fist := cab.hands[0].transform * VehicleInterior.FIST
+			continue  # (no gloves in this build)
+		var fist := cab.hands[0].transform * FirstPersonArms.PALM
 		var control := cab.hold.position + Vector3(0.0, float(VehicleInterior.CABS[cab.cab]["lift"]), 0.0)
 		check(fist.distance_to(control) < 0.26, "%s: the right hand is on it (%.2f m off)" % [kind, fist.distance_to(control)])
 		_done()
@@ -163,7 +163,7 @@ func test_the_gun_kicks_the_view_and_it_settles() -> void:
 
 ## The magazine leaves the rifle in his hand and is back in it at the end.
 func test_he_changes_the_magazine_by_hand() -> void:
-	var hands := CommanderHands.make(0, "ak", null, self)
+	var hands := CommanderHands.make(0, "ak")
 	add_child(hands)
 	if hands.support != null:
 		hands.pose(0.016, 0.0, 0.0, 0.45, 0.0, 0.0, Vector2.ZERO)
@@ -171,5 +171,5 @@ func test_he_changes_the_magazine_by_hand() -> void:
 		hands.pose(0.016, 0.0, 0.0, 0.9, 0.0, 0.0, Vector2.ZERO)
 		eq(hands.magazine.transform, Transform3D.IDENTITY, "home before the end")
 		hands.pose(0.016, 0.0, 0.0, -1.0, 0.0, 0.0, Vector2.ZERO)
-		eq(hands.support.transform, Transform3D.IDENTITY, "and his hand back on the rifle")
+		eq(hands.support.transform, hands.holds.at, "and his hand back on the rifle")
 	hands.free()

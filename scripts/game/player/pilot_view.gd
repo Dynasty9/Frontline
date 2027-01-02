@@ -569,7 +569,7 @@ func _hull_lie() -> Basis:
 func _seat_cab(eye: Vector3, lie: Basis, dt: float) -> void:
 	if interior == null:
 		var worn: SkinnedRifleman = pilot.body.model.skinned if is_instance_valid(pilot.body) and pilot.body.model != null else null
-		interior = VehicleInterior.make(v, hud, worn, world.cam.cam)
+		interior = VehicleInterior.make(v, hud, worn)
 		if interior == null:
 			return
 		add_child(interior)
@@ -639,6 +639,7 @@ func _place(dt := 0.0) -> void:
 	if roll != 0.0:
 		look_at = look_at * Basis(Vector3.BACK, roll)
 	cam.global_transform = Transform3D(look_at * Basis.from_euler(shaken), eye)
+	Sfx.ear = Vector3.INF  # (from where he sits, not from the ground the commander last looked at)
 	cam.fov = fov
 	cam.near = 0.05 if inside else float(_saved.get("near", 0.5))
 	if v.model and v.model.visible == inside:

@@ -367,3 +367,36 @@ test("killed, he can be dropped again after the wait", async () => {
   assert.equal(alive[0].chute, true);
   assert.equal(alive[0].ctl, -1);
 });
+
+// (what he picked, a number a slot as Loadout lists them: a red dot, a suppressor, a vertical grip, 40 rounds, a laser, heavy plates, grenadier's pouches)
+const KIT = [1, 1, 1, 2, 1, 2, 1];
+
+test("he goes in with what he took from the barracks, by its door or by parachute", async () => {
+  await game.load({ scenario: "tank", seed: 3, static: true });
+  await game.order(0, "drop", { pos: v3(...DROP) });
+  const issued = await commander();
+  assert.deepEqual([issued.mag, issued.frags], [30, 2], "with no word of it, what he's issued");
+
+  await game.load({ scenario: "tank", seed: 3, static: true });
+  await game.order(0, "drop", { pos: v3(...DROP), kit: KIT });
+  let he = await commander();
+  assert.deepEqual([he.mag, he.frags], [40, 5], "a long magazine and five grenades");
+  assert.ok(he.hp > issued.hp + 25, `behind heavy plates (${he.hp})`);
+
+  // out of the door of his own Barracks
+  await game.load({ mission: "tutorial", play: true });
+  const [hut] = (await game.query("structures", { team: 0, kind: "barracks" })).structures;
+  assert.ok(hut, "Boot Camp has one");
+  await game.order(0, "drop", { from: hut.id, pos: v3(...DROP), kit: KIT });
+  he = await commander();
+  assert.ok(he, "he's on the field");
+  assert.equal(he.chute, false, "on foot");
+  assert.ok(he.height < 0.3, `on the ground (${he.height} m)`);
+  assert.ok(far(he.pos, hut.pos) < 14, `at its door (${he.pos}, the Barracks at ${hut.pos})`);
+  assert.equal(he.mag, 40);
+  assert.equal((await game.stats()).counters.commander_deploy, 1);
+
+  // nobody walks out of somebody else's
+  await game.order(1, "drop", { from: hut.id, pos: v3(...DROP) });
+  assert.equal(await commander(1), undefined);
+});

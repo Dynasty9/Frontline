@@ -292,7 +292,7 @@ static func get_mat(kind: String) -> ShaderMaterial:
 	m.shader = shader()
 	m.set_shader_parameter("noise_tex", noise_tex())
 	var finish := kind.get_file().trim_prefix("cast_")
-	if finish in ["camo_tank", "camo_tank_rebel", "camo_ru", "abrams_olive", "abrams_sand", "abrams_scorched"]:
+	if finish in ["camo_tank", "camo_tank_rebel", "camo_ru", "camo_gulf", "abrams_olive", "abrams_sand", "abrams_scorched"]:
 		m.set_shader_parameter("worn_armour", true)
 		m.set_shader_parameter("wear_tex", VehicleMaterials.image(VehicleMaterials.STEEL_WEAR))
 	if finish.begins_with("abrams_"):
@@ -680,6 +680,10 @@ static func merge_static(root: Node3D, keep: Array = [], deep := true, remerge :
 	_free_parts(victims)
 
 
+## On a mesh merged here: its corners are its triangles' in order (_flat).
+const MERGED := &"merged"
+
+
 ## The merged meshes, under `root`: one per material (and shadow setting), or
 ## with `single` one mesh with a surface per material.
 static func _emit(root: Node3D, groups: Dictionary, single: bool) -> void:
@@ -694,6 +698,7 @@ static func _emit(root: Node3D, groups: Dictionary, single: bool) -> void:
 			if keep_flat:
 				flat[am2.get_surface_count()] = _flat_of(g2)
 			var lods2 := _lods_of(arrays2, g2)
+			SharedCorners.share(arrays2, lods2)
 			pack(am2, arrays2, lods2)
 			if bench:
 				bench_note(am2, arrays2, lods2)
@@ -702,6 +707,7 @@ static func _emit(root: Node3D, groups: Dictionary, single: bool) -> void:
 			if int(g2.shadow) != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
 				shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 			breathe()
+		am2.set_meta(MERGED, true)
 		if keep_flat:
 			am2.set_meta(&"flat", flat)
 			am2.set_meta(&"flat_kept", true)
@@ -767,7 +773,7 @@ static func _emit_steps(root: Node3D, groups: Dictionary, spread := false) -> Ar
 			from = to
 	for cuts: Array in shadows:
 		if async_meshes:
-			steps.append(MeshJob.new(_proxy_arrays.bind(cuts), _attach_proxy.bind(root)).as_step())
+			steps.append(MeshJob.new(_proxy_arrays.bind(cuts), _attach_proxy.bind(root), true).as_step())
 		else:
 			steps.append(_emit_proxy.bind(root, cuts))
 	return steps
@@ -866,15 +872,18 @@ static var steps_block := false
 class MeshJob extends RefCounted:
 	var make: Callable
 	var attach: Callable
+	var _shadow := false  # only ever a shadow (see SharedCorners.share)
+	var _shared := false
 	var _arrays: Array = []
 	var _lods := {}
 	var _flags := 0
 	var _am: ArrayMesh = null
 	var _task := -1
 
-	func _init(with_arrays: Callable, then_attach: Callable) -> void:
+	func _init(with_arrays: Callable, then_attach: Callable, shadow := false) -> void:
 		make = with_arrays
 		attach = then_attach
+		_shadow = shadow
 
 	## The job as a step (a Callable that keeps it: one made of `step` alone
 	## wouldn't, and the job would be gone before its turn).
@@ -882,11 +891,20 @@ class MeshJob extends RefCounted:
 		return Mats._job_step.bind(self)
 
 	func step() -> bool:
-		if _task < 0:
+		if _arrays.is_empty():
 			var a: Array = make.call()
 			_arrays = a[0]
 			_lods = a[1]
 			_flags = a[2]
+			if not Mats.steps_block:
+				return false
+		# (a step of its own: a big mesh's is a few milliseconds)
+		if not _shared:
+			_shared = true
+			SharedCorners.share(_arrays, _lods, _shadow)
+			if not Mats.steps_block:
+				return false
+		if _task < 0:
 			# (made here and only filled on the worker: a new mesh takes a
 			# slot in the renderer's list of meshes, which on the dummy
 			# renderer the tests use isn't safe from two threads at once)
@@ -925,6 +943,7 @@ static func _group_arrays(g: Dictionary) -> Array:
 
 ## _emit_group's mesh, made, put under `root`.
 static func _attach_group(am: ArrayMesh, root: Node3D, g: Dictionary, proxied: bool) -> void:
+	am.set_meta(MERGED, true)
 	_remember_lods(am, 0, g)
 	if keep_flat:
 		am.set_meta(&"flat", {0: _flat_of(g)})
@@ -971,6 +990,7 @@ static func _emit_group(root: Node3D, g: Dictionary, proxied: bool) -> void:
 	mark("emit group")
 	var am := ArrayMesh.new()
 	var lods := _lods_of(arrays, g)
+	SharedCorners.share(arrays, lods)
 	pack(am, arrays, lods)
 	if bench:
 		bench_note(am, arrays, lods)
@@ -1111,10 +1131,11 @@ static func _flat(mesh: Mesh, si: int) -> Array:
 	var hasc: bool = c != null and (c as PackedColorArray).size() == v.size()
 	var idx: Variant = arr[Mesh.ARRAY_INDEX]
 	var lod: Variant = null
-	# (a mesh merged here with levels of its own is already flat: its index
-	# is only there for the levels, corner k drawn as corner k (lod_surface),
-	# so it needs no unpicking, a loop over every corner in script)
-	var identity: bool = idx != null and (mesh.get_meta(&"lod_parts", {}) as Dictionary).has(si) and (idx as PackedInt32Array).size() == v.size()
+	# (a mesh merged here is already flat: its index is only there for its
+	# levels (lod_surface) and the corners its triangles share (SharedCorners),
+	# and corner k is still the list's corner k, so it needs no unpicking, a
+	# loop over every corner in script)
+	var identity: bool = idx != null and mesh.has_meta(MERGED) and (idx as PackedInt32Array).size() == v.size()
 	if idx != null and not (idx as PackedInt32Array).is_empty() and not identity:
 		var ii: PackedInt32Array = idx
 		var chains: Dictionary = mesh.get_meta(&"lod_chain", {})

@@ -32,8 +32,10 @@ func lay_out(sname: String) -> void:
 	f1 = gen._spawn("fob", Vector3(60, 0, -95), PI, 1, {"sname": r.next_fob_name(1), "supply": 2000.0})
 	r.register_start_fob(f0)
 	r.register_start_fob(f1)
-	a = 1 if world.settings.get("scenario_player", false) else -1
-	b = -2
+	var played: bool = world.settings.get("scenario_player", false)
+	var rebel: bool = played and int((Net.players.get(1, {}) as Dictionary).get("team", 0)) == 1  # (--team=1)
+	a = 1 if played and not rebel else -1
+	b = 1 if rebel else -2
 	match sname:
 		"motion":
 			_motion()
@@ -666,6 +668,8 @@ func _attack() -> void:
 		gen._try("tree", Vector3(30 + i * 2.0, 0, -6 - i * 5.0), 0.0, -1)
 	gen._spawn("crates", Vector3(-24, 0, 6), 0.4, -1, {"variant": 1})
 	gen._spawn("low_wall", Vector3(18, 0, 8), 0.0, -1, {"size": Vector3(4, 1, 0.5), "variant": 1})
+	if world.settings.get("scenario_barracks", false):
+		gen._spawn("barracks", Vector3(16, 0, 46), 0.0, 0, {"built": true})  # (its door to the fight: --scenario-barracks)
 	var dq1 := r.spawn_squad("fighter_cell", 1, b, Vector3(-4, 0, -44))
 	dq1.order_defend(Vector3(-2, 0, -42), Vector3(0, 0, 1))
 	var sqa := []
@@ -829,7 +833,7 @@ func _roster() -> void:
 	for k: Variant in Defs.VEHICLES:
 		var d: Dictionary = Defs.VEHICLES[k]
 		var tm := int(d.team)
-		if tm < 0 or tm > 1 or d.get("auto", false):
+		if tm < 0 or tm > 1 or d.get("auto", false) or d.get("campaign", false):
 			continue
 		if String(d.base) == "boat" and (d.size as Vector3).z > 25.0:
 			continue  # (a warship won't fit a 12 m slot, nor sit on dry land: see the fleet scenario)

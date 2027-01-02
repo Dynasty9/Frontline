@@ -248,7 +248,8 @@ See [export_presets.cfg](../export_presets.cfg) for the test scripts excluded fr
 | [`game/fx/physics_fx.gd`](../scripts/game/fx/physics_fx.gd) | Client physics for trenches, ragdolls, debris and thrown props |
 | [`game/fx/fx.gd`](../scripts/game/fx/fx.gd) | Dispatches effect events from the server to `vfx.gd` and `gunfx.gd` |
 | [`game/fx/vfx.gd`](../scripts/game/fx/vfx.gd) | GPU particle explosions, smoke, flames, char, grass fires, decals, shockwaves and their shaders |
-| [`game/fx/filmed_blasts.gd`](../scripts/game/fx/filmed_blasts.gd) | Explosions, hits on armour, ammunition jets and falling masonry's dust drawn from footage (`assets/blast_films`, cut by `tools/vfx/film_flipbooks.py`); `filmed_fire.gd` draws steady flames from it. Low effects and the browser use `blast_flipbooks.gd` and particles instead. `FL_NO_FILMS=1` turns the footage off, to compare |
+| [`game/fx/filmed_blasts.gd`](../scripts/game/fx/filmed_blasts.gd) | Explosions, hits on armour, ammunition jets and falling masonry's dust drawn from footage (`assets/blast_films`, cut by `tools/vfx/film_flipbooks.py`); `filmed_fire.gd` draws steady flames from it, each sheet its own piece of the film, fewer and wider the smaller they are on the screen. Low effects and the browser use `blast_flipbooks.gd` and particles instead. `FL_NO_FILMS=1` turns the footage off, to compare |
+| [`game/fx/ash_fall.gd`](../scripts/game/fx/ash_fall.gd) | Ash coming down round big fires near the camera: one batch of flakes for the whole battle |
 | [`game/fx/gunfx.gd`](../scripts/game/fx/gunfx.gd) | GPU rendering of tracers, muzzle flashes, impacts, sparks, grit and brass |
 | [`game/fx/smoke_shadow.gd`](../scripts/game/fx/smoke_shadow.gd) | Smoke and dust shadows projected along the sunlight direction |
 | [`game/weather/fog_view.gd`](../scripts/game/weather/fog_view.gd) | The fog of war drawn on the battlefield and the minimap (a sight map and a full-screen pass) |
@@ -428,7 +429,7 @@ Scenarios, AI-vs-AI battles and missions run offline: they take no port, so any 
 --scenario=marks --static --play                      the stage for the selection and hover marks (UnitMarks): three rifle squads
                                                       (one behind a house), an MG team, an IFV and a tank, a Rebel cell in sight
   --place=trench [--place-from=X,Z]                   with --cursor: show the placement ghost (or a dragged line)
---scenario=... --play                                 command the Coalition side of a scenario instead of watching
+--scenario=... --play                                 command the Coalition side of a scenario instead of watching (--team=1: the rebels')
 --delegate=KIND,X,Z[,FX,FZ] | KIND,here               hand all your units to the XO with an intent (at --delegate-at=S, 2 by default)
 --card-page=intent                                    open that page of the command card (Delegate shots)
 --aivai --play --ai-allies                           an AI commander fights beside you on your side
@@ -533,7 +534,7 @@ FL_DEBUG_PILOT=1 (env)                                every 2 s on a pilot's own
 FL_DEBUG_SIGHT=east|west[,FIELD] (env)                 an armoured or anti-aircraft vehicle's instruments in that side's pattern whatever its own
                                                       side, through the sight's field 0, 1 or 2 (renders of both graticules from one scenario)
 FL_DEBUG_PILOT_SIGHT=ring|reflex|station|telescope (env)  a car's Sight view shows that sight whatever she carries (to look at the
-                                                      rebels' sights from a Coalition vehicle: --play is always the Coalition)
+                                                      rebels' sights from a Coalition vehicle: --play is the Coalition unless --team=1)
 --scenario=tactics                                    a rifle squad and an MG team sent 120 m up to hold a hamlet with the
                                                       enemy about: they bound there by teams and clear the houses
 --scenario=breach                                     a fighter cell holed up in a house; two rifle squads and a gun team clear it
@@ -610,6 +611,8 @@ FL_DEBUG_TOWNS=1 (env)                                print each town and villag
 FL_DEBUG_NO_LOD=1 (env)                               merged meshes without their levels of detail (Mats.LOD_LADDER), to compare
 FL_DEBUG_ECON=1 (env)                                 print every supply truck HQ sends (its road's length, its load) and every load delivered
 FL_DEBUG_HPA=1 (env)                                  benchmark hierarchical vs flat paths at start-up
+FL_DEBUG_EASTING=crest|dusk (env)                     73 Easting (`--mission=easting`) from just short of its crest, or from its last
+                                                      film with the field burning, to look at either without playing up to it
 FL_DEBUG_LOAD=1 (env)                                 print how long each stage of laying out a battle took (`LOAD <stage> <ms>`,
                                                       the loading screen's stages): where a slow load spends its time. In a
                                                       player's own game (`LOAD view:`), what each step of building the battle

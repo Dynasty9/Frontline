@@ -39,6 +39,7 @@ var world: World
 var s: Soldier
 var view_i := 0
 var hud: CommanderHud
+var _spot: MeshInstance3D  # the laser's dot on what the rifle points at
 var hands: CommanderHands
 ## A test's hands instead of the keys (--pilot-hold): {"throttle", "strafe",
 ## "lift", "aim" (where he looks, a bearing on the map, radians to the left of
@@ -74,11 +75,17 @@ var _shot_t := 0.0  # till his rifle fires again with the trigger held, as this 
 var _burst := 0  # rounds in this burst (a long one climbs)
 var _turn := Vector2.ZERO  # how fast his head is turning (rad/s)
 var _turned := Vector2.ZERO  # how far it turned since the last frame
+var _at := Vector3.INF  # where he is this frame (_follow)
+var _path := SnapshotPath.new()
 var _last_at := Vector3.INF
 var _crouch_held := false
 var _no_sprint := false  # crouched out of a sprint (a slide): Shift sprints again once it's let go and pressed
 var _foot := 0  # which footfall of the stride he's on (a step sounds as it changes)
+var _knees := 0.0  # how far his knees have given as he landed (m), and how fast
+var _knees_v := 0.0
 var _fall := 0.0  # how fast he's coming down (m/s), for the thump when he lands
+var _level_t := 0.0  # and how long he has stopped coming down (s)
+const LANDED_AFTER := 0.05  # level this long, he has landed (s)
 var _was_reload := false
 var _was_slide := false
 var _was_throw := false
@@ -118,12 +125,17 @@ func enter(soldier: Soldier) -> void:
 	_mag_told = -1
 	eye_h = EYE[Soldier.Post.STAND]
 	_last_at = Vector3.INF
+	_at = Vector3.INF
+	_path = SnapshotPath.new()
 	_was_chute = false  # (_process looks down the descent once he's known to be under his canopy)
 	var cam := world.cam.cam
 	_saved = PilotView.take_camera(world)
 	var worn: SkinnedRifleman = s.model.skinned if s.model != null else null
-	hands = CommanderHands.make(s.team, String(Defs.UNITS.get(s.utype, {}).get("weapon", "rifle")), worn, cam)
+	hands = CommanderHands.make(s.team, String(Defs.UNITS.get(s.utype, {}).get("weapon", "rifle")), worn, s.loadout)
 	cam.add_child(hands)
+	# (held somewhere from the first frame: he brings it up as he steps out)
+	hands.lowered = 1.0
+	hands.pose(0.0, 0.0, 0.0, -1.0, 0.0, 0.0, Vector2.ZERO)
 	s.view_muzzle = hands.flash
 	hud = CommanderHud.new()
 	hud.cv = self
@@ -145,12 +157,17 @@ func leave() -> void:
 		_shock_layer.queue_free()
 		_shock_layer = null
 	shock = 0.0
+	if _spot:
+		_spot.queue_free()
+		_spot = null
 	if hands:
 		hands.queue_free()
 		hands = null
 	var was := s
 	s = null
 	PilotView.give_camera_back(world, _saved)
+	if not is_instance_valid(was) or was.gone or (was.life != Soldier.Life.ALIVE and was.life != Soldier.Life.HIDDEN):
+		pilot.lost_here = world.time  # (the barracks counts the wait for his next from here)
 	if is_instance_valid(was):
 		was.hide_model = false
 		was.view_muzzle = null
@@ -178,9 +195,11 @@ func _process(dt: float) -> void:
 		# his feet are down: eyes up from the ground to the fight
 		pilot.controls.aim_pitch = 0.0
 	_was_chute = aloft
+	_follow(dt)
 	_read()
 	_feel(dt)
 	_place(dt)
+	_point()
 	_tick_shock(dt)
 
 
@@ -217,6 +236,8 @@ func _read() -> void:
 				["ads", PilotInput.AIM], ["jump", PilotInput.JUMP], ["melee", PilotInput.MELEE]]:
 			if test_hold.has(String(pair[0])):
 				c.buttons |= int(pair[1])
+		if test_hold.has("light") and hands != null and hands.lamp != null:
+			hands.lamp.visible = float(test_hold.light) > 0.5
 		return
 	if _typing():
 		return
@@ -275,13 +296,16 @@ func _unhandled_input(ev: InputEvent) -> void:
 	if buying and _buy(ev):
 		get_viewport().set_input_as_handled()
 		return
-	match Keys.action_for(ev, ["foot_map", "foot_use", "foot_view", "foot_crouch", "foot_prone", "foot_mark", "foot_supply", "help"]):
+	match Keys.action_for(ev, ["foot_map", "foot_use", "foot_view", "foot_crouch", "foot_prone", "foot_mark", "foot_supply", "foot_light", "help"]):
 		"foot_map":
 			pilot.release()
 		"foot_supply":
 			buying = not buying and not HudTrench.state(world).is_empty()
 		"foot_mark":
 			mark()
+		"foot_light":
+			if hands != null and hands.switch_lamp():
+				Sfx.ui("click", -6.0, 1.5)
 		"foot_use":
 			var seat := boardable()
 			if seat != null:
@@ -389,9 +413,20 @@ func up_on(st: Structure) -> bool:
 	return s.position.y - world.ground_y(s.position) > 2.0 and Defs.flat(s.position - st.position).length() < maxf(st.size.x, st.size.z)
 
 
-## Where he is drawn this frame.
+## Where he is this frame, as his player's eyes ride on him.
 func drawn() -> Vector3:
-	return (s.global_transform * s.body_offset).origin
+	return _at if _at != Vector3.INF else s.global_position
+
+
+## Where he is this frame. On the host, between his last two ticks, worked out
+## here: his model's own offset (Soldier.body_offset) is set later in the frame
+## than the camera, and last frame's put with this tick's place threw the view
+## half a step on and back at every other frame.
+func _follow(dt: float) -> void:
+	if s.srv:
+		_at = (s.global_transform * s.ip_offset()).origin
+	else:
+		_at = _path.follow(s.net_pos, dt)
 
 
 ## How high his eyes are as he stands now.
@@ -459,15 +494,23 @@ func _feel(dt: float) -> void:
 	var at := drawn()
 	var moved := 0.0
 	var dropped := 0.0
+	var going := Vector3.ZERO
 	if _last_at != Vector3.INF and dt > 0.0:
 		moved = Defs.flat(at - _last_at).length()
 		dropped = _last_at.y - at.y
+		going = (at - _last_at) / dt
 	_last_at = at
 	var speed := moved / maxf(dt, 0.0001)
 	stride = lerpf(stride, clampf(speed / Soldier.SPEEDS[0], 0.0, 1.6) if not CommanderBody.in_air(s) else 0.0, 1.0 - exp(-dt * 8.0))
 	step = fmod(step + moved * 3.6, TAU * 2.0)
 	_hear(dt, post, dropped)
 	_punch = _punch.lerp(Vector3.ZERO, 1.0 - exp(-dt * 11.0))
+	# (down in a tenth of a second and up again in three, however slow the frames)
+	var steps := ceili(dt / 0.008)
+	for i in steps:
+		var h := minf(dt, 0.1) / steps
+		_knees_v += (-_knees * 170.0 - _knees_v * 24.0) * h
+		_knees += _knees_v * h
 	_fov_kick *= exp(-dt * 16.0)
 	_turn = _turned / maxf(dt, 0.0001)
 	_turned = Vector2.ZERO
@@ -494,9 +537,11 @@ func _feel(dt: float) -> void:
 		Sfx.play("click", s.global_position + Vector3.UP * 1.3, -4.0, 0.8)
 	_dry = dry
 	# how wide his rounds may go, as the host reckons it
-	spread = lerpf(spread, Gunplay.cone(post, _ads_t, stride + sprint, s.act == Soldier.Act.VAULT, _bloom), 1.0 - exp(-dt * 22.0))
+	spread = lerpf(spread, Gunplay.cone(post, _ads_t, stride + sprint, s.act == Soldier.Act.VAULT, _bloom, float(w.get("hip", 1.0))), 1.0 - exp(-dt * 22.0))
 	if hands:
 		_reload = reload_after(_reload, float(t.reload), dt / maxf(float(w.get("reload", 2.0)), 0.1))
+		if not hands.dressed and s.model != null and s.model.skinned != null:
+			hands.dress(s.model.skinned)
 		hands.visible = view_name() == EYES and not CommanderBody.in_air(s) and s.life == Soldier.Life.ALIVE and not scoped()
 		# a grenade in his hand: the rifle dropped out of the way till it's gone
 		var throwing := s.act == Soldier.Act.THROW
@@ -509,6 +554,9 @@ func _feel(dt: float) -> void:
 		var u := clampf(_jab_t / 0.45, 0.0, 1.0)
 		hands.jab = sin(minf(u * 2.2, 1.0) * PI * 0.5) * (1.0 - smoothstep(0.45, 1.0, u)) if _jab_t > 0.0 else 0.0
 		hands.lean = lerpf(hands.lean, c.strafe * clampf(stride, 0.0, 1.0), 1.0 - exp(-dt * 9.0))
+		hands.pulled = c.has(PilotInput.FIRE)
+		hands.empty = _mag == 0 if float(t.reload) >= 1.0 else hands.empty
+		hands.weigh(dt, Basis(Vector3.UP, c.aim_yaw).inverse() * going)
 		hands.pose(dt, ads, sprint, _reload, step, stride, _turn)
 
 
@@ -522,12 +570,18 @@ func _hear(dt: float, post: int, dropped: float) -> void:
 		return
 	var feet := s.global_position
 	var aloft := CommanderBody.in_air(s)
-	# landing: he was coming down fast and has stopped
+	# landing: he was coming down fast and has stayed level since (his height
+	# may stand still for a frame in the middle of a fall)
 	var vy := dropped / dt
-	if vy > 2.2 and not aloft:
+	if aloft:
+		_fall = 0.0
+	elif vy > 2.2:
 		_fall = maxf(_fall, vy)
-	elif _fall > 0.0 and vy < 0.5:
+	_level_t = _level_t + dt if vy < 0.5 else 0.0
+	if _fall > 0.0 and _level_t > LANDED_AFTER:
 		Sfx.play("land", feet, -10.0 + minf(_fall - 2.2, 4.0) * 1.5, 0.95)
+		# his knees take it, and his head goes down with them
+		_knees_v += 0.28 * minf(_fall, 6.0)
 		_fall = 0.0
 		_foot = int(step / PI)
 	# dropping onto his hip into a slide: the scuff of it
@@ -587,7 +641,7 @@ func _fired(w: Dictionary, aiming: bool) -> void:
 	if _burst & 1 == 1:
 		var side := aim_dir().cross(Vector3.UP).normalized()
 		Sfx.play("brass", s.global_position + side * 1.2, -15.0, 1.0, &"Effects", false, randf_range(0.4, 0.6))
-	Sfx.own_shot(String(w.get("cart", "")), clampf(1.0 - _mag / (full * 0.34), 0.0, 1.0))
+	Sfx.own_shot(String(w.get("cart", "")), clampf(1.0 - _mag / (full * 0.34), 0.0, 1.0), w.has("quiet"))
 
 
 ## The rounds in his magazine as this computer counts them: the host's word
@@ -652,6 +706,54 @@ func blast_near(p: Vector3, size: float) -> void:
 	Sfx.shell_shock(k)
 
 
+## The laser's dot, on the first thing the rifle points at: the way it points
+## at the hip as at his eye, so it's where a round goes if it goes true.
+const LASER_REACH := 220.0
+func _point() -> void:
+	var on := hands != null and hands.laser and hands.visible and sprint < 0.2 and _reload < 0.0 and hands.lowered < 0.1
+	if not on:
+		if _spot != null:
+			_spot.visible = false
+		return
+	if _spot == null:
+		_spot = MeshInstance3D.new()
+		var q := QuadMesh.new()
+		q.size = Vector2.ONE
+		_spot.mesh = q
+		var m := StandardMaterial3D.new()
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+		m.billboard_keep_scale = true
+		m.disable_fog = true
+		m.albedo_color = Color(4.0, 0.25, 0.15)
+		var glow := GradientTexture2D.new()
+		glow.width = 64
+		glow.height = 64
+		glow.fill = GradientTexture2D.FILL_RADIAL
+		glow.fill_from = Vector2(0.5, 0.5)
+		glow.fill_to = Vector2(1.0, 0.5)
+		glow.gradient = Gradient.new()
+		glow.gradient.offsets = PackedFloat32Array([0.0, 0.22, 0.3, 1.0])
+		glow.gradient.colors = PackedColorArray([Color.WHITE, Color.WHITE, Color(0.2, 0.2, 0.2), Color.BLACK])
+		m.albedo_texture = glow
+		_spot.material_override = m
+		_spot.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(_spot)
+	var from := world.cam.cam.global_position
+	var dir := aim_dir()
+	var hit: Dictionary = world.combat.ray(from, from + dir * LASER_REACH)
+	var near := LASER_REACH if hit.is_empty() else from.distance_to(hit.position)
+	var man := CommanderBody.man_struck(world, s, from, dir, near)
+	if not man.is_empty():
+		near = from.distance_to(man[0]) - 0.12
+	_spot.visible = near < LASER_REACH
+	# (the size of a coin at his feet, and never too small to see further off)
+	_spot.scale = Vector3.ONE * (0.03 + near * 0.0042)
+	_spot.global_position = from + dir * maxf(near - 0.03 - near * 0.002, 0.2)
+
+
 func _tick_shock(dt: float) -> void:
 	if shock <= 0.0 and _shock_layer == null:
 		return
@@ -708,13 +810,14 @@ func _place(_dt: float) -> void:
 		# his head rising and falling with his stride (barely, aimed)
 		var right := Defs.flat(aim).normalized().cross(Vector3.UP)
 		var bob := stride * (1.0 - ads * 0.8)
-		eye += Vector3.UP * (sin(step * 2.0) * 0.028 * bob) + right * (sin(step) * 0.018 * bob)
+		eye += Vector3.DOWN * _knees + Vector3.UP * (sin(step * 2.0) * 0.028 * bob) + right * (sin(step) * 0.018 * bob)
 	if not inside:
 		eye.y = maxf(eye.y, world.ground_y(eye) + 0.25)
 	var basis := Basis.looking_at(aim, Vector3.UP)
 	if inside:
-		basis = basis * Basis(Vector3.BACK, sin(step) * 0.006 * stride * (1.0 - ads)) * Basis.from_euler(_punch)
+		basis = basis * Basis(Vector3.BACK, sin(step) * 0.006 * stride * (1.0 - ads)) * Basis.from_euler(_punch + Vector3(-_knees * 0.45, 0.0, 0.0))
 	cam.global_transform = Transform3D(basis, eye)
+	Sfx.ear = Vector3.INF  # (by his own ears, not from the ground the commander last looked at)
 	cam.fov = fov
 	cam.near = CommanderHands.NEAR if inside else 0.1
 	s.hide_model = inside
