@@ -66,7 +66,7 @@ void fragment() {
 		// and a bright sickle inside the rim on the far side
 		float toward = dot(q / max(length(q), 0.0001), -sun_at);
 		float sickle = smoothstep(0.80, 0.97, r) * smoothstep(0.25, 1.0, toward);
-		col += vec3(1.0, 0.9, 0.72) * sun_in * (0.10 + 0.16 * (0.5 - 0.5 * toward * r) + 0.45 * sickle);
+		col += vec3(1.0, 0.9, 0.72) * sun_in * (0.05 + 0.11 * (0.5 - 0.5 * toward * r) + 0.40 * sickle);
 		// his eye off the line: the round patch of light the scope throws on it
 		// slides away, and the rest of the picture is black
 		float dark = smoothstep(pupil - 0.20, pupil + 0.02, length(q / clear - eye_off));
