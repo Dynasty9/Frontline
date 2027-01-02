@@ -19,7 +19,7 @@ game left it. It leaves be:
     - anything in a checkout that git doesn't ignore (a still put straight into changelog/ or web/);
     - anything in the user's Desktop, Documents, Downloads, Movies, Videos or Pictures, but for
       the build folders of a checkout that's in there;
-    - a run made with `launch.py --keep`, or by the `live` profile.
+    - what a `launch.py --keep` run left, or a `live` one.
 
 FL_TAKES=keep switches the clearing off; FL_TAKES_DIR is where the lists are kept (~/.frontline-takes).
 """
