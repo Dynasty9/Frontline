@@ -817,6 +817,7 @@ func _place(_dt: float) -> void:
 	if inside:
 		basis = basis * Basis(Vector3.BACK, sin(step) * 0.006 * stride * (1.0 - ads)) * Basis.from_euler(_punch + Vector3(-_knees * 0.45, 0.0, 0.0))
 	cam.global_transform = Transform3D(basis, eye)
+	Sfx.ear = Vector3.INF  # (by his own ears, not from the ground the commander last looked at)
 	cam.fov = fov
 	cam.near = CommanderHands.NEAR if inside else 0.1
 	s.hide_model = inside

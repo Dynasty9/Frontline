@@ -1,21 +1,25 @@
 class_name FilmedFire
 extends MultiMeshInstance3D
 ## A steady fire's flames from footage (FilmedBlasts.BURN, which runs round
-## without a jump): upright sheets of it standing in what burns, each at its own
-## moment of the film and with its own window cut out of it, so they merge into
-## one ragged blaze and no two fires look alike. It stands in for the flame
-## particles of FireViews and answers to the same settings (Vfx.set_emitting,
-## pm_set's emission_box_extents).
+## without a jump). Each instance is a body of flame standing in what burns, up
+## to three slices of the film one behind another (film_fire.gdshader), at its
+## own moment and with its own window cut out of it: they merge into one ragged
+## blaze and no two fires look alike. It stands in for the flame particles of
+## FireViews and answers to the same settings (Vfx.set_emitting, pm_set's
+## emission_box_extents).
 ##
-## Sheets are ranked: from far off only the lowest ranks are drawn, wider
-## (film_fire.gdshader works that out from how big the flame is on the screen).
+## Flames are ranked: from far off only the lowest ranks are drawn, wider
+## (the shader works that out from how big the flame is on the screen).
 
-const MOST := 7
-## A fire's sheets by how much of the film's width each shows (`narrow` to
+const MOST := 12
+## A fire's flames by how much of the film's width each shows (`narrow` to
 ## `wide`), how far a tongue draws in to a point (`torn`, 0 to 1) and how tall
 ## it stands for its width (`tall`).
-const BLAZE := {"narrow": 0.45, "wide": 0.95, "torn": 0.25, "tall": 1.05}
+const BLAZE := {"narrow": 0.45, "wide": 0.85, "torn": 0.5, "tall": 1.05}
 const TONGUE := {"narrow": 0.28, "wide": 0.55, "torn": 0.8, "tall": 1.25}
+## The low fire that joins the tall licks along a line of burning grass (the shader
+## knows it by how low it stands: `tall` under 0.75).
+const RUNNER := {"narrow": 0.7, "wide": 0.95, "torn": 0.3, "tall": 0.6}
 
 ## The film's two maps, held from the first fire on: let go with the last of one
 ## lot of fires, they'd be read off the disk again as the next one was lit.
@@ -50,17 +54,19 @@ var emission_box_extents := Vector3.ONE:
 		_lay_out(ext)
 
 
-func _init() -> void:
+func _init(noise: Texture2D) -> void:
 	multimesh = MultiMesh.new()
 	multimesh.transform_format = MultiMesh.TRANSFORM_3D
 	multimesh.use_custom_data = true
 	multimesh.use_colors = true
-	multimesh.mesh = QuadMesh.new()
+	multimesh.mesh = Res.box(Vector3.ONE)
 	material_override = ShaderMaterial.new()
 	(material_override as ShaderMaterial).shader = load("res://scripts/shaders/film_fire.gdshader")
 	for map: String in ["color", "shape"]:
 		_say(StringName(map + "_map"), _film_map(map))
+	_say(&"noise_tex", noise)
 	_say(&"wind", Fires.WIND)
+	layers = Res.FIRE_LAYER
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	visibility_range_end = 1400.0
 
@@ -75,8 +81,8 @@ func _say(what: StringName, value: Variant) -> void:
 	(material_override as ShaderMaterial).set_shader_parameter(what, value)
 
 
-## One sheet `size` metres tall at `at`, cut as `cut` says (BLAZE, TONGUE).
-func _sheet(i: int, at: Vector3, size: float, cut: Dictionary, rank: float) -> void:
+## One flame `size` metres tall at `at`, cut as `cut` says (BLAZE, TONGUE).
+func _flame(i: int, at: Vector3, size: float, cut: Dictionary, rank: float) -> void:
 	var share := randf_range(float(cut.narrow), float(cut.wide))
 	multimesh.set_instance_transform(i, Transform3D(Basis(), at))
 	# (a small flame flickers faster than a big one rolls)
@@ -90,7 +96,7 @@ func clean() -> void:
 	_say(&"sooty", 0.0)
 
 
-## Fuel burning on the ground out to `r`: smaller sheets all over it, more
+## Fuel burning on the ground out to `r`: smaller flames all over it, more
 ## of them round the outside, where the wreck it ran out of doesn't hide them.
 func pool(r: float) -> void:
 	var count := clampi(roundi(r * 4.5), 6, 16)
@@ -106,12 +112,12 @@ func pool(r: float) -> void:
 			a = float(deep[i % 2]) + randf_range(-0.55, 0.55)
 		var out := r * sqrt(randf_range(0.08, 1.0))
 		var size := randf_range(1.7, 3.2) if i % 3 > 0 else randf_range(0.6, 1.3)
-		_sheet(i, Vector3(cos(a) * out, -0.2, sin(a) * out), size, BLAZE if i % 3 > 0 else TONGUE, _rank(i, count))
+		_flame(i, Vector3(cos(a) * out, -0.2, sin(a) * out), size, BLAZE if i % 3 > 0 else TONGUE, _rank(i, count))
 	_filled(AABB(Vector3(-r - 3.5, -1.0, -r - 3.5), Vector3(r * 2.0 + 7.0, 6.0, r * 2.0 + 7.0)))
 
 
 ## A line of fire creeping out to `r` through grass or brush, its flames
-## `low` to `high` metres tall (`low` 0: only here and there), along the front the burnt ground draws
+## `low` to `high` metres tall, along the front the burnt ground draws
 ## (`burn`, its material); `rises(way)` is how steeply the ground climbs along it.
 func creep(r: float, low: float, high: float, burn: ShaderMaterial, rises: Callable) -> void:
 	clean()
@@ -120,7 +126,9 @@ func creep(r: float, low: float, high: float, burn: ShaderMaterial, rises: Calla
 	_say(&"noise_tex", burn.get_shader_parameter(&"noise_tex"))
 	_say(&"ground_seed", burn.get_shader_parameter(&"seed"))
 	_say(&"drive", burn.get_shader_parameter(&"drive"))
-	var count := clampi(roundi(TAU * r / (0.3 * (low + high) * 0.5)), 14, 72)
+	# (every other one is a low lick: the flame that runs along between the tall
+	# ones and joins them. Without it the front burnt in separate clumps)
+	var count := clampi(roundi(TAU * r / 0.2) * 2, 32, 160)
 	multimesh.instance_count = count
 	# (it stands high where the grass is thick and is all but out between: in
 	# gusts along the front, not a crown of even points)
@@ -133,8 +141,11 @@ func creep(r: float, low: float, high: float, burn: ShaderMaterial, rises: Calla
 		var rich := clampf(0.5 + thick.get_noise_2dv(way) * 1.3 + randf_range(-0.22, 0.22), 0.0, 1.0)
 		var steep: float = rises.call(way)
 		# (one with no flame to speak of is left out, not drawn as a speck)
-		var tall := lerpf(low, high, rich * rich)
-		_sheet(i, Vector3(way.x, steep, way.y), tall if tall > 0.16 else 0.0001, BLAZE if rich > 0.5 else TONGUE, _rank(i, count))
+		var tall := lerpf(low, high, pow(rich, 1.2))
+		if i % 2 == 1:
+			_flame(i, Vector3(way.x, steep, way.y), low * 0.6 + randf_range(0.35, 0.65), RUNNER, _rank(i, count))
+			continue
+		_flame(i, Vector3(way.x, steep, way.y), tall if tall > 0.12 else 0.0001, BLAZE if rich > 0.5 else TONGUE, _rank(i, count))
 	var reach := r * 1.6 + high
 	_filled(AABB(Vector3(-reach, -r - 1.0, -reach), Vector3(reach * 2.0, r * 2.0 + high + 2.0, reach * 2.0)))
 
@@ -146,30 +157,31 @@ func _climb(ext: Vector3) -> void:
 	# (standing out as far as the leaves do, or they'd hide it)
 	_say(&"bulk", minf(across * 2.0, 2.8))
 	var span := clampf(1.6 + ext.y * 1.1 + across * 0.6, 1.4, 6.0)
-	var count := clampi(roundi(6.0 + ext.y * across * 2.2), 7, 13)
+	var count := clampi(roundi(5.0 + ext.y * across * 1.6), 6, 11)
 	multimesh.instance_count = count
 	for i: int in count:
 		var up := (float(i) + randf()) / float(count)
 		var a := randf() * TAU
 		# (it draws in towards the top)
 		var out := sqrt(randf()) * lerpf(1.25, 0.8, up)
-		_sheet(i, Vector3(cos(a) * ext.x * out, lerpf(-ext.y * 0.8, ext.y * 1.1, up), sin(a) * ext.z * out), \
+		_flame(i, Vector3(cos(a) * ext.x * out, lerpf(-ext.y * 0.8, ext.y * 1.1, up), sin(a) * ext.z * out), \
 				span * lerpf(1.05, 0.75, up) * randf_range(0.7, 1.15), TONGUE if i % 3 > 0 else BLAZE, _rank(i, count))
 	_filled(AABB(-ext - Vector3.ONE * span, ext * 2.0 + Vector3.ONE * span * 2.0))
 
 
-## Sheets along the box's length, broad ones for a broad fire, none in line.
+## Flames along the box's length, broad ones for a broad fire, none in line.
 func _lay_out(ext: Vector3) -> void:
-	_say(&"bulk", minf(minf(ext.x, ext.z) * 1.3, 1.1))
+	_say(&"bulk", minf(minf(ext.x, ext.z) * 1.1, 0.9))
 	var along := maxf(ext.x, ext.z)
 	if ext.y > along * 0.95 and ext.y > 1.2:
 		_climb(ext)
 		return
 	var across := minf(ext.x, ext.z)
+	_say(&"bed", Vector2(1.0 if ext.z > ext.x else 0.0, across + 0.15) if along > across * 1.3 else Vector2.ZERO)
 	# (half as much fuel again behind the same front stands it higher, a lick
 	# out of a window only a little way up the wall)
 	var span := clampf(1.2 + 2.3 * sqrt(along * across), 1.3, 6.5)
-	var count := clampi(roundi(along * 2.0 / (span * 0.22)), 3, MOST)
+	var count := clampi(roundi(along * 2.0 / (span * 0.12)), 5, MOST)
 	multimesh.instance_count = count
 	for i: int in count:
 		var u := (float(i) + randf_range(0.2, 0.8)) / float(count) * 2.0 - 1.0
@@ -181,11 +193,11 @@ func _lay_out(ext: Vector3) -> void:
 			at = Vector3(at.z, at.y, at.x)
 		# (the middle of a fire burns highest, with low flames all about its foot)
 		var size := span * lerpf(1.0, 0.62, absf(u)) * (randf_range(0.8, 1.2) if i % 3 != 1 else randf_range(0.35, 0.6))
-		_sheet(i, at, size, BLAZE if i % 2 == 0 else TONGUE, _rank(i, count))
+		_flame(i, at, size, BLAZE if i % 2 == 0 else TONGUE, _rank(i, count))
 	_filled(AABB(-ext - Vector3.ONE * span, ext * 2.0 + Vector3.ONE * span * 2.0))
 
 
-## The order sheets go as the view draws off: every third one last, so
+## The order flames go as the view draws off: every third one last, so
 ## what's left is spread over the whole fire.
 static func _rank(i: int, count: int) -> float:
 	return (float(posmod(i * 5, 3)) + (float(i) + 0.5) / float(count)) / 3.0

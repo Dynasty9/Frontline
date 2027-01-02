@@ -1,0 +1,25 @@
+{
+  "entry": "changelog/unreleased/hear-it-as-it-happens.md",
+  "summary": "Run up behind your own men on foot and throw a grenade: the burst is heard as it is seen.",
+  "medium": "motion",
+  "stage": "Off-screen game render on the MacBook Pro: --scenario=attack --seed=3 --play, on foot behind the attackers",
+  "rationale": "The fix is in the timing of what he hears, so it is a take with its sound: a burst close by, its bang within a frame of the flash.",
+  "source_ref": "dines/project-thread-0w0h3t-ears at 653264c",
+  "sources": [
+    {
+      "file": "changelog/unreleased/hear-it-as-it-happens/ears.webm",
+      "sha256": "c63b103cb8135752fd67c5db08dc6cd872e76bd269dc4c8f4b90744c3f3f36f6"
+    },
+    {
+      "file": "changelog/unreleased/hear-it-as-it-happens/ears.jpg",
+      "sha256": "5c8a1582071bc81e3dde1468ca03f42d2c1da213428ed98af8032bce21728a76"
+    }
+  ],
+  "output": null,
+  "rendered_on": "Apple M4 Pro, Forward+, Cinematic",
+  "capture": {
+    "renderer": "Godot 4.8 Forward+ (Metal), Cinematic preset, 1600x900 at 60 fps",
+    "command": "python3 tools/launch.py film --timeout 1800 --engine=--write-movie --engine=build/fp/ears3.avi --engine=--fixed-fps --engine=60 -- --scenario=attack --seed=3 --play --drop-after=0.2 --drop=-2,20 \"--set=edge_pan:false\" --nohud --pilot-view=Eyes \"--pilot-track=at:0,aim:0,pitch:0.06,throttle:0/at:15,aim:0,pitch:0.06,throttle:0/at:15.01,aim:0,pitch:0.06,throttle:1/at:18.5,aim:0,pitch:0.06,throttle:1/at:18.51,aim:0,pitch:0.06,throttle:0/at:19.5,aim:0,pitch:0.06,throttle:0/at:19.501,aim:0,pitch:0.06,throttle:0,smoke:1/at:19.6,aim:0,pitch:0.06,throttle:0/at:60,aim:0,pitch:0.06,throttle:0\" --quit-after=28",
+    "clip": "16.5 to 25.9 s, VP9 with sound"
+  }
+}

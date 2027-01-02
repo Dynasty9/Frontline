@@ -7,6 +7,9 @@ const GROUND_DECAL_LAYER := 1 << 3
 ## A holed house wall's own meshes carry this too, so its shell holes mark
 ## only it, not the man in cover against it or the wall round the corner.
 const WALL_MARK_LAYER := 1 << 4
+## Flames and smoke are on this one alone, so the soot over a burning window
+## blackens the wall and not the smoke in front of it.
+const FIRE_LAYER := 1 << 5
 
 static var _mats := {}
 static var _meshes := {}
