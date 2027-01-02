@@ -705,6 +705,9 @@ func _build_mission_panel() -> void:
 	v.add_child(UiKit.spacer(14))
 	v.add_child(UiKit.header("Briefing"))
 	v.add_child(UiKit.spacer(10))
+	# (and read aloud, for whichever row is picked)
+	for key: String in _ms_cards:
+		(_ms_cards[key] as Button).pressed.connect(Speech.brief.bind(key, true))
 	# (in a scroll, so a long briefing, or one picked while the panel shows,
 	# scrolls rather than stretching the panel)
 	var bsc := ScrollContainer.new()
@@ -717,6 +720,10 @@ func _build_mission_panel() -> void:
 	bsc.add_child(_ms_detail)
 	var back := UiKit.button("Back", "quiet")
 	back.pressed.connect(func() -> void: ms_panel.visible = false)
+	# (its briefing stops with it, but reads on into the loading screen)
+	ms_panel.visibility_changed.connect(func() -> void:
+		if visible and not ms_panel.visible:
+			Speech.hush_briefing())
 	var rest := []
 	if not OS.has_feature("web"):
 		var co := UiKit.button("Host co-op", "secondary", 150, 40)

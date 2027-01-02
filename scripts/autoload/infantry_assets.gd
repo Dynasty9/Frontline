@@ -53,7 +53,8 @@ func _init() -> void:
 	# is mounted here, before any script has loaded a texture.
 	var packs := OS.get_environment("FL_WEB_PACKS") if OS.has_environment("FL_WEB_PACKS") else ("." if OS.has_feature("web") else "")
 	if not packs.is_empty():
-		for pack: String in WEB_PACKS:
+		# (the voices too, which are sounds rather than textures)
+		for pack: String in WEB_PACKS + ["voice"]:
 			if FileAccess.file_exists(packs.path_join(pack + ".pck")):
 				ProjectSettings.load_resource_pack(packs.path_join(pack + ".pck"))
 	var characters := "res://assets/infantry/infantry.zip"

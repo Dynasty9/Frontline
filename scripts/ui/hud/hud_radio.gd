@@ -20,6 +20,7 @@ var _cur: Array = []
 var _age := 0.0
 var _hold := 0.0
 var _is_ack := false  # the line on now is a squad answering an order
+var _voiced := 0.0  # how long the line on now takes to say (0: it's only text)
 
 
 ## A squad answering an order you've just given ("Bravo 1: Moving to D8,
@@ -36,8 +37,9 @@ func ack(from: String, text: String) -> void:
 	_cur = [from, text]
 	_is_ack = true
 	_age = 0.0
-	_hold = 2.2
 	Sfx.ui("squelch", -15.0, 1.08)
+	_voiced = Speech.radio(from, text, hud.world.local_team)
+	_hold = maxf(2.2, _voiced + 0.3)
 	queue_redraw()
 
 
@@ -68,11 +70,14 @@ func tick(dt: float) -> void:
 		# hurry along when there's more waiting
 		if not _queue.is_empty():
 			_hold = maxf(HOLD_MIN * 0.7, _hold * 0.75)
+		_voiced = Speech.radio(String(_cur[0]), String(_cur[1]), hud.world.local_team)
+		if _voiced > 0.0:
+			_hold = maxf(_hold, _voiced + 0.3)
 		Sfx.ui("squelch", -12.0)
 		queue_redraw()
 		return
 	_age += dt
-	if _age > _hold + 0.25 or (_is_ack and not _queue.is_empty() and _age > 0.8):
+	if _age > _hold + 0.25 or (_is_ack and not _queue.is_empty() and _age > maxf(0.8, _voiced)):
 		_cur = []
 		_is_ack = false
 		queue_redraw()

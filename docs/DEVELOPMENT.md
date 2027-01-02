@@ -186,6 +186,7 @@ See [export_presets.cfg](../export_presets.cfg) for the test scripts excluded fr
 | [`autoload/online.gd`](../scripts/autoload/online.gd) | Match listings, Find Match, STUN, hole punching and account access |
 | [`autoload/sfx.gd`](../scripts/autoload/sfx.gd) | Sound players, travel time, the mixer's buses; which sound each recipe makes |
 | [`audio/`](../scripts/audio/) | How a sound with no recording in `assets/audio/sfx/` is synthesised: battle, interface and wildlife sounds |
+| [`autoload/speech.gd`](../scripts/autoload/speech.gd) | The recorded voices: shouts, the radio, briefings (see [Voices](#voices)) |
 | [`autoload/music.gd`](../scripts/autoload/music.gd) | Plays the soundtrack: the menu theme, quiet and combat pieces that follow the fighting, victory and defeat |
 | [`test/test_run.gd`](../scripts/test/test_run.gd) | Sets exit code 1 on a script error or a failed check |
 | [`test/test_port.gd`](../scripts/test/test_port.gd) | Accepts commands from tests over a local socket (see [The test port](#the-test-port)) |
@@ -1072,8 +1073,9 @@ attaches the export as `Frontline-web.zip`; the website on Railway is where it's
 
 The website's copy is split so that its Field Manual can show one model without downloading the battlefield:
 `.github/scripts/viewer_build.py` exports the game with its heavy texture folders as thumbnails and writes the real
-textures and the characters as packs beside it, which the page fetches when its address asks (`?packs=`; all of them
-by default) and `InfantryAssets` mounts at startup. `FL_WEB_PACKS=DIR` mounts a folder of those packs in a desktop run.
+textures, the characters and the recorded voices as packs beside it, which the page fetches when its address asks
+(`?packs=`; all of them by default) and `InfantryAssets` mounts at startup. `FL_WEB_PACKS=DIR` mounts a folder of
+those packs in a desktop run.
 See "Battle viewer" in [web/README.md](../web/README.md).
 
 What's different in a browser (`OS.has_feature("web")`):
@@ -1251,6 +1253,48 @@ The motion scenario includes scheduled infantry and tank damage to make visual
 regressions repeatable; other movement and fire use normal game simulation.
 
 Scenario launches also honor --seed=N. For repeatable motion-demo comparisons, use --scenario=motion --seed=3 with --fixed-fps 60 before the argument separator. The seed fixes simulation initialization; it does not promise identical rendered particles or cross-platform physics.
+
+### Voices
+
+Every line the soldiers shout, squads answer, HQ sends and a briefing says is written in the scripts as text. If there
+is a recording of it, `Speech` ([`speech.gd`](../scripts/autoload/speech.gd)) plays it as the text appears. It finds
+the recording by the line's own words, so code that says something needs to know nothing about voices, and a line that
+hasn't been recorded is just text. **Changing a line's wording silences it until it's recorded again.**
+
+`assets/audio/voice/` holds one Ogg Vorbis file per voice and `voices.json`, which says where each line is in it. Each
+army has four soldiers' voices. A man keeps the same one all battle for the usual calls; rarer lines are read by one or
+two of the four, and he borrows the one that has it. The people who talk on the radio in missions have their own. Grid squares, bearings and ranges are recorded apart by each voice and put into the sentence as it's said
+("Moving to Delta eight, out."). Lines with a man's name in them are text only.
+
+To record lines that are new or have changed:
+
+```
+godot --headless --path . -s tools/voices/dump_lines.gd -- build/voices/tables.json    # the scripts' tables of lines
+python tools/voices/lines.py build/voices          # who reads what: script.json, and requests_NNN.json for what isn't recorded yet
+python tools/voices/speak.py build/voices          # the third Rebel's shouts and most of the radio, read on this computer (about 5 s a line; stop and start it freely)
+#   ...everybody else's: send each request, and save its recording as build/voices/session_NNN.mp3
+python tools/voices/cut.py build/voices --report   # finds each line, cuts it out, levels it, packs the voices
+python tools/voices/lines.py build/voices --again  # requests for the lines the recording got wrong
+```
+
+`FL_DEBUG_VOICES=1` prints each line said near the camera or on the radio and the voice that says it, or `(none)`.
+
+The files keep every line that's still in the scripts, so only the new ones need recording. `lines.py --all` asks for
+the whole script again, for a new cast.
+
+The third Rebel's shouts, and the lines of Overlord, Watchman, Mercer, Lancer 6 and the cell leader, are read by [`speak.py`](../tools/voices/speak.py), with Chatterbox (`pip install chatterbox-tts
+faster-whisper librosa soundfile`, Python 3.11), in the manner of a short reference (`tools/voices/refs/`).
+It was tried for all eight soldiers. For the other seven, a listening model (Qwen2.5-Omni) found the same lines less real and less
+clear than the first recordings, and calm lines and whispers far worse, so listen to the two side by side before
+giving it another voice. `cut.py` then sets how loud each line is by how it's said (a whisper is about 9 dB under a
+shout; the radio has one level) and takes the long pauses out of shouts.
+
+The requests are for ElevenLabs v4 dialogue through Higgsfield; the cast is at the top of
+[`lines.py`](../tools/voices/lines.py). `cut.py` needs `torch`, `torchaudio`, `librosa`, `soundfile`, `faster-whisper`
+and `ffmpeg`. It checks each cut against the words it should hold and leaves out those that don't fit, so a slip is never heard in the
+game. A take of `speak.py`'s that holds several shouts is taken apart at its pauses, and any piece that Whisper hears as other
+words, or that's cut in the middle of a sound, is left out (`--report` lists them): the game's present recording of it stays. The unit test `tests/unit/speech.gd` fails if the usual shouts, order replies or a mission's briefing lose their
+voices.
 
 ## Recording and replay tests
 

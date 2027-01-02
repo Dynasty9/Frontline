@@ -1,0 +1,26 @@
+{
+  "entry": "changelog/unreleased/soldiers-have-voices.md",
+  "summary": "The lines soldiers shout, squads answer, HQ sends and a mission's briefing says are now heard as well as read. Each army has four soldiers' voices and the radio has eight of its own; squads answer with the grid square they were sent to, and Settings has a Voices slider.",
+  "medium": "motion",
+  "stage": "Game recording with its own sound on the MacBook Pro (Cinematic, Forward+): the grenade scenario, seed 3, one fixed camera, one continuous 13 s take",
+  "rationale": "The clip has sound on purpose, although the guide asks for silent clips: the change is something to hear, and a silent clip would show nothing of it. The caption asks people to turn the sound on. A squad pinned in the open is ordered to a wall, answers over the radio (\"Moving to Delta four, out.\") and shouts while grenades land and the Rebels storm the wall. The mix is the game's own, with music off; nothing was changed afterwards. A transcription of the clip, given no hint of the words, heard the squad's answer and the shouts over the gunfire.",
+  "source_ref": "3294184c0",
+  "sources": [
+    {
+      "file": "changelog/unreleased/soldiers-have-voices/voices-under-fire.webm",
+      "sha256": "c18b5d1d29a273cc97448727634bfd599f9953ec5c31fb76176f5ed455e75654"
+    },
+    {
+      "file": "changelog/unreleased/soldiers-have-voices/voices-under-fire.jpg",
+      "sha256": "553f896d12813c605d2975f1d622935dc73a8c7d02a1848049d76ca3b4e19f0d"
+    }
+  ],
+  "output": null,
+  "rendered_on": "Apple M4 Pro, Forward+, Cinematic, 1600x900",
+  "capture": {
+    "renderer": "Godot 4.8 Forward+ (Metal), Cinematic preset, 1600x900, fixed 30 fps, movie writer with sound, Apple M4 Pro",
+    "view": "python3 tools/launch.py film --engine=--write-movie --engine=OUT.avi -- --play --seed=3 --mood=day --nohud --set=edge_pan:false,battle_music:false,mute_bg:false --scenario=grenade --play-orders=ORDERS --focus=2.5,-12 --zoom=11 --pitch=-24 --cam-yaw=1.0 --quit-after=24",
+    "order": "ORDERS moves squad 1 to (-1, -13) at tick 330 (11 s). A scene script over main.gd selects the squad 0.1 s before the order and deselects it once it answers (a squad answers only while it's selected), so its rings show for about a third of a second.",
+    "video": "7.8 to 21 s of the take, VP9 at CRF 40, Opus at 128 kb/s. The poster is the clip at 10.4 s."
+  }
+}

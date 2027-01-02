@@ -253,6 +253,7 @@ func _tab_rows(key: String) -> Array:
 				["slider", "volume", "Master", [0.0, 1.0, 0.05], "Everything at once."],
 				["slider", "vol_music", "Music", [0.0, 1.0, 0.05], "The theme in the menus and the score under the fighting."],
 				["slider", "vol_effects", "Effects", [0.0, 1.0, 0.05], "Gunfire, explosions, engines and aircraft."],
+				["slider", "vol_voices", "Voices", [0.0, 1.0, 0.05], "Soldiers shouting, squads answering on the radio, and briefings read out."],
 				["slider", "vol_ambience", "Ambience", [0.0, 1.0, 0.05], "Wind, rain and thunder, and the distant battle."],
 				["slider", "vol_ui", "Interface", [0.0, 1.0, 0.05], "Clicks, and the radio chimes when objectives change."],
 				["head", "", "Options"],
