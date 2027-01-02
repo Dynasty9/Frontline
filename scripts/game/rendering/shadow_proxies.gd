@@ -78,6 +78,8 @@ static func shadow_proxy_node(v: PackedVector3Array, n: PackedVector3Array, dyna
 	if not lod.is_empty():
 		MergeLods.grow_iota(v.size())
 		lods = MergeLods.lod_surface(arrays, lod, v.size(), MergeLods.iota_table)
+	if not dynamic:
+		SharedCorners.share(arrays, lods, true)
 	var am := ArrayMesh.new()
 	Mats.pack(am, arrays, lods, Mesh.ARRAY_FLAG_USE_DYNAMIC_UPDATE if dynamic else 0)
 	if Mats.bench:
@@ -110,6 +112,26 @@ static var SHADOW_LOD_BIAS := float(OS.get_environment("FL_SHADOW_LOD_BIAS")) if
 ## The same for a distant mesh's shadow (attach_distance_lod): from 100 m
 ## out a cascade's texel is wider than the detail its first levels keep.
 const DISTANT_SHADOW_LOD_BIAS := 0.1
+
+
+## The same for a block's trees: the shade under them measured the same at a
+## quarter and at this, and only this is lighter from far off too.
+## FL_LEAF_SHADOW_LOD_BIAS: another, to measure; 1 has them cast for
+## themselves, every leaf of them.
+static var LEAF_SHADOW_LOD_BIAS := float(OS.get_environment("FL_LEAF_SHADOW_LOD_BIAS")) if OS.has_environment("FL_LEAF_SHADOW_LOD_BIAS") else 0.06
+
+
+## A merged mesh that can't go into a proxy of plain triangles (leaves are cut
+## out by their picture, and sway) casts through a shadows-only instance of
+## itself under it, which picks its own level of detail.
+static func cast_through_twin(mi: MeshInstance3D) -> void:
+	if LEAF_SHADOW_LOD_BIAS >= 1.0:
+		return
+	var twin := shadow_proxy_of(mi.mesh)
+	twin.material_override = mi.material_override
+	twin.lod_bias = LEAF_SHADOW_LOD_BIAS
+	cast_through_proxy(mi, mi.cast_shadow)
+	mi.add_child(twin)
 
 
 ## One shape drawn many times over (a track's shoes, a wall's sandbags) casts
