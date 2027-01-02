@@ -352,7 +352,7 @@ func _script_gather(world: World, origin: Vector2, eye: Vector3) -> Array:
 			continue
 		if s.gone or s.life == Soldier.Life.DEAD or s.life == Soldier.Life.HIDDEN or s.riding != null:
 			continue
-		if p.y > UnitShade.ABOVE:
+		if p.y - (world.terrain.deform_at(p) if world.terrain else 0.0) > UnitShade.ABOVE:
 			continue
 		(close if eye.distance_squared_to(p) < UnitShade.NEAR * UnitShade.NEAR else later).append(s)
 	close.append_array(later)
@@ -364,7 +364,7 @@ func _script_gather(world: World, origin: Vector2, eye: Vector3) -> Array:
 
 func test_the_men_gathered_from_their_rows_are_the_scripts() -> void:
 	# The men who could stand in the grid are found from their rows in one
-	# native call (SoldierBody.shade_near): the very men the script's walk
+	# native call (SoldierBody.shade_split): the very men the script's walk
 	# over every man found, in the same order, near the camera and further
 	# off, on the grid's edges and past them, alive, down, dead, indoors,
 	# gone, riding and up on a roof.
@@ -400,6 +400,41 @@ func test_the_men_gathered_from_their_rows_are_the_scripts() -> void:
 		var got_rows := us._slots.slice(0, us._runs[0]) + us._slots.slice(us._runs[1], us._runs[2])
 		check(got == want[0] and got_rows == want[1] and not got.is_empty(),
 			"over %.0f m the rows find the script's %d men (%d)" % [spread, (want[0] as Array).size(), got.size()])
+	# On rough, dug ground (the native call reads the terrain's heights as
+	# TerrainMap.deform_at does): men a hair either side of ABOVE over it, and
+	# of NEAR from the camera.
+	world.terrain = TerrainMap.new(world)
+	var dh := world.terrain.dh
+	for i in dh.size():
+		dh[i] = rng.randf_range(-2.0, 6.0)
+	world.terrain.dh = dh
+	var origin2 := Vector2(-120.0, -110.0)
+	for _round in 3:
+		var eye2 := Vector3(rng.randf_range(-40.0, 40.0), 55.0, 60.0)
+		for i in men.size():
+			var s := men[i]
+			s.life = lives[rng.randi() % lives.size()]
+			s.gone = rng.randf() < 0.05
+			s.riding = ride if rng.randf() < 0.05 else null
+			var p := Vector3(rng.randf_range(-140.0, 140.0), 0.0, rng.randf_range(-140.0, 140.0))
+			if rng.randf() < 0.3:
+				# (just NEAR from the camera, in either direction)
+				var d := Vector3(rng.randf_range(-1.0, 1.0), 0.0, rng.randf_range(-1.0, 1.0)).normalized()
+				p = eye2 + d * (UnitShade.NEAR + rng.randf_range(-0.001, 0.001))
+			p.y = world.terrain.deform_at(p) + UnitShade.ABOVE + rng.randf_range(-0.0001, 0.0001)
+			s.position = p
+		var want2 := _script_gather(world, origin2, eye2)
+		us._gather(origin2, eye2)
+		var got2: Array = us._near.slice(0, us._runs[0]) + us._near.slice(us._runs[1], us._runs[2])
+		var rows2 := us._slots.slice(0, us._runs[0]) + us._slots.slice(us._runs[1], us._runs[2])
+		var split := us._runs[0]
+		var want_near := 0
+		for s: Soldier in want2[0]:
+			if eye2.distance_squared_to(s.position) < UnitShade.NEAR * UnitShade.NEAR:
+				want_near += 1
+		check(got2 == want2[0] and rows2 == want2[1] and split == want_near and not got2.is_empty(),
+			"on rough ground the rows find the script's %d men, %d near (%d, %d)" % [(want2[0] as Array).size(), want_near, got2.size(), split])
+	world.terrain = null
 	for s in men:
 		s.free()
 	ride.free()
