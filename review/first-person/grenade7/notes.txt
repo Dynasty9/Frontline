@@ -1,0 +1,8 @@
+F1 knockdown, commit 65f8df07c, Cinematic, 1600x900. f1.webm is 7.3 s from second 17.7 of the take, f1-every-3rd-frame starts at 22.35 s.
+
+[f17]
+python3 tools/launch.py film --timeout 1800 --engine=--write-movie --engine=build/fp/f17.avi --engine=--fixed-fps --engine=60 -- --scenario=hidden --static --mood=golden --play --team=1 --seed=3 --drop-after=0.2 --drop=-14,-45 "--set=edge_pan:false" --pilot-view=Eyes "--pilot-track=at:1,aim:3.14,pitch:0.1/at:18,aim:3.14,pitch:0.1,smoke:1/at:18.1,aim:3.14,pitch:0.1/at:45,aim:3.14,pitch:0.1" --quit-after=28 --nohud
+
+sha256
+a1f13b8746326f763470da452a1b0fc6e5fbf1d363abcecf5757496e20214220  f1-every-3rd-frame.jpg
+a750d79aa0c445c5d8f9d5ff2fee59909dfa7ef12ef52156337e5c313e7a808c  f1.webm
