@@ -126,7 +126,7 @@ static func barracks(job: StructureModelJob) -> void:
 			for i in 2:
 				BuildingFittings.drum(fk, Vector3(length * 0.38 * along - i * 0.66 * along, 0, 0.8), Color(0.3, 0.33, 0.24), false, i * 1.1)
 	BuildingFittings.flue(rk, Vector3(-length * 0.3, 3.0 + rise * (1.0 - 0.6 / (width * 0.5)) - 0.08, 0.6), 0.11, 1.1)
-	BuildingFittings.ac_unit(bk, Vector3(base.size.x * 0.5 + 0.55, 0, -0.8), PI * 0.5, Color(0.55, 0.56, 0.52))
+	BuildingFittings.ac_unit(bk, Vector3(base.size.x * 0.5 + 0.55, 0, -0.8), PI * 0.5)
 	var hoist := BuildingFittings.flagpole(bk, Vector3(base.size.x * 0.4 - 0.55, 3.0 + rise - 0.1, 0), 1.3, Color(0.6, 0.6, 0.58), false)
 	fly_flag(base, hoist - Vector3(0.06, 0, 0), 0.08, Vector2(1.0, 0.6), tc)
 
@@ -260,7 +260,7 @@ static func research(job: StructureModelJob) -> void:
 			fk.block(Vector3(0.3, 0.06, 0.06), Vector3(1.1, 1.95, 0.085), "metal_dark", Color(0.24, 0.25, 0.24))
 	BuildingFittings.dish(rk, Vector3(1.5, 3.412, 1.5), 1.2, Vector3(0.75, 0, 0.25), BuildingFittings.DISH.darkened(0.12), 0.9, true)
 	BuildingFittings.mast(rk, Vector3(-2.2, 3.4, -2.2), 4.0, 3, 0.4, Color(0.3, 0.31, 0.32), 0.22, 3.4, [0.55])
-	BuildingFittings.ac_unit(rk, Vector3(-1.6, 3.412, 1.4), 0.0, Color(0.52, 0.53, 0.5))
+	BuildingFittings.ac_unit(rk, Vector3(-1.6, 3.412, 1.4))
 	ResearchPost.dress(base, rk, wc, rng)
 	# (the flag on the mast's halyard, hanging in light air, the line
 	# from the pulley at the mast's head to its top clip and on down

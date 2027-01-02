@@ -1,0 +1,29 @@
+{
+  "entry": "changelog/unreleased/street-scans.md",
+  "summary": "Street furniture made from scans of real objects, in place of plain painted shapes.",
+  "medium": "still",
+  "stage": "street furniture set out in a field",
+  "rationale": "The same objects, places, camera, light and settings before and after.",
+  "rendered_on": "Apple M4 Pro, Forward+, Cinematic, 1920x1080",
+  "source_ref": "469deab7ef4f3e85ddd97069c4b37620d1172025",
+  "before_ref": "34a99b9d3ffb8a9d71bf3cd1f824c825a5ee2454",
+  "sources": [
+    {
+      "file": "changelog/unreleased/street-scans/barriers-after.jpg",
+      "sha256": "864a4fb7388c456392a7a5198620b27adad8e3283c381ca82980e36e11a07468"
+    },
+    {
+      "file": "changelog/unreleased/street-scans/barriers-before.jpg",
+      "sha256": "0b39f941757f93c2496d4bdb64ee2019f6f01ef5ab6045351854db0c9ab7f8e9"
+    },
+    {
+      "file": "changelog/unreleased/street-scans/wall-after.jpg",
+      "sha256": "15a44b7cb63d3300b02832321243f7d9e6ab7df67a48f8a165d3154961cbbfd8"
+    },
+    {
+      "file": "changelog/unreleased/street-scans/wall-before.jpg",
+      "sha256": "37501173aec375081ebf3194e5eb1b9fb80a497e4c0c7fcb0297627622abe4d6"
+    }
+  ],
+  "output": null
+}

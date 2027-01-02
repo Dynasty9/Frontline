@@ -16,11 +16,18 @@ const SHEDS := [Color(0.42, 0.3, 0.2), Color(0.3, 0.38, 0.3), Color(0.55, 0.5, 0
 const PADS := [Color(0.15, 0.32, 0.6), Color(0.2, 0.5, 0.25), Color(0.75, 0.2, 0.15)]
 
 
-## A wheelie bin or two side by side, lids shut, handles to the back.
+## A wheelie bin or two side by side, lids shut, handles to the back; at some
+## houses the last is an old metal dustbin, and there's a bag of rubbish by it.
 static func bins(k: BuildingKit, count: int, col: Color) -> void:
+	var old := k.rng.randf()
+	if old < 0.35:
+		count -= 1
+		k.street("dustbin" if old < 0.15 else "dustbin_rusty", Transform3D(Basis(Vector3.UP, old * 4.0 - 0.7), Vector3(0.0 if count == 0 else 0.36, 0, 0)))
+	if old < 0.1 or old > 0.8:
+		k.street("rubbish_bag", Transform3D(Basis(Vector3.UP, old * TAU), Vector3(-0.42 if count == 0 else 0.62, 0, 0.3)))
 	for i in count:
 		k.model("res://assets/clutter/wheelie_bin.res", {"body": ["plain", col], "wheels": ["rubber", Color(0.07, 0.07, 0.07)]},
-			Transform3D(Basis.IDENTITY, Vector3((float(i) - (count - 1) * 0.5) * 0.66, 0, 0)))
+			Transform3D(Basis.IDENTITY, Vector3((float(i) - (count - 1) * 0.5) * 0.66 - (0.3 if old < 0.35 else 0.0), 0, 0)))
 
 
 ## A woodpile `length` long against a wall (its back to -z): split logs stacked

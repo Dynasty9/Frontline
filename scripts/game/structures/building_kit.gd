@@ -163,6 +163,13 @@ func scan(thing: String, xf := Transform3D.IDENTITY, col: Variant = null, shadow
 	part(BakedParts.of("res://assets/scans/field.res")[thing], "scan", xf, col, shadow)
 
 
+## One of the scanned things of a street in assets/scans/street.res (a road
+## barrier, an air conditioner, a cabinet, a dustbin...), its foot at `xf`,
+## its front to +z.
+func street(thing: String, xf := Transform3D.IDENTITY, shadow := true) -> void:
+	part(BakedParts.of("res://assets/scans/street.res")[thing], "scan_street", xf, null, shadow)
+
+
 ## A filled sandbag `size` with its middle at `p`, turned `turn`, in `col`'s
 ## cloth (the cloth's own where it's null).
 func sack(size: Vector3, p: Vector3, col: Variant = null, turn := Vector3.ZERO, shadow := true) -> void:

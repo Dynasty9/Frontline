@@ -215,24 +215,13 @@ static func flue(k: BuildingKit, base: Vector3, r: float, h: float, col := Color
 
 # --- plant -------------------------------------------------------------------------------
 
-## A split air-conditioning unit standing at `base`, facing +z turned by `yaw`:
-## the casing, the fan guard and its motor, side louvres, the feet.
-static func ac_unit(k: BuildingKit, base: Vector3, yaw := 0.0, col := Color(0.78, 0.78, 0.75)) -> void:
+## A split air-conditioning unit standing at `base`, facing +z turned by `yaw`,
+## a third of them gone rusty: the unit, its feet, the pipe out of its back.
+static func ac_unit(k: BuildingKit, base: Vector3, yaw := 0.0) -> void:
 	var a := k.at_point(base, Vector3(0, yaw, 0))
 	for x: float in [-0.3, 0.3]:
 		a.plate(Vector3(0.06, 0.06, 0.52), Vector3(x, 0.03, 0), "metal_dark", Color(0.3, 0.3, 0.29), Vector3.ZERO, true)
-	a.box(Vector3(0.8, 0.55, 0.32), Vector3(0, 0.335, 0), "paint", col)
-	# the coil it draws its air through, across its back and down its left
-	# end behind a wire guard: a dark finned panel
-	a.plate(Vector3(0.72, 0.46, 0.006), Vector3(0, 0.335, -0.162), "metal_dark", Color(0.2, 0.21, 0.2))
-	a.plate(Vector3(0.006, 0.46, 0.26), Vector3(-0.402, 0.335, 0), "metal_dark", Color(0.2, 0.21, 0.2))
-	a.cyl(0.19, 0.19, 0.02, Vector3(-0.1, 0.335, 0.162), "plain_dark", Color(0.06, 0.06, 0.06), Vector3(PI * 0.5, 0, 0), 14, false)
-	a.part(BuildingKit.ring(0.17, 0.2), "metal_dark", Mats.place(Vector3(-0.1, 0.335, 0.168), Vector3(PI * 0.5, 0, 0)), Color(0.35, 0.35, 0.34), false)
-	a.plate(Vector3(0.38, 0.016, 0.01), Vector3(-0.1, 0.335, 0.172), "metal_dark", Color(0.35, 0.35, 0.34))
-	a.plate(Vector3(0.016, 0.38, 0.01), Vector3(-0.1, 0.335, 0.172), "metal_dark", Color(0.35, 0.35, 0.34))
-	a.cyl(0.05, 0.05, 0.03, Vector3(-0.1, 0.335, 0.17), "metal_dark", Color(0.3, 0.3, 0.3), Vector3(PI * 0.5, 0, 0), 8, false)
-	for i in 5:
-		a.plate(Vector3(0.18, 0.012, 0.01), Vector3(0.24, 0.17 + i * 0.075, 0.163), "paint", col.darkened(0.3))
+	a.street("cooler_rusty" if k.rng.randf() < 0.35 else "cooler", Transform3D(Basis.from_scale(Vector3(1.06, 1.12, 1.35)), Vector3(0, 0.05, 0)))
 	a.rod(Vector3(0.36, 0.12, -0.12), Vector3(0.36, 0.12, -0.4), 0.012, "metal_dark", Color(0.6, 0.45, 0.3), 4, false)
 
 
@@ -272,13 +261,13 @@ static func meter_box(k: BuildingKit, p: Vector3, gas := false) -> void:
 ## An air conditioner's outdoor unit on two angle brackets, their top at `p`
 ## (on the face): the brackets bolted to the wall, the unit on them, its pipes
 ## in white trunking from its side into the wall, the drain run down.
-static func wall_unit(k: BuildingKit, p: Vector3, col := Color(0.8, 0.8, 0.77)) -> void:
+static func wall_unit(k: BuildingKit, p: Vector3) -> void:
 	var steel := Color(0.32, 0.32, 0.31)
 	for x: float in [-0.3, 0.3]:
 		k.plate(Vector3(0.04, 0.04, 0.5), p + Vector3(x, -0.02, 0.25), "metal_dark", steel, Vector3.ZERO, true)
 		k.plate(Vector3(0.05, 0.5, 0.012), p + Vector3(x, -0.25, 0.006), "metal_dark", steel)
 		k.bar(p + Vector3(x, -0.46, 0.012), p + Vector3(x, -0.04, 0.42), 0.03, 0.03, "metal_dark", steel, false)
-	ac_unit(k, p + Vector3(0, 0, 0.24), 0.0, col)
+	ac_unit(k, p + Vector3(0, 0, 0.24))
 	var duct := Color(0.88, 0.88, 0.85)
 	k.box(Vector3(0.1, 0.06, 0.06), Vector3(p.x + 0.44, p.y + 0.16, 0.24), "paint", duct)
 	k.box(Vector3(0.06, 0.06, 0.22), Vector3(p.x + 0.5, p.y + 0.16, 0.13), "paint", duct)
