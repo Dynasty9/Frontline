@@ -1,0 +1,10 @@
+F1 throw to the blast, no HUD, commit 134e9e1b1, Cinematic, 1600x900. f1.webm is 6.8 s from second 17.7 of the take. f1.jpg is 19.0 s, f1-after 26.5 s, f1-flight-sheet every 9th frame from 19.0 s. The blast is at about 22.4 s.
+
+[f15]
+python3 tools/launch.py film --timeout 1800 --engine=--write-movie --engine=build/fp/f15.avi --engine=--fixed-fps --engine=60 -- --scenario=hidden --static --mood=golden --play --team=1 --seed=3 --drop-after=0.2 --drop=-14,-45 "--set=edge_pan:false" --pilot-view=Eyes "--pilot-track=at:1,aim:3.14,pitch:0.1/at:18,aim:3.14,pitch:0.1,smoke:1/at:18.1,aim:3.14,pitch:0.1/at:45,aim:3.14,pitch:0.1" --quit-after=28 --nohud
+
+sha256
+712b8e1a67b70aae89980e1cd4bcee83a62e3b681ecac595ffcfab930988f443  f1-after.jpg
+db9e8d4eb38bdf5daffb37758eff66a15b4652fdc8acc1bc778c318ef7f7ba0f  f1-flight-sheet.jpg
+fc2469d147dac7117f7cb5fb59e0a040b35ddfafbd2b60b20074446ce3e44e44  f1.jpg
+f38f903005886d355e548d7310830597e0df0c7f3985bc36ee639f1f261c75e6  f1.webm
