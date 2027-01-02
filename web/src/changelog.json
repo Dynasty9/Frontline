@@ -1,6 +1,51 @@
 {
   "releases": [
     {
+      "version": "2.12.1",
+      "tag": "v2.12.1",
+      "name": "Towns run faster in dry weather",
+      "date": "2027-01-02",
+      "summary": "Town streets were drawn over ground that had already been drawn in full under them, so that they could mirror the lamps and houses in the rain. A dry street now covers the ground instead and looks the same, and towns draw faster for it. In the rain streets shine as before.",
+      "url": "https://github.com/Dynasty9/Frontline/releases/tag/v2.12.1",
+      "pull_requests": [
+        1432,
+        1435,
+        1437
+      ],
+      "entries": [
+        {
+          "slug": "faster-town-streets",
+          "title": "Towns run faster in dry weather",
+          "kind": "improved",
+          "summary": "Town streets were drawn over ground that had already been drawn in full under them, so that they could mirror the lamps and houses in the rain. A dry street now covers the ground instead and looks the same, and towns draw faster for it. In the rain streets shine as before.",
+          "body": "",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": []
+        },
+        {
+          "slug": "towns-share-their-corners",
+          "title": "Towns run faster again",
+          "kind": "improved",
+          "summary": "A town's walls, roofs and wrecks are built of triangles that mostly share their corners, and the graphics card was working each corner out again for every triangle and every shadow. It now works each one out once. The picture is the same, and a frame in a town street takes about a twentieth less time at Cinematic.",
+          "body": "",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": []
+        },
+        {
+          "slug": "town-stays-lit-when-the-weather-turns",
+          "title": "The picture no longer goes black when the weather turns",
+          "kind": "fixed",
+          "summary": "On the Cinematic preset, a change of weather or time of day in the middle of a battle could leave a town completely black, with only its lit windows and the sky showing. The town now stays lit.",
+          "body": "",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": []
+        }
+      ]
+    },
+    {
       "version": "2.12.0",
       "tag": "v2.12.0",
       "name": "Kit out your soldier in the barracks",
