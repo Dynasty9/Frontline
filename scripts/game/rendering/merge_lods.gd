@@ -210,7 +210,8 @@ static func add_lod(g: Dictionary, parts: Array, offset: int, scale: float) -> v
 ## the levels returned for add_surface_from_arrays ({} for none). Runs on a
 ## worker for StructureView's blocks: typed values and no whole-number
 ## division only (AGENTS.md); `iota` is the one it was handed (a copy of
-## iota_table taken on the main thread, which may grow it meanwhile).
+## iota_table taken on the main thread, which may grow it meanwhile), or the
+## corners shared (StructureView._share_corners): the first one like each.
 static func lod_surface(arrays: Array, parts: Array, count: int, iota: PackedInt32Array) -> Dictionary:
 	var lods := {}
 	if parts.is_empty() or count <= 0 or _no_lod:
@@ -241,7 +242,7 @@ static func lod_surface(arrays: Array, parts: Array, count: int, iota: PackedInt
 				var shifted := PackedInt32Array()
 				shifted.resize(src.size())
 				for k in src.size():
-					shifted[k] = src[k] + first
+					shifted[k] = iota[src[k] + first]
 					if k & 4095 == 4095:
 						Mats.breathe()
 				idx.append_array(shifted)
