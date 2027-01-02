@@ -52,6 +52,9 @@ for (const seed of [5, 10]) {
     assert.ok(through.west.size >= 1, "men went in by the west door");
     assert.ok(through.south.size >= 1, "and by the south door");
     assert.ok((counters.door_kicked ?? 0) + (counters.breach_door_kick ?? 0) >= 2, "both doors were kicked in");
+    // (after a man seen inside, or to check it)
+    assert.ok((counters.breach ?? 0) + (counters.clear_house ?? 0) >= 2, "they stacked up on both");
+    assert.ok((counters.t1_shots ?? 0) >= 10, "the cell fought back from its windows");
     assert.ok((counters.room_entry ?? 0) >= 1, "they stacked on a door and went in");
     assert.ok((counters.house_cleared ?? 0) >= 1, "and called the church clear");
     const { soldiers: cell } = await game.query("soldiers", { team: 1 });

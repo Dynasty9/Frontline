@@ -8,6 +8,7 @@ import subprocess
 import urllib.request
 import numpy as np
 from PIL import Image
+import bake_broadleaf
 
 ROOT = Path(__file__).resolve().parents[1]
 ASSETS = ROOT / "assets/foliage"
@@ -24,12 +25,12 @@ def main():
         if not path.exists():
             urllib.request.urlretrieve(source["url"], path)
         assert hashlib.sha256(path.read_bytes()).hexdigest() == source["sha256"], path
-    for name, channel, box in [("fir", "twig", (300, 410, 665, 805)), ("broadleaf", "leaves", (550, 35, 875, 645))]:
-        color = Image.open(CACHE / f"{name}-{channel}_diff.jpg").convert("RGBA")
-        color.putalpha(Image.open(CACHE / f"{name}-{channel}_alpha.jpg").convert("L"))
-        color = color.crop(box)
-        color.thumbnail((512, 512), Image.Resampling.LANCZOS)
-        color.save(ASSETS / f"{name}.png")
+    color = Image.open(CACHE / "fir-twig_diff.jpg").convert("RGBA")
+    color.putalpha(Image.open(CACHE / "fir-twig_alpha.jpg").convert("L"))
+    color = color.crop((300, 410, 665, 805))
+    color.thumbnail((512, 512), Image.Resampling.LANCZOS)
+    color.save(ASSETS / "fir.png")
+    bake_broadleaf.bake(CACHE / "broadleaf-leaves_diff.jpg", CACHE / "broadleaf-leaves_alpha.png", ASSETS / "broadleaf.png")
     model = CACHE / "models/fir_tree_01_1k.gltf"
     scene = json.loads(model.read_text())
     scene["scenes"][0]["nodes"] = [0, 1, 2]

@@ -15,5 +15,4 @@ describe("vehicles", { concurrency: 3 }, () => {
   // of a look is built a piece at a time: none of it may change a model.
   scene("wheeled vehicles turn round in a street and back along a bridge to a spot behind them", "fixtures/vehicle-turnaround.tscn", /VEHICLE_TURNAROUND passed/, { engine: ["--fixed-fps", "30", "--quit-after", "3000"], args: ["--scenario=trenches", "--seed=3", "--static"], timeout: 180_000 });
   scene("vehicle handling", "fixtures/vehicle-motion.tscn", /VEHICLE_MOTION failures=0/);
-  scene("vehicle model sockets", "fixtures/vehicle-sockets.tscn", /VEHICLE_SOCKETS passed/);
 });

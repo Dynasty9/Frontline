@@ -69,8 +69,19 @@ jobs:
       - name: Build the browser's simulation extension
         if: steps.native.outputs.cache-hit != 'true'
         run: docker buildx build -f Dockerfile.web --target native-files --output "$RUNNER_TEMP/native" .
+      # The rest of the wait is compressing the game's textures, which the tests
+      # have done and kept (.github/actions/godot): the build starts from those,
+      # and Godot imports again whatever has changed since.
+      - name: Restore imported assets
+        uses: actions/cache/restore@v6
+        with:
+          path: .godot/imported
+          key: godot-imported-4.8-${{ hashFiles('**/*.import', 'project.godot') }}
+          restore-keys: godot-imported-4.8-
       - name: Build website and Godot viewer
-        run: docker buildx build --load -f Dockerfile.web --build-context "native=$RUNNER_TEMP/native" -t frontline-web .
+        run: |
+          mkdir -p .godot/imported
+          docker buildx build --load -f Dockerfile.web --build-context "native=$RUNNER_TEMP/native" --build-context imported=.godot/imported -t frontline-web .
       - name: Validate nginx configuration
         run: |
           docker run --rm frontline-web nginx -t

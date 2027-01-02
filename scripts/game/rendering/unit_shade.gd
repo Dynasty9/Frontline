@@ -265,33 +265,35 @@ func _gather(origin: Vector2, eye: Vector3) -> void:
 	var later_hull := PackedVector3Array()
 	var later_slots := PackedInt32Array()
 	var later_ids := PackedInt64Array()
-	var near2 := NEAR * NEAR
 	var terrain := world.terrain
 	# Most of an army is off the grid: the men inside it, still there, alive or
-	# down and on their feet rather than riding, are found from their rows in
-	# one call (in the army's order), and only they are looked at here.
+	# down and on their feet rather than riding and no higher than ABOVE over
+	# the ground (_ground), are found from their rows in one call, near the
+	# camera first, each in the army's order; only they are looked at here.
 	var men := world.soldiers
 	var rows := world.soldier_rows()
-	for k: int in SoldierBody.shade_near(rows, lo, hi):
+	var split: Array = SoldierBody.shade_split(rows, lo, hi, eye, NEAR * NEAR,
+		terrain.dh if terrain else PackedFloat32Array(), TerrainMap.H, TerrainMap.DRES, TerrainMap.DN, ABOVE)
+	var near_ks: PackedInt32Array = split[0]
+	var later_ks: PackedInt32Array = split[1]
+	for k: int in near_ks:
 		var e: Variant = men[k]
 		if not is_instance_valid(e):
 			continue
-		var s: Soldier = e
-		var p := s.position
-		# (_ground, without the call)
-		if p.y - (terrain.deform_at(p) if terrain else 0.0) > ABOVE:
+		_near.append(e)
+		_hull.append(Vector3.ZERO)
+		_slots.append(rows[k])
+		_ids.append((e as Object).get_instance_id())
+	for k: int in later_ks:
+		var e: Variant = men[k]
+		if not is_instance_valid(e):
 			continue
-		if eye.distance_squared_to(p) < near2:
-			_near.append(s)
-			_hull.append(Vector3.ZERO)
-			_slots.append(rows[k])
-			_ids.append(s.get_instance_id())
-		else:
-			later.append(s)
-			later_hull.append(Vector3.ZERO)
-			later_slots.append(rows[k])
-			later_ids.append(s.get_instance_id())
+		later.append(e)
+		later_hull.append(Vector3.ZERO)
+		later_slots.append(rows[k])
+		later_ids.append((e as Object).get_instance_id())
 	_runs[0] = _near.size()
+	var near2 := NEAR * NEAR
 	var later_men := later.size()
 	for e in world.vehicles:
 		if not is_instance_valid(e):
