@@ -120,6 +120,12 @@ func step(text: String) -> void:
 	UiMotion.arrive(p, Vector2(0, 1), 0.0, UiMotion.TRAVEL_SM)
 
 
+## Reword the step under way, as a download counts up.
+func update_step(text: String) -> void:
+	if mode == Mode.PROGRESS and not _step_rows.is_empty():
+		(_step_rows[-1][2] as Label).text = text
+
+
 func _finish_last() -> void:
 	if _step_rows.is_empty():
 		return

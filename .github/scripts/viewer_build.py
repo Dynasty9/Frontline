@@ -11,6 +11,8 @@ fetches the ones its address asks for before the game starts
 (viewer_manifest.py), and the game mounts them over the thumbnails
 (InfantryAssets). The soundtrack is left out too, and served beside the game
 as it is: the game fetches a piece when it first wants to play it (music.gd).
+Sea Battles' ships are tables, not pictures: they're left out as well, and the
+game fetches their pack when the player first opens it (SeaDownload).
 
     python3 .github/scripts/viewer_build.py OUT [--godot PATH] [--keep]
 
@@ -34,6 +36,9 @@ PACKS = {"terrain": "assets/terrain", "town": "assets/town", "foliage": "assets/
 MUSIC = "assets/audio/music"
 # how wide a thumbnail is: enough to give a surface its colour
 THUMBNAIL = 64
+# Each blast atlas contains 16 columns of frames. Four pixels per frame leave
+# rectangular smoke behind a ship's guns.
+THUMBNAILS = {"vfx": 512}
 # the vehicles' paint, metal, rubber and canvas, which repeat every metre or so
 SURFACES = [picture.name for picture in (root / "assets/vehicles/surfaces").glob("*.png")]
 # What the stage does show stays legible: the vehicles' own pictures and the
@@ -52,6 +57,9 @@ WIDTHS = {
 LEFT_OUT = "assets/vehicles/cockpits/*, assets/arms/first_person/*, assets/gear/gear.res"
 # a texture file this small (bytes) stays as it is
 SMALL = 65536
+# the tables the game fetches itself, once it needs them (SeaDownload), and leaves out
+LATER = {"sea": ("assets/sea/sections", "assets/sea/plans")}
+LEFT_OUT = ", ".join([LEFT_OUT, *(f"{folder}/*" for folders in LATER.values() for folder in folders)])
 
 parser = argparse.ArgumentParser()
 parser.add_argument("out", type=pathlib.Path)
@@ -73,12 +81,14 @@ shutil.copyfile(root / "assets/infantry/infantry.zip", out / "infantry.zip")
 for recording in (root / MUSIC).glob("*.mp3"):
     shutil.copyfile(recording, out / "music" / recording.name)
 
+godot("-s", "tools/data_packs.gd", "--", str(out), *(f"{name}={'+'.join(folders)}" for name, folders in LATER.items()))
+
 changed = {}
 try:
     for name, folder in PACKS.items():
         for settings in (root / folder).rglob("*.import"):
             text = settings.read_text()
-            width = WIDTHS[name].get(settings.stem) if name in WIDTHS else THUMBNAIL
+            width = WIDTHS[name].get(settings.stem) if name in WIDTHS else THUMBNAILS.get(name, THUMBNAIL)
             # (a small one is left alone: some are tables a shader reads, not pictures)
             if width and 'importer="texture"' in text and settings.with_suffix("").stat().st_size > SMALL:
                 assert "process/size_limit=0" in text, f"{settings} already limits its size"

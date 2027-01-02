@@ -40,7 +40,7 @@ const SPEEDS := [0.25, 0.5, 1.0, 2.0, 4.0, 8.0, 16.0]
 
 ## The recordings this version plays. (A new protocol joins them once its
 ## recordings are known to.)
-const RECORDED_PROTOCOLS: Array[int] = [13, 14, 15, 16, 17, 18, 19, 20]
+const RECORDED_PROTOCOLS: Array[int] = [13, 14, 15, 16, 17, 18, 19, 20, 21]
 
 func _supports_replay_protocol(protocol: Variant) -> bool:
 	# v2.0.0 recordings (13) predate the six-byte vehicle aim. 14 to 18
@@ -50,8 +50,9 @@ func _supports_replay_protocol(protocol: Variant) -> bool:
 	# vehicles' controls and a commander in a player's own hands: properties
 	# and messages of their own, entities recorded the same way; 19 village
 	# dogs and cats, a kind of entity of their own; 20 snapshots that send
-	# only what changed, which a recording doesn't use), so an older
-	# recording plays as it was. This is a replay-only adapter, not
+	# only what changed, which a recording doesn't use; 21 the sea mode, whose
+	# orders and mobile armor are separate from the land entity stream), so an
+	# older recording plays as it was. This is a replay-only adapter, not
 	# permission for old clients to join a current multiplayer game.
 	return (protocol is int or protocol is float) and int(protocol) == protocol and int(protocol) in RECORDED_PROTOCOLS
 

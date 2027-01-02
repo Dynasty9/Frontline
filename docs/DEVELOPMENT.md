@@ -1076,6 +1076,10 @@ textures and the characters as packs beside it, which the page fetches when its 
 by default) and `InfantryAssets` mounts at startup. `FL_WEB_PACKS=DIR` mounts a folder of those packs in a desktop run.
 See "Battle viewer" in [web/README.md](../web/README.md).
 
+Sea Battles' ships (`assets/sea/sections` and `plans`) are left out of that copy and packed in `sea.pck` by
+`tools/data_packs.gd`. The page doesn't fetch it: the game downloads it the first time a player opens Sea Battles
+(`SeaDownload`).
+
 What's different in a browser (`OS.has_feature("web")`):
 
 - **No `RenderingDevice`.** Godot leaves it and its `RD*` classes out of the web engine, and a script that names a

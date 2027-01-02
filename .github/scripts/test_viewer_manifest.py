@@ -41,6 +41,13 @@ class ViewerManifest(unittest.TestCase):
         self.assertIn("engine.preloadFile(file, file)", page)
         self.assertLess(page.index("engine.init = "), page.index("engine.startGame"))
 
+    def test_the_ships_wait_until_the_game_asks_for_them(self):
+        out, manifest = build({"vfx.pck": b"GDPC" * 1024, "sea.pck": b"GDPC" * 512})
+        page = (out / "index.html").read_text()
+        self.assertIn('const sizes = {"vfx.pck": 4096};', page)
+        self.assertIn('window.frontlineLaterPacks = {"sea.pck": 2048};', page)
+        self.assertEqual(manifest["packs"]["sea"], (out / "sea.pck.gz").stat().st_size)
+
 
 if __name__ == "__main__":
     unittest.main()
