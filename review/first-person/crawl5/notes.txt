@@ -1,0 +1,14 @@
+Crawl, commit 134e9e1b1, Cinematic, 1600x900. crawl.webm is seconds 18.2 to 26. crawl-sheet is every 8th frame from 19.50 s, hand-one-reach every 4th from 20.90 s, hand is 21.9 s.
+GPU ms a frame standing at the line-up: 24.35 (main d1e7856b5: 24.50).
+
+[crawl5]
+python3 tools/launch.py film --timeout 1800 --engine=--write-movie --engine=build/fp/crawl5.avi --engine=--fixed-fps --engine=60 -- --scenario=lineup --seed=3 --play --drop=0,20 --nohud --pilot-view=Eyes "--pilot-track=at:0,throttle:0,lift:0,aim:0,point:0/at:18.5,throttle:0,lift:0,aim:0.7,point:0/at:18.51,throttle:0,lift:-1,aim:0.7,point:0/at:19.5,throttle:0,lift:-1,aim:0.7,point:0/at:19.51,throttle:1,lift:-1,aim:0.7,point:0/at:24,throttle:1,lift:-1,aim:0.7,point:0/at:24.01,throttle:0,lift:-1,aim:0.7,point:0/at:25,throttle:0,lift:-1,aim:0.7,point:0/at:25.01,throttle:0,lift:0,aim:0.7,point:0/at:60,throttle:0,lift:0,aim:0.7,point:0" --quit-after=26.4
+
+[gpulineup]
+python3 tools/launch.py film --timeout 900 -- --scenario=lineup --seed=3 --play --drop=0\,20 --pilot-view=Eyes --nohud --pilot-track=at:0\,aim:0/at:60\,aim:0 --gpu-bench=r2-stride5/gpulineup.json --gpu-bench-at=20 --gpu-bench-only=ssao
+
+sha256
+b1a1f86226d989a950dd2f17ac7b299455e0538e618157c9d0b2cb6c4dca44fb  crawl-sheet.jpg
+d16373c6f1ba8fa86aebf29ba8e0456758a052cfa13af98cd91619ce0214e55f  crawl.webm
+7e9957b79db65bcb5a2e217ea82067d3ee3d6d06adf55c7fabed3d38f454ac83  hand-one-reach.jpg
+1d7ef32b92152ce0b2bf9ff63cdb66448eddef9367a479a4ffd4475e34d925ab  hand.jpg
