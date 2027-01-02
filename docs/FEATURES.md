@@ -3771,6 +3771,8 @@ paratroopers', `paradrop.gd`).
   him down for exactly as long, where a man of the battle's own is dazed for 2.5 to 5 s).
 - **What he hears** is timed from his own ears, on foot and in a seat; the commander above hears from the ground he's
   looking at (`Sfx.ear_at`).
+- **Grass under a parachute.** The silk presses down the grass it settles on, four parachutes at once, and the grass gets up
+  again as it goes (`Grass.press`).
 - **Walls.** The map's squares are too coarse for a man seen from inside his own head, so the walls themselves stop him
   0.46 m off and he slides along them (`CommanderBody.beside_walls`, his player's man only). So does what stands in a room: wardrobes, settees, tables, a
   shop's shelving and counter (`RoomStands`, worked out from the house alone, so a host that draws nothing agrees). Within
