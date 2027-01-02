@@ -86,9 +86,14 @@ static func apache(k: VehicleModels, team: int) -> void:
 ## boom with the swept pylon, the canted tail rotor high on its right and
 ## the big stabilator low across it; fixed main gear on drag beams, the
 ## tailwheel.
-static func blackhawk(k: VehicleModels, team: int) -> void:
+##
+## `coat`: another colour than the side's own. Returns the scaled airframe, for
+## what a variant hangs on it (VmMogadishu).
+static func blackhawk(k: VehicleModels, team: int, coat: Variant = null) -> Node3D:
 	var b := _airframe(k)
 	var col: Color = HELO_DRAB if team != 1 else HELO_SAND
+	if coat is Color:
+		col = coat
 	VehiclePhotoBody.add(k, "heli", col, {}, 0.0, false, b)
 	VmHeli._aircrew(k, b, [Vector3(0.5, 2.05, -4.75), Vector3(-0.5, 2.05, -4.75)] as Array[Vector3])
 	# --- the mast and the rotor: swept tips, the bifilar absorber on the hub
@@ -109,3 +114,4 @@ static func blackhawk(k: VehicleModels, team: int) -> void:
 	for s: float in [-1.0, 1.0]:
 		VehicleAircraft.trailing_gear(k, b, Vector3(s * 0.8, 0.66, -4.35), Vector3(s * 1.12, 1.35, -3.8), Vector3(s * 1.5, 0.38, -3.95), Vector2(0.38, 0.26), 0.07, 0.1, "gunmetal_w", null, Vector3.ZERO, "paint", null, null, 0.0, 8, Vector2(0.376, 0.506))
 		k._wheel(b, Vector3(s * 1.5, 0.38, -3.95), 0.38, 0.26)
+	return b

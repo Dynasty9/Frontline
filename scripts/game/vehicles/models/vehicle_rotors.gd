@@ -21,15 +21,30 @@ extends RefCounted
 ## is where the blades begin, as a fraction of the radius (a propeller's
 ## spinner, a fan's boss); `solidity` scales how much of the disc the blades
 ## fill (a propeller's broad blades fill more than a rotor's).
+## `filmed` (VehicleRotors.film) is a mission's film, which looks at a rotor from
+## its own height against the sky. There the disc read as a plate of smoked glass
+## with a rim, so the blades themselves are drawn instead, each as a camera's
+## shutter leaves it: solid by the hub, where it is broad against the little way it
+## goes, and thinner toward the tip, with clear sky between one and the next.
+## `blade_form`: x a blade's chord and y where the first one stands (radians from
+## the disc's +Y in UV), z how far the tips ride up, the chord and that in radii.
 const BLUR_SHADER := """
 shader_type spatial;
 render_mode blend_mix, cull_disabled, depth_draw_never, shadows_disabled;
 instance uniform float blade_count = 4.0;
 instance uniform vec4 blade_tint : source_color = vec4(0.15, 0.155, 0.16, 1.0);
+instance uniform vec4 blade_form = vec4(0.149, 0.4, 0.0, 0.0);
 uniform float hub = 0.12;
+uniform float filmed = 0.0;
 uniform float solidity = 1.0;
 varying vec2 disc_xy;
+// how far a blade goes while the shutter is open, as a share of the way to the
+// next: about a hundredth of a second, as war films shoot
+const float SHUTTER = 0.2;
 void vertex() {
+	// (the blades carry her, so they bend up toward their tips)
+	vec2 out_at = UV * 2.0 - 1.0;
+	VERTEX += NORMAL * filmed * blade_form.z * dot(out_at, out_at);
 	// the disc's plane against a fixed world direction: the hub's spin drops out
 	vec3 n = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
 	vec3 e1 = normalize(cross(n, abs(n.z) < 0.9 ? vec3(0.0, 0.0, 1.0) : vec3(1.0, 0.0, 0.0)));
@@ -43,67 +58,102 @@ void fragment() {
 	// the tip path, its edge fading over the outer fifth of the radius (the
 	// tips sweep the most circle with the least blade, and the blades flex
 	// and flap, so the tip path is never one line: no outline)
-	float body = smoothstep(hub * 0.6, hub + 0.1, r) * (1.0 - smoothstep(0.86, 1.0, r));
-	// how much of each circle the blades cover: over the outer half, where
-	// the blades are widest against the circle they sweep and the camera
-	// sees the disc round the fuselage, about a quarter, more than a real
-	// rotor's 5-10% solidity (at that, or at a fifth in a pale haze, a
-	// helicopter over grass from 40 m showed its hub and nothing else: it
-	// read as a fuselage sliding over the ground, not as flying, and a
-	// drone's or a ducted fan's small discs vanished); over the cabin,
-	// where the blade roots are narrow, about a seventh, so the airframe
-	// under it still reads (a quarter there paved it over like frosted glass)
-	float cover = mix(0.14, 0.25, smoothstep(0.35, 0.7, r)) * solidity;
-	// the tip path: the tips move fastest and smear the most, a soft band
-	// just inside the edge a little denser than the disc, in the blades' own
-	// paint (a pale band there, however faint and soft, still read from the
-	// battle camera as a selection circle round the aircraft)
-	float tq = (r - 0.84) * 10.0;
-	float tip = exp(-tq * tq);
-	cover += 0.03 * tip;
-	// within a few metres the frame holds a few blades' faint arcs, not a
-	// sheet: a rotor passing the camera thins out rather than smoking it over,
-	// its ghost blades with it
-	float near = mix(0.45, 1.0, smoothstep(1.5, 9.0, length(VERTEX)));
-	// the ghost blades, each a soft leading edge and a short trailing smear,
-	// swept back a little toward the tips (a crisp edge and a long smear
-	// read from above as the dark scythes of a ceiling fan)
-	float a = atan(disc_xy.y, disc_xy.x);
-	float ph = fract((a * blade_count - r * 1.3 - TIME * 1.7) * 0.15915494);
-	float ghost = smoothstep(0.0, 0.08, ph) * exp(-ph * 14.0) * smoothstep(0.15, 0.45, r) * near;
-	cover *= 1.0 + 1.6 * ghost;
-	cover *= near;
-	float alpha = min(cover * body, 0.9);
-	// a layer of blades seen at a slant: they overlap, the disc thickens
-	float mu = clamp(abs(dot(NORMAL, VIEW)), 0.35, 1.0);
-	float seen = 1.0 - pow(1.0 - alpha, 1.0 / mu);
-	// The disc is a shade darker than the ground under it, as a photograph's
-	// and the RTS games' discs are: the blades are dark paint and the disc
-	// shades what's under it, never lifts it (a haze even a touch lighter
-	// than the paint matched sunlit grass's value and vanished into it, and a
-	// pale one read as a dish, while a black one at the same share read too
-	// heavy over the cabin); about a third of the usual near-black blades'
-	// value, a touch darker in the tip band, each ghost blade's leading edge
-	// darker still. Lit, so it still goes dark with the scene at dusk and at
-	// night.
-	float dark = clamp(ghost * 1.6, 0.0, 1.0);
-	vec3 haze = blade_tint.rgb * mix(0.34, 0.26, tip * 0.5);
-	ALBEDO = mix(haze, blade_tint.rgb * 0.15, dark);
+	if (filmed > 0.5) {
+		float apart = TAU / blade_count;
+		float off = abs(mod(atan(p.x, p.y) - blade_form.y + apart * 0.5, apart) - apart * 0.5);
+		float way = apart * SHUTTER;
+		float broad = blade_form.x / max(r, 0.02);
+		// the share of the time the shutter was open that a blade was here
+		float there = clamp((broad + way) * 0.5 - off, 0.0, min(broad, way)) / way;
+		there *= smoothstep(hub * 0.8, hub, r) * (1.0 - smoothstep(0.985 - fwidth(r), 1.0, r));
+		ALBEDO = blade_tint.rgb * 0.5;
+		ALPHA = there;
+		ROUGHNESS = 0.7;
+		SPECULAR = 0.3;
+	} else {
+		float body = smoothstep(hub * 0.6, hub + 0.1, r) * (1.0 - smoothstep(0.86, 1.0, r));
+		// how much of each circle the blades cover: over the outer half, where
+		// the blades are widest against the circle they sweep and the camera
+		// sees the disc round the fuselage, about a quarter, more than a real
+		// rotor's 5-10% solidity (at that, or at a fifth in a pale haze, a
+		// helicopter over grass from 40 m showed its hub and nothing else: it
+		// read as a fuselage sliding over the ground, not as flying, and a
+		// drone's or a ducted fan's small discs vanished); over the cabin,
+		// where the blade roots are narrow, about a seventh, so the airframe
+		// under it still reads (a quarter there paved it over like frosted glass)
+		float cover = mix(0.14, 0.25, smoothstep(0.35, 0.7, r)) * solidity;
+		// the tip path: the tips move fastest and smear the most, a soft band
+		// just inside the edge a little denser than the disc, in the blades' own
+		// paint (a pale band there, however faint and soft, still read from the
+		// battle camera as a selection circle round the aircraft)
+		float tq = (r - 0.84) * 10.0;
+		float tip = exp(-tq * tq);
+		cover += 0.03 * tip;
+		// within a few metres the frame holds a few blades' faint arcs, not a
+		// sheet: a rotor passing the camera thins out rather than smoking it over,
+		// its ghost blades with it
+		float near = mix(0.45, 1.0, smoothstep(1.5, 9.0, length(VERTEX)));
+		// the ghost blades, each a soft leading edge and a short trailing smear,
+		// swept back a little toward the tips (a crisp edge and a long smear
+		// read from above as the dark scythes of a ceiling fan)
+		float a = atan(disc_xy.y, disc_xy.x);
+		float ph = fract((a * blade_count - r * 1.3 - TIME * 1.7) * 0.15915494);
+		float ghost = smoothstep(0.0, 0.08, ph) * exp(-ph * 14.0) * smoothstep(0.15, 0.45, r) * near;
+		cover *= 1.0 + 1.6 * ghost;
+		cover *= near;
+		float alpha = min(cover * body, 0.9);
+		// a layer of blades seen at a slant: they overlap, the disc thickens
+		float mu = clamp(abs(dot(NORMAL, VIEW)), 0.35, 1.0);
+		float seen = 1.0 - pow(1.0 - alpha, 1.0 / mu);
+		// The disc is a shade darker than the ground under it, as a photograph's
+		// and the RTS games' discs are: the blades are dark paint and the disc
+		// shades what's under it, never lifts it (a haze even a touch lighter
+		// than the paint matched sunlit grass's value and vanished into it, and a
+		// pale one read as a dish, while a black one at the same share read too
+		// heavy over the cabin); about a third of the usual near-black blades'
+		// value, a touch darker in the tip band, each ghost blade's leading edge
+		// darker still. Lit, so it still goes dark with the scene at dusk and at
+		// night.
+		float dark = clamp(ghost * 1.6, 0.0, 1.0);
+		vec3 haze = blade_tint.rgb * mix(0.34, 0.26, tip * 0.5);
+		ALBEDO = mix(haze, blade_tint.rgb * 0.15, dark);
 #if CURRENT_RENDERER == RENDERER_COMPATIBILITY
-	// (blended after tonemapping, in display space, a layer darker than the
-	// ground shows denser than the linear blend draws it, the darker the
-	// more, about twice for the ghost blades' dark: thinned to match, so the
-	// browser build's disc reads as Forward+'s does)
-	seen = 1.0 - pow(1.0 - seen, mix(0.62, 0.4545, dark));
+		// (blended after tonemapping, in display space, a layer darker than the
+		// ground shows denser than the linear blend draws it, the darker the
+		// more, about twice for the ghost blades' dark: thinned to match, so the
+		// browser build's disc reads as Forward+'s does)
+		seen = 1.0 - pow(1.0 - seen, mix(0.62, 0.4545, dark));
 #endif
-	ALPHA = clamp(seen, 0.0, 0.75);
-	// (matte: a swept disc is no smooth sheet to mirror the sky, and at the
-	// paint's sheen the noon sky it took lifted the disc back to the grass's
-	// own value, half its darkening gone)
-	ROUGHNESS = 0.85;
-	SPECULAR = 0.05;
+		ALPHA = clamp(seen, 0.0, 0.75);
+		// (matte: a swept disc is no smooth sheet to mirror the sky, and at the
+		// paint's sheen the noon sky it took lifted the disc back to the grass's
+		// own value, half its darkening gone)
+		ROUGHNESS = 0.85;
+		SPECULAR = 0.05;
+	}
 }
 """
+
+## How far the tips of a main rotor ride up with a helicopter's weight on them, as
+## a share of its radius.
+const CONING := 0.05
+## The furthest the blades go from one of a film's pictures to the next, as a share
+## of the way to the next blade: past half of it they seem to turn backwards.
+const FILM_STEP := 0.36
+static var filmed := false
+
+
+## Whether a film has the picture: then the blades are drawn, not their disc.
+static func film(on: bool) -> void:
+	filmed = on
+	VehicleModels._blur_mat().set_shader_parameter(&"filmed", 1.0 if on else 0.0)
+
+
+## How far a rotor of `nb` blades turns in `dt` at `speed` (rad/s), as it is drawn.
+static func turned(speed: float, dt: float, nb: int) -> float:
+	var on := speed * dt
+	return minf(on, FILM_STEP * TAU / float(nb)) if filmed else on
+
 
 static func _rbox(k: VehicleModels, p: Node3D, base: Basis, size: Vector3, pos: Vector3, mat: String, col: Variant = null, rot := Vector3.ZERO, shadow := true, origin := Vector3.ZERO) -> Variant:
 	return k._box(p, size, origin + base * pos, mat, col, (base * Basis.from_euler(rot)).get_euler(), shadow)
@@ -187,11 +237,16 @@ static func main(k: VehicleModels, p: Node3D, pos: Vector3, nb: int, r: float, c
 		var blur := MeshInstance3D.new()
 		var disc := PlaneMesh.new()
 		disc.size = Vector2(r, r) * 2.0
+		# (enough corners to bend up into a shallow bowl in a film)
+		disc.subdivide_width = 11
+		disc.subdivide_depth = 11
 		blur.mesh = disc
 		blur.material_override = VehicleModels._blur_mat()
 		Mats.set_inst(blur, &"blade_count", float(nb))
 		# (the disc in the blades' own paint)
 		Mats.set_inst(blur, &"blade_tint", bc)
+		Mats.set_inst(blur, &"blade_form", Vector4(c / r, phase, r * CONING, 0.0))
+		blur.extra_cull_margin = r * CONING
 		blur.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		blur.position = Vector3(0, 0.06, 0)
 		blur.visible = false
@@ -202,6 +257,7 @@ static func main(k: VehicleModels, p: Node3D, pos: Vector3, nb: int, r: float, c
 			blur.name = "Blur"
 	if main_v:
 		k.rotor = rp
+		k.rotor_blades = nb
 		k.blades = bl
 	else:
 		bl.name = "Blades"
@@ -232,7 +288,9 @@ static func tail(k: VehicleModels, p: Node3D, pos: Vector3, nb: int, r: float, c
 		# no per-object values, so no material copy in the browser's renderer)
 		if nb != 4:
 			Mats.set_inst(blur, &"blade_count", float(nb))
+			Mats.set_inst(blur, &"blade_form", Vector4(c / r, phase, 0.0, 0.0))
 	k.tail_rotor = pivot
+	k.tail_blades = nb
 	return pivot
 
 ## Rotor mast between the gearbox and the hub: the old shaft cylinder's centre,

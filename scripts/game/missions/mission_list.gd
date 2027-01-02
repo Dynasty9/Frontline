@@ -96,6 +96,12 @@ const LIST := [
 		"force": "Eagle Troop: nine M1A1 Abrams and twelve M3A2 Bradleys",
 		"area": "Open desert west of the Wadi al-Batin: a village on a track, and two low rises",
 		"brief": "The ground war is two days old and nobody knows where the Republican Guard's Tawakalna Division has dug in. You are the troop sent to find it. The sandstorm has grounded the air cavalry, but your thermal sights see twice as far through it as anything the Guard has. Silence the village, put the tanks in front, and go over the rise. Then don't stop: their reserve is asleep a little way beyond, and every minute you give it is a minute it will use."},
+	{"key": "mogadishu", "title": "Mogadishu", "op": "Operation Gothic Serpent", "side": 0, "seed": 93, "mood": "coast_day", "mins": 15,
+		"battle": "1993-10-03", "date": "3 October 1993", "place": "Mogadishu, Somalia", "dress": "mogadishu", "biome": "desert", "arena": 512, "horizon": 0.06,
+		"blurb": "Rope into the middle of a hostile city to seize two men, then fight to a helicopter that never made it home.",
+		"force": "Four Ranger chalks, two assault teams, a convoy of seven vehicles, and the Little Birds overhead",
+		"area": "The streets round the Olympic Hotel as they really lie: Hawlwadig Road, the alleys off Marehan Road, and National Street",
+		"brief": "Two of the warlord's lieutenants are meeting in a house a block up from the Olympic Hotel on Hawlwadig Road. The assault teams go in by the front door, the Rangers rope down on the four corners of the block and let nobody through, and the convoy drives everyone home. Half an hour, in daylight, three miles from base. But the whole quarter is armed, it can hear helicopters coming, and it knows where to look for them. Get the prisoners out. If anything goes wrong, nobody is left behind."},
 	{"key": "survey", "title": "Survey", "op": "Survey", "side": 0, "seed": 1, "mood": "day", "mins": 1, "hidden": true,
 		"blurb": "", "force": "", "area": "", "brief": ""},
 ]

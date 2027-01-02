@@ -194,6 +194,8 @@ func display_name() -> String:
 			return "Church tower"
 		StructureKind.CLOCKTOWER:
 			return "Clock tower"
+		StructureKind.BLOCK_HOUSE:
+			return "Building"
 		StructureKind.RADAR:
 			return "Radar mast"
 		StructureKind.ROOF_LADDER:
@@ -517,6 +519,8 @@ func _default_hp() -> float:
 			return 12000.0
 		StructureKind.CLOCKTOWER:
 			return 9000.0
+		StructureKind.BLOCK_HOUSE:
+			return 60.0 * size.x * size.y  # (a few tank shells make holes in it; it takes a bomb to bring one down)
 		StructureKind.WATER_TOWER:
 			return 2500.0
 		StructureKind.RADAR:
@@ -599,13 +603,22 @@ func _inside_any_part(wp: Vector3) -> bool:
 	return false
 
 
+## A wreck on its side, whose box loose brick isn't to rest on (PhysicsFx.hulk_down).
+func _holds_no_brick() -> bool:
+	return skind == StructureKind.WRECK and absf(tilt.y) > StructureParts.ON_ITS_SIDE and body.is_valid() and world != null and world.phys != null
+
+
 func _make_body() -> void:
 	if not body.is_valid():
 		body = StructureBody.make(self)
+		if _holds_no_brick():
+			world.phys.hulk_down(body)
 
 
 func _drop_body() -> void:
 	if body.is_valid():
+		if _holds_no_brick():
+			world.phys.hulk_gone(body)
 		StructureBody.free_body(body)
 		body = RID()
 
@@ -1162,8 +1175,10 @@ var _snow_cap: MeshInstance3D
 ## A roof is hidden while anyone is inside (so you can see your men), and
 ## comes back when they leave. While a man is up on it (a lookout gone up a
 ## roof ladder, Vantage) it stays, men inside or not: he stands on it. It
-## stays too while the player sees the field through someone's own eyes: he
-## stood in a room open to the sky.
+## stays through a mission's films too: nobody gives orders in one, and a
+## street of houses with their lids off looks like a doll's house. And it stays
+## while the player sees the field through someone's own eyes: he stood in a
+## room open to the sky.
 func _roof_view(dt: float) -> void:
 	_roof_t -= dt
 	if _roof_t > 0.0:
@@ -1172,7 +1187,8 @@ func _roof_view(dt: float) -> void:
 	var inside_v := false
 	var half := Vector2(size.x * 0.5 + 0.3, size.z * 0.5 + 0.3)
 	var eaves := position.y + size.y - 0.5
-	for s in world.soldiers_near(position, half.length()):
+	var filming := world.on_film()
+	for s in ([] as Array[Soldier]) if filming else world.soldiers_near(position, half.length()):
 		if not s.visible or s.life == Soldier.Life.HIDDEN or not Defs.point_in_obb(Vector2(s.position.x, s.position.z), Vector2(position.x, position.z), half, yaw):
 			continue
 		if s.position.y >= eaves:
@@ -1257,7 +1273,7 @@ func _lay_model() -> void:
 			for cz: float in [-0.5, 0.5]:
 				lo = minf(lo, (b * Vector3(cx * size.x, cy * size.y, cz * size.z)).y)
 	# (a crashed helicopter has dug herself into the ground a little)
-	model.transform = Transform3D(b, Vector3(0, -lo - (0.25 if _heli_wreck() else 0.0), 0))
+	model.transform = Transform3D(b, Vector3(0, -lo - (float(wreck_finish.get("dug", 0.25)) if _heli_wreck() else 0.0), 0))
 	_level_debris()
 
 
@@ -2724,6 +2740,8 @@ func _enemy_side() -> float:
 
 func _vis_height() -> float:
 	match skind:
+		StructureKind.BLOCK_HOUSE:
+			return size.y
 		StructureKind.STONE_FORD:
 			return 0.7
 		StructureKind.FACTORY:
@@ -2910,7 +2928,7 @@ func _mk(mesh: Mesh, kind: String, p: Vector3, rot := Vector3.ZERO, col: Variant
 ## their models that end up merged straight into the merged meshes (see
 ## Mats.Bake), with the surfaces _skin would have given them. The rest are made
 ## as nodes as ever: the door leaves (they swing), anything glassy or glowing.
-const BAKED := ["house_wall", "low_wall", "floor", "rubble", "crates", "roof", "depot", "medic_tent", "church"]
+const BAKED := ["house_wall", "low_wall", "floor", "rubble", "crates", "roof", "depot", "medic_tent", "church", "block_house"]
 var _bake: Mats.Bake = null
 
 
@@ -3163,10 +3181,12 @@ func _build_model() -> void:
 ## wall's masonry noted for its stains and crown.
 func _draw_parts(rng: RandomNumberGenerator, bags: Array) -> void:
 	for p: Variant in parts:
-		if skind in [StructureKind.WATCHTOWER, StructureKind.TREE, StructureKind.TRENCH, StructureKind.CAR, StructureKind.WRECK, StructureKind.LOW_WALL, StructureKind.ROOF, StructureKind.BRIDGE, StructureKind.DOCK, StructureKind.TOWN, StructureKind.CHURCH, StructureKind.CRATES, StructureKind.CLOCKTOWER, StructureKind.WATER_TOWER, StructureKind.RADAR, StructureKind.ROOF_LADDER] or skind in WorksModels.OWN_KINDS:
+		if skind in [StructureKind.WATCHTOWER, StructureKind.TREE, StructureKind.TRENCH, StructureKind.CAR, StructureKind.WRECK, StructureKind.LOW_WALL, StructureKind.ROOF, StructureKind.BRIDGE, StructureKind.DOCK, StructureKind.TOWN, StructureKind.CHURCH, StructureKind.CRATES, StructureKind.CLOCKTOWER, StructureKind.WATER_TOWER, StructureKind.RADAR, StructureKind.ROOF_LADDER, StructureKind.BLOCK_HOUSE] or skind in WorksModels.OWN_KINDS:
 			break
 		if skind == StructureKind.BUNKER and not log_built():
 			break  # (the pillbox draws its walls from its parts itself, as one pour)
+		if skind == StructureKind.TALL_WALL and PeriodDress.on != "":
+			break  # (a coast town's yard wall: BuildingCoastTown.yard_wall)
 		if skind == StructureKind.FOB and p.s.y > 2.0:
 			continue  # (the command post: HESCO, drawn below)
 		if p.color == C_SAND and p.s.y <= 1.3 and minf(p.s.x, p.s.z) <= 1.0:

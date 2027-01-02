@@ -49,7 +49,7 @@ static func walls(job: StructureModelJob) -> void:
 	if wear.randf() < 0.45:
 		BuildingWeathering.weeds(k, wall_len, gaps, wear)
 	var ivied := false
-	if house.variant == 0 and wear.randf() < (0.3 if material == "stone" else 0.12):
+	if house.variant == 0 and PeriodDress.on == "" and wear.randf() < (0.3 if material == "stone" else 0.12):
 		ivied = true
 		BuildingWeathering.ivy(k, wear.randf_range(-wall_len * 0.25, wall_len * 0.25), wear.randf_range(1.0, 1.8), RuinWalls.CUT - 0.1 if house._ruined else 2.8, wear)
 	# rain run off the sill, and the war: bullet strikes, the odd shell hit,
@@ -311,6 +311,8 @@ static func fixtures(house: Structure, k: BuildingKit, rng: RandomNumberGenerato
 	var room := wall_len * 0.5 - 0.6
 	var pick := fix.randf()
 	var at := fix.randf()
+	if PeriodDress.on != "":
+		return  # (no mains, no water, no post: nothing has worked here for years)
 	if house.variant == 0 and not ivied and room > 0.3:
 		if pick < 0.08:
 			var gas := fix.randf() < 0.4

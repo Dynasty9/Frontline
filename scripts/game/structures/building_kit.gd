@@ -273,15 +273,16 @@ func bar(a: Vector3, b: Vector3, w: float, d: float, kind: String, col: Variant 
 
 ## A ring (a handle, a fan guard, a dish's rim) in the xz plane: a torus a
 ## twelfth of the triangles of Res.torus's, for parts this small.
-static func ring(inner: float, outer: float) -> TorusMesh:
-	var key := "ring|%.3f|%.3f" % [inner, outer]
+## (`sides`: how round the ring itself is, 4 for a thin one or one far off.)
+static func ring(inner: float, outer: float, sides := 4) -> TorusMesh:
+	var key := "ring|%.3f|%.3f|%d" % [inner, outer, sides]
 	var m: TorusMesh = _plates.get(key)
 	if m == null:
 		m = TorusMesh.new()
 		m.inner_radius = inner
 		m.outer_radius = outer
 		m.rings = 12
-		m.ring_segments = 4
+		m.ring_segments = sides
 		_plates[key] = m
 	return m
 

@@ -31,12 +31,18 @@ var contact: CompositorEffect  # ContactShadowFx: contact shadows (Settings > Gr
 var _heat_t := 0.0
 
 
+## How much the lens makes of a bright light, by mood (1 otherwise). Over a city
+## with no lamps a minigun's flash, a hand across, threw a ball of glare that hid
+## the helicopter firing it.
+const LENS_BY_MOOD := {"coast_night": 0.03}
+
 ## How far the eye has gone over to its rods (night vision), by mood.
 const NIGHT_VISION := {"night": 0.8, "rain_night": 0.85, "dusk": 0.18, "rain_dusk": 0.3, "dawn": 0.12, "rain": 0.06}
 
 
 ## How strongly the sun streams through what stands against it, by mood.
-const SHAFTS_BY_MOOD := {"day": 0.55, "golden": 1.0, "dawn": 1.15, "dusk": 1.15, "hazy": 1.35, "overcast": 0.12, "rain": 0.0, "rain_dusk": 0.0, "rain_night": 0.0, "snow": 0.05, "sandstorm": 0.4, "sand_dusk": 0.7, "night": 0.3}
+const SHAFTS_BY_MOOD := {"day": 0.55, "golden": 1.0, "dawn": 1.15, "dusk": 1.15, "hazy": 1.35, "overcast": 0.12, "rain": 0.0, "rain_dusk": 0.0, "rain_night": 0.0, "snow": 0.05, "sandstorm": 0.4, "sand_dusk": 0.7, "night": 0.3,
+	"coast_day": 1.0, "coast_gold": 1.4, "coast_dusk": 1.3, "coast_night": 0.35, "coast_dawn": 1.4}
 
 
 ## The lens and eye passes as photo mode or the player's settings have them.
@@ -315,9 +321,10 @@ func _cine_tick(dt: float) -> void:
 	p[10] = sc.b
 	p[11] = shafts
 	# lens: ghosts and halo, streaks, dirt; what counts as bright (white is about 1)
-	p[12] = 0.9
-	p[13] = 0.3
-	p[14] = 1.2
+	var glare := atmo.by_mood(LENS_BY_MOOD, 1.0)
+	p[12] = 0.9 * glare
+	p[13] = (0.3 if not Mats.coral else 0.1) * glare  # (a whole night of gun flashes drew bars across the picture)
+	p[14] = 1.2 * glare
 	p[15] = 2.2
 	# local exposure and eye adaptation strengths; the scene's exposure; the frame time
 	p[16] = 1.0
@@ -325,7 +332,7 @@ func _cine_tick(dt: float) -> void:
 	p[18] = atmo.env.tonemap_exposure
 	p[19] = dt
 	# film: halation, night vision (the eye's), sharpening
-	p[20] = 1.0
+	p[20] = glare  # (a speck that bright bled out into a square)
 	p[21] = atmo.by_mood(NIGHT_VISION, 0.0)
 	p[22] = 0.4
 	if OS.has_environment("FL_DEBUG_CINE_VIEW"):

@@ -6,7 +6,7 @@ void vertex() {
 	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	float h = terrain_geology(deform_tex, (wpos.xz + __MAP_HALF__) / __MAP_SIZE__);
 	vec2 town_inside = min(wpos.xz - town.xy, town.zw - wpos.xz);
-	float unpaved = 1.0 - smoothstep(-0.5, 0.5, min(town_inside.x, town_inside.y)) * country;
+	float unpaved = 1.0 - max(smoothstep(-0.5, 0.5, min(town_inside.x, town_inside.y)) * min(country, 1.0), step(1.5, country));
 	float camber = 0.045 * (1.0 - smoothstep(0.0, 0.5, abs(UV.x - 0.5))) * unpaved;
 	VERTEX.y += h + camber; wpos.y += h + camber;
 }
@@ -19,6 +19,9 @@ void fragment() {
 		discard;
 	}
 	float x = UV.x;
+	// (country 2: an old tarmac road through a town of sand streets, wherever it
+	// runs, its edges broken off and the sand blown over it: MogadishuMap.scar)
+	float sanded = step(1.5, country);
 	vec2 town_inside = min(wpos.xz - town.xy, town.zw - wpos.xz);
 	float town_distance = min(town_inside.x, town_inside.y);
 	// Town kerbs keep their original width; loose shoulders belong outside them.
@@ -48,13 +51,22 @@ void fragment() {
 	}
 	// in town: patched asphalt between the curbs, a dashed centre line
 	vec2 inside = min(wpos.xz - town.xy, town.zw - wpos.xz);
-	float distance = min(inside.x, inside.y);
+	float distance = mix(min(inside.x, inside.y), 100.0, sanded);
 	// where the town's paving gives out, its edge has broken up: bays a metre
 	// or two deep where frost and wheels have taken it, chipped at the rim
 	float broken_edge = (texture(street_noise, wpos.xz * 0.06 + 0.4).r - 0.5) * 0.8 + (texture(street_noise, wpos.xz * 0.45).r - 0.5) * 1.6
 		+ (texture(street_noise, wpos.xz * 1.9 + 0.2).r - 0.5) * 0.4;
 	float edge_in = distance + 0.5 + broken_edge;
-	float paved = smoothstep(-0.06, 0.06, edge_in) * country * step(1.0, town.z - town.x) * step(0.0, x) * step(x, 1.0);
+	float paved = smoothstep(-0.06, 0.06, edge_in) * min(country, 1.0) * max(step(1.0, town.z - town.x), sanded) * step(0.0, x) * step(x, 1.0);
+	float drift = 0.0;
+	if (sanded > 0.5) {
+		float in_from_edge = min(x, 1.0 - x) * UV2.y;
+		float rim = in_from_edge - 0.55 + broken_edge * 0.75;
+		// sand lies in long tongues down the road, thickest toward its sides
+		float blown = texture(street_noise, vec2(UV.y * 0.018, x * 0.35) + 0.17).r * 0.6 + texture(street_noise, wpos.xz * 0.11 + 0.7).r * 0.4;
+		drift = clamp(smoothstep(0.38, 0.52, blown + 0.22 * (1.0 - smoothstep(0.3, 2.2, in_from_edge)) + (n3 - 0.5) * 0.3), 0.0, 1.0);
+		paved *= smoothstep(-0.05, 0.07, rim) * (1.0 - drift * 0.82);
+	}
 	float pud2 = 0.0;
 	if (paved <= 0.001) {
 		discard;
@@ -97,7 +109,7 @@ void fragment() {
 		// in some stretches and swept clean in others. (Each leaf is a few
 		// centimetres: they fade to their average once smaller than a pixel.)
 		float leaf_px = clamp(0.05 / max(fwidth(wpos.x) + fwidth(wpos.z), 0.0001), 0.0, 1.0);
-		float drift_bank = smoothstep(0.42, 0.66, texture(street_noise, vec2(along * 0.05, x * 0.5) + 0.9).r);
+		float drift_bank = (1.0 - sanded) * smoothstep(0.42, 0.66, texture(street_noise, vec2(along * 0.05, x * 0.5) + 0.9).r);
 		float leaf_bed = (1.0 - smoothstep(0.08, 0.45 + 0.25 * drift_bank, kerb)) * drift_bank;
 		float leaf_shape = texture(street_noise, wpos.xz * 1.6 + 0.47).r;
 		float leaves = leaf_bed * mix(0.3, smoothstep(0.55, 0.62, leaf_shape + leaf_bed * 0.08), leaf_px);
@@ -106,6 +118,7 @@ void fragment() {
 		// a drain grate in the gutter every 32 m, the sides taking turns
 		float stretch = floor(along / 32.0);
 		float from_grate = abs(along - stretch * 32.0 - 16.0);
+		from_grate += sanded * 100.0;  // (nor drains, nor covers, nor paint since the war)
 		float side = mod(stretch, 2.0) < 0.5 ? xm : wide - xm;
 		float grate = (1.0 - smoothstep(0.3 - ga, 0.3 + ga, from_grate)) * smoothstep(0.06 - aa, 0.06 + aa, side) * (1.0 - smoothstep(0.52 - aa, 0.52 + aa, side));
 		float grate_inner = (1.0 - smoothstep(0.25 - ga, 0.25 + ga, from_grate)) * smoothstep(0.1 - aa, 0.1 + aa, side) * (1.0 - smoothstep(0.48 - aa, 0.48 + aa, side));
@@ -115,7 +128,7 @@ void fragment() {
 		// a manhole cover down the middle of a lane every 46 m
 		float run = floor((along + 9.0) / 46.0);
 		vec2 to_cover = vec2(xm - park - (mod(run, 2.0) < 0.5 ? 1.45 : 4.35), along - run * 46.0 - 14.0);
-		float r = length(to_cover);
+		float r = length(to_cover) + sanded * 100.0;
 		float ra = max(fwidth(r), 0.002);
 		float cover = 1.0 - smoothstep(0.34 - ra, 0.34 + ra, r);
 		float ring = cover * smoothstep(0.30 - ra, 0.30 + ra, r);
@@ -132,7 +145,9 @@ void fragment() {
 		float dash_y = fract(along / 7.0);
 		float dash = dash_x * smoothstep(0.0, ga / 7.0 + 0.002, dash_y) * (1.0 - smoothstep(0.5 - ga / 7.0 - 0.002, 0.5, dash_y));
 		float paint_wear = smoothstep(0.55, 0.85, texture(street_noise, wpos.xz * 0.9 + 0.6).r * 0.7 + n3 * 0.45);
-		dash *= (1.0 - paint_wear * 0.85) * smoothstep(0.6, 0.95, paved) * (1.0 - metal_part);
+		dash *= (1.0 - sanded * 0.92) * (1.0 - paint_wear * 0.85) * smoothstep(0.6, 0.95, paved) * (1.0 - metal_part);
+		// (years of sun and dust have it grey, and warm where the sand is ground in)
+		asph = mix(asph, vec3(0.19, 0.165, 0.13) * (0.75 + 0.5 * n), sanded * (0.35 + 0.4 * drift));
 		asph = mix(asph, vec3(0.74, 0.73, 0.68) * (0.8 + 0.25 * n3), dash);
 		// rain lies in the wheel ruts and the gutters first
 		// (the wheel paths and gutters only nudge the shared field, so puddles carry

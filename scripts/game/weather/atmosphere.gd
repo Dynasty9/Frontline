@@ -49,6 +49,23 @@ const MOODS := {
 	# the field soon brighter than the day
 	"sand_dusk": {"elev": 9.0, "azim": -52.0, "sun": Color(1.0, 0.63, 0.38), "energy": 1.8, "zenith": Color(0.17, 0.175, 0.225),
 		"horizon": Color(0.42, 0.31, 0.235), "fog": Color(0.29, 0.225, 0.185), "fog_d": 0.0052, "ambient": 0.6, "soft": 3.5, "clouds": 0.0, "exposure": 1.35},
+	# a coast on the equator in the dry season, the middle of the afternoon: a
+	# hard white-gold sun half way down the west, a sky bleached by salt haze and
+	# the dust of a city with no paved streets left, and the far end of every
+	# street gone pale in it
+	"coast_day": {"elev": 38.0, "azim": -58.0, "sun": Color(1.0, 0.95, 0.85), "energy": 3.5, "zenith": Color(0.17, 0.38, 0.68),
+		"horizon": Color(0.7, 0.77, 0.81), "fog": Color(0.62, 0.66, 0.67), "fog_d": 0.0042, "ambient": 0.36, "soft": 0.7, "clouds": 0.0, "exposure": 0.94},
+	# the last hour of it: the sun low down the streets through the smoke of the day
+	"coast_gold": {"elev": 17.0, "azim": -72.0, "sun": Color(1.0, 0.72, 0.43), "energy": 3.3, "zenith": Color(0.27, 0.32, 0.42),
+		"horizon": Color(0.86, 0.64, 0.42), "fog": Color(0.68, 0.51, 0.35), "fog_d": 0.0052, "ambient": 0.38, "soft": 1.0, "clouds": 0.0, "exposure": 1.0},
+	"coast_dusk": {"elev": 5.0, "azim": -86.0, "sun": Color(1.0, 0.5, 0.26), "energy": 2.0, "zenith": Color(0.09, 0.14, 0.24),
+		"horizon": Color(0.62, 0.36, 0.22), "fog": Color(0.24, 0.21, 0.22), "fog_d": 0.004, "ambient": 0.4, "soft": 1.6, "clouds": 0.0, "exposure": 1.3},
+	# a city with no electricity: a green-blue half light on the roofs, black in
+	# the streets, and all the rest of it what's on fire, tracer and flares
+	"coast_night": {"elev": 28.0, "azim": 150.0, "sun": Color(0.5, 0.78, 0.86), "energy": 0.3, "zenith": Color(0.004, 0.009, 0.014),
+		"horizon": Color(0.022, 0.04, 0.046), "fog": Color(0.024, 0.04, 0.045), "fog_d": 0.0034, "ambient": 0.1, "soft": 0.6, "clouds": 0.0, "exposure": 1.45},
+	"coast_dawn": {"elev": 9.0, "azim": 82.0, "sun": Color(1.0, 0.74, 0.5), "energy": 2.9, "zenith": Color(0.2, 0.32, 0.5),
+		"horizon": Color(0.84, 0.7, 0.56), "fog": Color(0.56, 0.53, 0.49), "fog_d": 0.0056, "ambient": 0.4, "soft": 1.0, "clouds": 0.0, "exposure": 1.05},
 }
 
 # Atmospheric haze is scenery, not concealment. Keep its optical depth low at
@@ -67,13 +84,14 @@ const HAZE_SPAN := 2500.0
 ## How far past the camera's focus the ground stays clear (m), by mood
 ## (otherwise CLEAR_REACH_ELSE): in rain, snow and haze the weather itself
 ## is in the air close by.
-const CLEAR_REACH := {"rain": 40.0, "rain_dusk": 40.0, "rain_night": 40.0, "snow": 80.0, "hazy": 120.0, "sandstorm": 45.0, "sand_dusk": 45.0}
+const CLEAR_REACH := {"rain": 40.0, "rain_dusk": 40.0, "rain_night": 40.0, "snow": 80.0, "hazy": 120.0, "sandstorm": 45.0, "sand_dusk": 45.0,
+	"coast_day": 70.0, "coast_gold": 60.0, "coast_dusk": 60.0, "coast_night": 60.0, "coast_dawn": 50.0}
 const CLEAR_REACH_ELSE := 300.0
 ## Moods whose air really does hide what's beyond the battlefield in view: how
 ## far past the clear reach the fog closes in (m), and how much of what's there
 ## it hides then. (Looks only, like the rest: who sees whom is Vision's.)
-const MURK_SPAN := {"sandstorm": 480.0, "sand_dusk": 480.0}
-const MURK := {"sandstorm": 0.99, "sand_dusk": 0.99}
+const MURK_SPAN := {"sandstorm": 480.0, "sand_dusk": 480.0, "coast_day": 900.0, "coast_gold": 800.0, "coast_dusk": 800.0, "coast_night": 700.0, "coast_dawn": 700.0}
+const MURK := {"sandstorm": 0.99, "sand_dusk": 0.99, "coast_day": 0.82, "coast_gold": 0.86, "coast_dusk": 0.88, "coast_night": 0.92, "coast_dawn": 0.9}
 const VOLUME_STRENGTH := 0.15
 const HAZE_DISTANCE := 32.0
 ## How often a random battle's weather is snow (see pick_mood).
@@ -91,7 +109,7 @@ static func is_rain(m: String) -> bool:
 
 ## Whether the mood is a night's, dry or wet.
 static func is_night(m: String) -> bool:
-	return m == "night" or m == "rain_night"
+	return m in ["night", "rain_night", "coast_night"]
 
 var world: World
 var mood := "golden"
@@ -1211,7 +1229,7 @@ func _flares_tick() -> void:
 ## sky draws no disc there and the sunlight's mirror highlight goes too: a wet
 ## windscreen or a chrome bumper used to catch the disc as a white-hot spot that
 ## flared the lens across the frame. (The sunlight itself still lights.)
-const SUN_DISC := {"overcast": 0.0, "rain": 0.0, "rain_dusk": 0.0, "rain_night": 0.0, "snow": 0.0, "hazy": 0.5, "sandstorm": 0.3, "sand_dusk": 0.25}
+const SUN_DISC := {"overcast": 0.0, "rain": 0.0, "rain_dusk": 0.0, "rain_night": 0.0, "snow": 0.0, "hazy": 0.5, "sandstorm": 0.3, "sand_dusk": 0.25, "coast_day": 0.8, "coast_gold": 0.7}
 ## How much of the glow round the sun (or the moon) shows in the sky. Under
 ## the rain's lid by night none: the moon is lost behind it, and the cloud is
 ## one even dark grey-blue all round, not bright on the moon's side and black
@@ -1226,13 +1244,17 @@ const SUN_GLOW := {"rain_night": 0.0, "rain_dusk": 0.5, "sandstorm": 0.4, "sand_
 const DISC_SPECULAR := 0.0
 ## (Rain after dark lights them as the dry dusk and night do, a little sooner
 ## at dusk: the cloud has taken the last of the daylight.)
-const LAMPLIGHT := {"night": 1.0, "rain_night": 1.0, "dusk": 0.55, "rain_dusk": 0.65, "dawn": 0.35, "rain": 0.18, "overcast": 0.12, "snow": 0.15, "sandstorm": 0.1, "sand_dusk": 0.5}
+const LAMPLIGHT := {"night": 1.0, "rain_night": 1.0, "dusk": 0.55, "rain_dusk": 0.65, "dawn": 0.35, "rain": 0.18, "overcast": 0.12, "snow": 0.15, "sandstorm": 0.1, "sand_dusk": 0.5,
+	"coast_night": 0.4, "coast_dusk": 0.3, "coast_dawn": 0.1}  # (no mains: a paraffin lamp here and there)
 ## The painted sky's cloud, the volumetric haze's density, the colour
 ## grading's saturation and the stars, by mood (what
 ## isn't listed takes the default given where it's used).
-const CLOUDINESS := {"overcast": 1.0, "rain": 1.0, "rain_dusk": 1.0, "rain_night": 1.0, "snow": 1.0, "sandstorm": 1.0, "sand_dusk": 1.0, "day": 0.3}
-const VOLUME_FOG := {"hazy": 0.003, "snow": 0.0022, "sandstorm": 0.004, "sand_dusk": 0.004}
-const SATURATION := {"golden": 1.05, "dusk": 1.1, "dawn": 1.05, "rain_dusk": 0.9, "rain_night": 0.92, "sandstorm": 0.88, "sand_dusk": 0.88}
+const CLOUDINESS := {"overcast": 1.0, "rain": 1.0, "rain_dusk": 1.0, "rain_night": 1.0, "snow": 1.0, "sandstorm": 1.0, "sand_dusk": 1.0, "day": 0.3,
+	"coast_day": 0.1, "coast_gold": 0.1, "coast_dusk": 0.1, "coast_night": 0.05, "coast_dawn": 0.1}
+const VOLUME_FOG := {"hazy": 0.003, "snow": 0.0022, "sandstorm": 0.004, "sand_dusk": 0.004,
+	"coast_day": 0.0022, "coast_gold": 0.003, "coast_dusk": 0.003, "coast_night": 0.0025, "coast_dawn": 0.0032}
+const SATURATION := {"golden": 1.05, "dusk": 1.1, "dawn": 1.05, "rain_dusk": 0.9, "rain_night": 0.92, "sandstorm": 0.88, "sand_dusk": 0.88,
+	"coast_day": 0.9, "coast_gold": 0.95, "coast_dusk": 0.95, "coast_night": 0.85, "coast_dawn": 0.92}
 ## How far the painted sky's horizon away from the sun cools into the earth's
 ## shadow: the warm glow all round used to light dusk's shade the same brown
 ## as its sunlight, and the whole field went one muddy colour.
@@ -1515,7 +1537,8 @@ func _debug_gpu() -> void:
 
 
 ## A mission's own light (its info's "light": [the mood it turns to, the
-## world times it starts and ends turning]): the afternoon going while the
+## world times it starts and ends turning, and the mood it turns from if that
+## isn't the one the battle began in]): the afternoon going while the
 ## battle is fought, however long Time passes would have taken over it. Every
 ## player's game works it out from the same three figures. True if it has the
 ## light.
@@ -1529,7 +1552,7 @@ func _story_light() -> bool:
 		return true
 	_clock_on = true
 	_clock_step = step
-	_apply_light(TimeOfDay.between(_clock_start, String(fall[0]), step / STORY_STEPS))
+	_apply_light(TimeOfDay.between(String(fall[3]) if fall.size() > 3 else _clock_start, String(fall[0]), step / STORY_STEPS))
 	if _sand:
 		_sand.shade(_d.fog)
 	return true
@@ -1824,6 +1847,13 @@ const TONES := {
 	"sandstorm": [Vector3(0.98, 1.0, 1.02), Vector3(1.05, 1.0, 0.92)],
 	"sand_dusk": [Vector3(0.94, 0.97, 1.04), Vector3(1.08, 1.0, 0.86)],
 	"night": [Vector3(0.94, 0.99, 1.1), Vector3(0.98, 1.0, 1.03)],
+	# (bleach bypass, as the films of this war were printed: green in the
+	# shade, straw in the light, a teal night with the fires left orange)
+	"coast_day": [Vector3(0.95, 1.0, 1.04), Vector3(1.025, 1.0, 0.96)],
+	"coast_gold": [Vector3(0.93, 1.0, 1.04), Vector3(1.1, 0.99, 0.82)],
+	"coast_dusk": [Vector3(0.88, 0.99, 1.12), Vector3(1.12, 0.98, 0.8)],
+	"coast_night": [Vector3(0.86, 1.02, 1.08), Vector3(1.04, 1.0, 0.94)],
+	"coast_dawn": [Vector3(0.92, 1.0, 1.08), Vector3(1.05, 1.0, 0.92)],
 	# (wet dark: cold shade, and the sodium lamps' warmth left to the lamps)
 	"rain_dusk": [Vector3(0.96, 0.99, 1.07), Vector3(1.02, 1.0, 0.97)],
 	"rain_night": [Vector3(0.94, 0.99, 1.1), Vector3(0.99, 1.0, 1.02)],
@@ -1998,7 +2028,7 @@ static func rain_fx_for(fall: float, effects: int, vertex_lit: bool, clock: floa
 ## this with, put it near 0.3 to 0.4: grass and walls that should read as
 ## mid-tones sat in the shadows. Night keeps its own (it is meant to be
 ## dark), and snow, which is bright already, opens up less.
-const EXPOSURE_LIFT := {"night": 1.0, "rain_night": 1.0, "snow": 1.05, "dusk": 1.2, "rain_dusk": 1.1, "sandstorm": 1.1, "sand_dusk": 1.15}
+const EXPOSURE_LIFT := {"night": 1.0, "coast_night": 1.0, "rain_night": 1.0, "snow": 1.05, "dusk": 1.2, "rain_dusk": 1.1, "sandstorm": 1.1, "sand_dusk": 1.15}
 const EXPOSURE_LIFT_ELSE := 1.25  # (the rest)
 
 
@@ -2294,8 +2324,13 @@ func _view_process(_dt: float) -> void:
 	var film := world.get_node_or_null(^"MissionScene") as MissionScene
 	var soft: bool = Settings.get_v("dof") and not FogView.in_person(world) and not (film != null and film.playing)
 	cam_attr.dof_blur_far_enabled = soft
-	cam_attr.dof_blur_near_enabled = soft
+	# (a mission's film is shot close to what it's about, which must be sharp)
+	cam_attr.dof_blur_near_enabled = soft and not world.on_film()
 	if not soft:
+		return
+	if world.on_film():
+		cam_attr.dof_blur_far_distance = FILM_SHARP
+		cam_attr.dof_blur_far_transition = FILM_SHARP * 2.5
 		return
 	# a gentle depth of field about the camera's target: the far blur begins
 	# well behind it and comes in slowly, so the middle distance stays sharp
@@ -2310,6 +2345,8 @@ func _view_process(_dt: float) -> void:
 
 # --- cinematic lighting -------------------------------------------------------
 
+## In a mission's film everything as near as this is sharp (m).
+const FILM_SHARP := 170.0
 ## The sun's shadow reach for each Shadow quality (as apply_settings sets it).
 const SHADOW_REACH := [0.0, 140.0, 800.0, 1200.0]
 ## How much of the last frame's air each frame keeps (the engine's own share).
@@ -2597,7 +2634,7 @@ const RAIN_VEIL_INSIDE := {"rain_dusk": 1.0, "rain_night": 1.0}
 const RAIN_VEIL_GLOW := {"rain_dusk": 1.0, "rain_night": 1.0}
 ## How much the fog lies over the sky too, by mood (otherwise 0.35, and the
 ## volume's 0.15).
-const FOG_SKY := {"rain_dusk": 1.0, "rain_night": 1.0, "sandstorm": 0.75, "sand_dusk": 0.75}
+const FOG_SKY := {"rain_dusk": 1.0, "rain_night": 1.0, "sandstorm": 0.75, "sand_dusk": 0.75, "coast_day": 0.15, "coast_gold": 0.5, "coast_dusk": 0.5, "coast_night": 0.6, "coast_dawn": 0.5}
 ## How much the fog brightens looking toward the sun (otherwise FOG_SCATTER_K).
 ## The engine does it for every directional light, the cool rim light as well,
 ## so under the rain's lid by night, with neither sun nor moon to see, it

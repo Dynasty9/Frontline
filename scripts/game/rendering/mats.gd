@@ -279,8 +279,15 @@ static func man_key(team: int) -> Vector3:
 	return Vector3(c.r, c.g, c.b)
 
 
+## Whether this battle's walls are the coast's: plaster over pale coral block,
+## not over red brick ("coral_plaster" wherever "plaster" is asked for).
+static var coral := false
+
+
 ## kind: a preset name (see MaterialPresets.of). Returns a shared material.
 static func get_mat(kind: String) -> ShaderMaterial:
+	if coral and kind == "plaster":
+		kind = "coral_plaster"
 	var key := kind + "#man%d" % for_team if for_man else kind
 	if _cache.has(key):
 		return _cache[key]

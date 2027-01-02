@@ -29,6 +29,7 @@ const MISSIONS = [
   { key: "ambush", side: 1, cap: 600 }, // (180 s)
   { key: "kingpin", side: 0, cap: 600 }, // (180 s)
   { key: "easting", side: 0, cap: 1200 }, // (420 s)
+  { key: "mogadishu", side: 0, cap: 1500 }, // (580 s)
 ];
 
 const skip = !LONG && "set FL_TEST_LONG=1 to play them (a few minutes each)";

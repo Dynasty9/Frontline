@@ -99,3 +99,7 @@ func test_the_key_is_in_every_mans_shader() -> void:
 	for src: String in [LightProbes.SKIN_SHADER, LightProbes.FLAT_SHADER, Camo.SWAT_SHADER]:
 		check("man_key" in Mats.man_shader(src), "a man's own shader lacks the key")
 	check("man_key" in Mats.shader().code, "the surface shader lacks the key")
+
+func test_a_film_leaves_the_sides_marks_off() -> void:
+	check(ProjectSettings.has_setting("shader_globals/unit_marks"), "unit_marks is a registered shader global")
+	check("* unit_marks" in Mats.shader().code, "the lift and the key go with it")

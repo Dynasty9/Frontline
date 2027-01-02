@@ -360,7 +360,7 @@ func _shader_mat(code: String) -> ShaderMaterial:
 ## are far darker than the light the ground gets, hence more of both.)
 const SMOKE_SUN := {"night": 1.2, "rain_night": 1.2}
 const SMOKE_SKY := {"night": 1.8, "rain_night": 1.8}
-const FIRE_LIGHT := {"night": 2.6, "rain_night": 2.6, "dusk": 1.5, "rain_dusk": 1.8, "dawn": 1.5, "rain": 1.5, "overcast": 1.5, "snow": 1.5, "sandstorm": 0.45, "sand_dusk": 0.45}
+const FIRE_LIGHT := {"night": 2.6, "coast_night": 3.0, "coast_dusk": 1.8, "coast_dawn": 1.4, "rain_night": 2.6, "dusk": 1.5, "rain_dusk": 1.8, "dawn": 1.5, "rain": 1.5, "overcast": 1.5, "snow": 1.5, "sandstorm": 0.45, "sand_dusk": 0.45}
 ## (in blown sand everything pale takes the air's colour: left as grey as
 ## elsewhere, a hit tank's smoke looked blue and pasted on)
 const SMOKE_GREY := {"sandstorm": 0.25, "sand_dusk": 0.4}
@@ -390,6 +390,9 @@ func apply_lighting() -> void:
 		Mats.set_shared(material, &"amb_col", amb)
 		Mats.set_shared(material, &"amb_energy", float(mood.ambient) * at.by_mood(SMOKE_SKY, 1.1))
 
+	if SmokeColumn.wanted():
+		# (under the pale haze of a coast, browned for a blue sky it came out olive)
+		Mats.set_shared(SmokeColumn.material(), &"browned", 0.0 if Mats.coral else 1.0)
 	fragment_light = sc * at.sun.light_energy * 0.45 + amb * float(mood.ambient) * 0.7
 	fire_light = at.by_mood(FIRE_LIGHT, 0.8)
 	if blasts:

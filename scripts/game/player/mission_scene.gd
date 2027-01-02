@@ -18,6 +18,7 @@ extends CanvasLayer
 
 const BAR := 0.115  # each black bar's share of the screen's height
 const BAR_IN := 0.45  # seconds they take to close in
+const SETTLE := 0.4  # (s) the dark a film opens on: men who were far off a moment ago are dressed close up in it
 const CUT := 0.3  # the dark between the last shot and the player's own view
 const EYE := 0.55  # the lens never comes nearer the ground than this (m)
 const SWAY := 0.0045  # how far a hand-held camera wanders (rad)
@@ -94,7 +95,8 @@ func _spot() -> void:
 	_age = _t
 	_long = secs
 	_at = _shots[0].get("at", world.cam.focus_pos)
-	_saved = PilotView.take_camera(world)
+	if not playing:  # (one film cutting into another: the view to go back to is the player's, not the last film's)
+		_saved = PilotView.take_camera(world)
 	playing = true
 	if world.fog:
 		world.fog.set_filmed(true)
@@ -120,8 +122,10 @@ func _process(scaled: float) -> void:
 				_cut()
 		if playing:
 			_place(dt)
+	if _blind == 1:
+		_hurry_men(false)
 	_blind = maxi(_blind - 1, 0)
-	_cover.visible = _blind > 0
+	_cover.visible = _blind > 0 or (playing and _i == 0 and _age < SETTLE)
 	_art.visible = playing or _dark > 0.0 or _seated()
 	if _art.visible:
 		_art.queue_redraw()
@@ -136,6 +140,7 @@ func _process(scaled: float) -> void:
 func _cut() -> void:
 	_blind = 2
 	_cover.visible = true
+	_hurry_men(true)
 	if _ride != null:
 		_ride.queue_free()
 		_ride = null
@@ -147,6 +152,14 @@ func _cut() -> void:
 		world.atmo.cut()
 	if world.fx and world.fx.vfx:
 		world.fx.vfx.fire_views.catch_up()
+
+
+## While the picture is dark between two shots, the men standing where the next
+## one looks are made in full, however long the frame: made a step at a time as
+## in play, those nearest the lens stood as plain grey figures until theirs came.
+func _hurry_men(on: bool) -> void:
+	if world.soldier_view != null:
+		world.soldier_view.hurry = on
 
 
 func _seated() -> bool:
@@ -171,7 +184,7 @@ func _place(dt: float) -> void:
 	var look := Basis.from_euler(Vector3(deg_to_rad(pose[3]) + _sway.get_noise_2d(_age * 2.0, 0.0) * SWAY * 2.0, pose[4] + _sway.get_noise_2d(0.0, _age * 2.0) * SWAY * 2.0,
 		_sway.get_noise_2d(_age * 2.0, 50.0) * SWAY))
 	var to := Vector3(_at.x + pose[0], 0.0, _at.z + pose[1])
-	to.y = world.ground_y(to) + float(shot.get("up", 1.6))
+	to.y = (_at.y if shot.get("air", false) else world.ground_y(to)) + float(shot.get("up", 1.6))  # ("air": measured from the aircraft it's on)
 	var from := to + look.z * pose[2]
 	from.y = maxf(from.y, world.ground_y(from) + EYE)
 	_film(Transform3D(look, from), float(shot.get("fov", 42.0)), to)
@@ -233,8 +246,8 @@ func _draw_art() -> void:
 	_art.draw_rect(Rect2(0, sz.y - bar, sz.x, bar), Color.BLACK)
 	# (up out of the dark at the start of it: slowly at the opening, a blink in mid-battle)
 	var up := 1.2 if not _title.is_empty() else CUT
-	if _age < up:
-		_art.draw_rect(Rect2(Vector2.ZERO, sz), Color(0, 0, 0, 1.0 - _age / up))
+	if _age < SETTLE + up:
+		_art.draw_rect(Rect2(Vector2.ZERO, sz), Color(0, 0, 0, clampf(1.0 - (_age - SETTLE) / up, 0.0, 1.0)))
 	_draw_title(sz)
 	_draw_net(sz, sz.y * (1.0 - BAR) - 78.0)
 	var hint := "SPACE  SKIP"

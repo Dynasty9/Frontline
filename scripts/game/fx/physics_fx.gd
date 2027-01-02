@@ -297,6 +297,24 @@ func _chunk(p: Vector3, size: Vector3, col: Color, v: Vector3, life: float, ston
 	_thrown.append([p, size, col, v, life, stone_variant])
 
 
+## Wrecks lying on their side (StructureParts.ON_ITS_SIDE). What stops a round
+## there is a plain box, and brick that came to rest on its corners hung in the
+## air beside the hull: loose pieces fall through to the ground instead.
+var _hulks: Array[RID] = []
+
+
+func hulk_down(body: RID) -> void:
+	_hulks.append(body)
+	for c: Array in _chunks:
+		var b: RigidBody3D = c[0]
+		PhysicsServer3D.body_add_collision_exception(b.get_rid(), body)
+		b.freeze = false  # (any already lying on it falls the rest of the way)
+
+
+func hulk_gone(body: RID) -> void:
+	_hulks.erase(body)
+
+
 ## Gives the pieces thrown since the last time their bodies, the oldest lying
 ## about making way for them.
 func _launch_thrown() -> void:
@@ -325,6 +343,8 @@ func _launch(p: Vector3, size: Vector3, col: Color, v: Vector3, life: float, sto
 	b.add_child(cs)
 	add_child(b)
 	b.global_transform = Transform3D(Basis.from_euler(Vector3(randf() * TAU, randf() * TAU, randf() * TAU)), p)
+	for hulk: RID in _hulks:
+		PhysicsServer3D.body_add_collision_exception(b.get_rid(), hulk)
 	b.linear_velocity = v
 	b.angular_velocity = Vector3(randf_range(-12, 12), randf_range(-12, 12), randf_range(-12, 12))
 	# The drawn piece follows the body and shrinks at the end: a stone keeps its

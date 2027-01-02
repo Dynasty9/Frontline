@@ -14,6 +14,8 @@ uniform vec3 sun_col : source_color = vec3(1.0, 0.95, 0.85);
 uniform float sun_energy = 1.5;
 uniform vec3 amb_col : source_color = vec3(0.5, 0.55, 0.62);
 uniform float amb_energy = 0.6;
+uniform float filmed = 0.0; // 1 while a film has the picture
+uniform float browned = 1.0; // how brown the sky shows through it thin: less under a pale sky
 uniform vec3 wind = vec3(0.92, 0.0, 0.38);
 // The way it goes: x how high it stands, y how broad it leaves the fire, z how
 // much it broadens for each metre up, w how far the wind has it over at its top
@@ -57,8 +59,11 @@ vec3 outward(vec3 p) {
 	return vec3(p.x * a.x - p.z * a.y, p.y, p.x * a.y + p.z * a.x);
 }
 
+// (narrower at its foot out of a window, and in a mission's films, which look
+// at it from close by)
 float girth(float h) {
-	return form.y * mix(reach.w > 0.0 ? 0.5 : 0.75, 1.0, smoothstep(0.0, form.y * 1.5, h)) + form.z * h;
+	float foot = mix(reach.w > 0.0 ? 0.5 : 0.75, 0.5, filmed);
+	return form.y * mix(foot, 1.0, smoothstep(0.0, form.y * mix(1.5, 2.0, filmed), h)) + form.z * h;
 }
 
 // where its middle is at a height: bent over by the wind, and snaking a little
@@ -121,6 +126,13 @@ void vertex() {
 	float pixels = girth(top * 0.4) * abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y * 0.5 / max(away, 1.0);
 	v_soft = min(25.0 / pixels, 0.6);
 	v_steps = vec2(mix(0.6, 0.44, smoothstep(20.0, 90.0, pixels)), mix(24.0, 34.0, smoothstep(20.0, 90.0, pixels)));
+	// (filling the picture, each step showed as a contour line across the smoke)
+	v_steps = mix(v_steps, vec2(0.25, 60.0), smoothstep(140.0, 420.0, pixels));
+	// (and a whole step through black smoke takes most of what is behind it, so a
+	// wisp at its edge was all there or not at all, by whether a step fell in it.
+	// A film looks at it long enough to see the torn outlines that made, and has
+	// the time to look closer than play does.)
+	v_steps = mix(v_steps, vec2(0.1, 200.0), filmed * smoothstep(50.0, 110.0, pixels));
 	v_near = smoothstep(150.0, 90.0, away);
 	v_lamp = vec4(0.0, 0.0, 0.0, 1.0);
 	v_lamp_col = vec3(0.0);
@@ -162,9 +174,9 @@ void fragment() {
 	// (thin smoke with the sun behind it glows; it throws light on ahead)
 	float glare = 0.85 + 1.6 * pow(ahead, 6.0);
 	bool started = false;
-	float outside = 0.0; // how far outside it the last place looked at was
 	float short = 0.0; // and how far on from there this one is
 	float before = 0.0; // how thick it was a step nearer the eye
+	float went = 0.0; // and how long that step was
 	for (int i = 0; i < count && t < until; i++) {
 		vec3 p = eye + ray * t;
 		float h = max(p.y, 0.0);
@@ -174,7 +186,6 @@ void fragment() {
 		if (gap > 0.0) {
 			// outside it: straight on to where it could begin
 			short = max(gap * 0.75, r * 0.15);
-			outside = gap;
 			t += short;
 			continue;
 		}
@@ -187,7 +198,22 @@ void fragment() {
 			started = true;
 			// (back to where the line came in: started from wherever the last leap
 			// landed, the leaps showed as rings across the smoke)
-			t += stride * turn - short * -gap / max(outside - gap, 1e-4);
+			// (and found closely, by halves: a guess from the two ends of the leap was
+			// out by more where the leap was long, and the smoke showed a hard edge
+			// wherever one line took a leap more than its neighbour)
+			float out_at = t - short;
+			float in_at = t;
+			for (int s = 0; s < 5 && short > 0.0; s++) {
+				float half_way = (out_at + in_at) * 0.5;
+				vec3 q = eye + ray * half_way;
+				float up = max(q.y, 0.0);
+				if (length(q.xz - middle(up)) > girth(up) * 1.35) {
+					out_at = half_way;
+				} else {
+					in_at = half_way;
+				}
+			}
+			t = in_at + stride * turn;
 			p = eye + ray * t;
 			h = max(p.y, 0.0);
 			r = girth(h);
@@ -217,13 +243,18 @@ void fragment() {
 		}
 		// (what is still flame isn't smoke yet, and nothing of it reaches the end
 		// of what is searched, which would cut it off)
-		float d = smoothstep(0.0, edge, body) * smoothstep(1.82, 1.1, far2) * smoothstep(form.y * 0.1, form.y * 1.3 + 0.4, h);
+		// (it comes off the middle of its fire first, and raggedly: beginning at one
+		// height all across, it hung over the fire with a flat underside, which
+		// shows in a film's close shots)
+		float risen = h - form.y * (0.35 * far2 * (1.0 - smoothstep(0.0, form.y * 4.0, h)) + 0.35 * billows(q, k));
+		float begun = mix(smoothstep(form.y * 0.1, form.y * 1.3 + 0.4, h), smoothstep(0.0, form.y * 0.7 + 0.2, risen), filmed);
+		float d = smoothstep(0.0, edge, body) * smoothstep(1.82, 1.1, far2) * begun;
 		if (d > 0.01) {
 			// (the same soot in more and more air)
 			float thick = young.a * mix(1.0, old.a, sqrt(u)) * 5.0 / r;
 			// (the mean of this step and the last: where black smoke begins between
 			// two of them, whole steps came out as grain along its outline)
-			float gone = 1.0 - exp(-0.5 * (d + before) * thick * min(stride, until - t + stride));
+			float gone = 1.0 - exp(-0.5 * (d + before) * thick * went);
 			// The sun through what lies between: the body of it, then the billow
 			// this is in, which gives each a lit side and a dark one. Only what the
 			// eye still sees well is worth that second look; for the rest, how deep
@@ -262,7 +293,9 @@ void fragment() {
 			}
 		}
 		before = d;
-		t += stride;
+		// (the last ends on what is solid)
+		went = min(stride, max(until - t - 0.002, 0.001));
+		t += went;
 	}
 	// (the misty air before it is as deep as the smoke's middle is far. Left to its
 	// box, whose far side it is drawn on, the fire's glow in that air broke off in
@@ -293,6 +326,6 @@ void fragment() {
 	float sky_behind = smoothstep(-0.12, 0.12, ray.y);
 	ALBEDO = max(found.rgb, vec3(0.0)) / alpha + thin * (
 		mix(vec3(0.045, 0.04, 0.034), vec3(0.055, 0.043, 0.03), sky_behind) * sun_col * sun_energy
-		+ mix(vec3(0.075, 0.066, 0.056), vec3(0.48, 0.3, 0.1), sky_behind) * amb_col * amb_energy);
+		+ mix(vec3(0.075, 0.066, 0.056), mix(vec3(0.16, 0.14, 0.11), vec3(0.48, 0.3, 0.1), browned), sky_behind) * amb_col * amb_energy);
 	ALPHA = alpha;
 }

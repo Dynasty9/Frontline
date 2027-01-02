@@ -30,3 +30,20 @@ func test_shared_rotors_retain_blade_switches_tandem_pivots_and_matte() -> void:
 	var material := Mats.get_mat(VehicleMaterials.key("rotor", "aircraft"))
 	assert(material.get_shader_parameter("metal") == 0.0)
 	assert(material.get_shader_parameter("rough") >= 0.75)
+
+
+## In a mission's film the blades are seen one by one, and never turn backwards.
+func test_a_films_rotor_blades_go_forwards_from_picture_to_picture() -> void:
+	var was := UnitSilhouette.filmed
+	UnitSilhouette.filmed = false
+	assert(is_equal_approx(VehicleRotors.turned(30.0, 1.0 / 30.0, 4), 1.0), "In play a rotor turns at its own speed")
+	UnitSilhouette.filmed = true
+	for kind: String in ["mh60l", "mh6j"]:
+		var k := VehicleModels.build(kind, 0, 0, false)
+		for blades: int in [k.rotor_blades, k.tail_blades]:
+			var on := VehicleRotors.turned(78.0, 1.0 / 30.0, blades)
+			assert(on > 0.0 and on < TAU / blades * 0.5, kind + "'s blades must not seem to go backwards")
+		k.root.free()
+	assert(VehicleModels._blur_mat().get_shader_parameter(&"filmed") == 1.0)
+	UnitSilhouette.filmed = was
+	VehicleRotors.film(was)

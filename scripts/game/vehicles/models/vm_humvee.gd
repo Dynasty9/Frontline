@@ -11,8 +11,11 @@ extends RefCounted
 ## near-vertical windscreen and four heavy doors with their thick little
 ## windows; the rear deck behind it; the O-GPK gunner's turret on the roof -
 ## faceted shields with ballistic windows round an M2.
-static func build(k: VehicleModels, team: int, rng_seed := 0) -> void:
-	var cam := VmCore._cam(team)
+##
+## `paint`: another coat than the side's own; `shielded` false: the open ring
+## of 1993, the gunner with nothing round him (VmMogadishu).
+static func build(k: VehicleModels, team: int, rng_seed := 0, paint := "", shielded := true) -> void:
+	var cam := paint if paint != "" else VmCore._cam(team)
 	var m := k.root
 	var zf := -1.66
 	var zr := 1.66
@@ -63,7 +66,7 @@ static func build(k: VehicleModels, team: int, rng_seed := 0) -> void:
 	var ap := 0.72
 	var face_w := ap * 2.0 * tan(PI / 8.0)
 	var top := 1.05
-	for i in range(-3, 4):
+	for i in range(-3, 4 if shielded else -3):
 		if i == 0:
 			# the gun's slot, a small window over it for laying
 			VmCore._shield_face(k, t, 0.0, ap, face_w, 0.13, top, [Rect2(-0.065, 0.3, 0.13, 0.38), Rect2(-0.17, 0.74, 0.34, 0.24)], [false, true], cam)
@@ -71,13 +74,13 @@ static func build(k: VehicleModels, team: int, rng_seed := 0) -> void:
 			VmCore._shield_face(k, t, float(i) * PI / 4.0, ap, face_w, 0.13, top, [Rect2(-face_w * 0.34, 0.64, face_w * 0.68, 0.34)], [true], cam)
 	# the posts where the faces meet, bolted to the deck at their feet
 	var corner := ap / cos(PI / 8.0) - 0.015
-	for i in range(-3, 3):
+	for i in range(-3, 3 if shielded else -3):
 		var a := (float(i) + 0.5) * PI / 4.0
 		var c := Basis(Vector3.UP, a) * Vector3(0, 0, -corner)
 		k._add(t, BevelMesh.make(Vector3(0.055, top - 0.13, 0.055), 0.01), cam, null, c + Vector3(0, (top + 0.13) * 0.5, 0), Vector3(0, a, 0))
 		k._add(t, BevelMesh.make(Vector3(0.09, 0.02, 0.09), 0.004), "gunmetal_w", null, c + Vector3(0, 0.14, 0), Vector3(0, a, 0))
 	# the open back's edge posts, a grab handle on each
-	for s: float in [-1.0, 1.0]:
+	for s: float in ([-1.0, 1.0] if shielded else []):
 		var a := s * 3.5 * PI / 4.0
 		var c := Basis(Vector3.UP, a) * Vector3(0, 0, -corner)
 		k._add(t, BevelMesh.make(Vector3(0.055, top - 0.13, 0.055), 0.01), cam, null, c + Vector3(0, (top + 0.13) * 0.5, 0), Vector3(0, a, 0))

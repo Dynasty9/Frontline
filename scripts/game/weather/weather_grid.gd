@@ -64,6 +64,11 @@ const MOOD_AIR := {
 	"snow": [0.06, 0.28, 0.0, 0.0],  # (the snow lies over the dust)
 	"sandstorm": [0.0, 0.0, 0.0, 0.85],
 	"sand_dusk": [0.0, 0.0, 0.0, 0.85],
+	"coast_day": [0.0, 0.0, 0.0, 0.26],
+	"coast_gold": [0.0, 0.0, 0.0, 0.26],
+	"coast_dusk": [0.0, 0.0, 0.0, 0.2],
+	"coast_night": [0.0, 0.0, 0.0, 0.14],
+	"coast_dawn": [0.06, 0.1, 0.0, 0.2],
 }
 
 var world: Variant

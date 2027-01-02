@@ -20,6 +20,7 @@ static var BUILDERS := {
 	# buildings and landmarks
 	StructureKind.HOUSE_WALL: HouseModel.walls,
 	StructureKind.ROOF: HouseModel.roof,
+	StructureKind.BLOCK_HOUSE: BuildingCoastTown.build,
 	StructureKind.CHURCH: ChurchModel.build,
 	StructureKind.CLOCKTOWER: LandmarkModels.clocktower,
 	StructureKind.WATER_TOWER: LandmarkModels.water_tower,

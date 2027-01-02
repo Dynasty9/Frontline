@@ -60,16 +60,20 @@ static func ground(key: String, mg: MapGen) -> void:
 			Holdout.ground(mg, int(MissionList.find(key).side))
 		"easting":
 			EastingMap.ground(mg)
+		"mogadishu":
+			MogadishuMap.ground(mg)
 		"trench_assault", "trench_defend":
 			TrenchMap.lay(mg)
 
 
 ## (a client, its ground laid) What a mission's own ground has that the host
 ## doesn't send: the shell holes of the trench assault, the tracks and burnt
-## ground of 73 Easting.
+## ground of 73 Easting, the worn streets of Mogadishu.
 static func shell(w: World) -> void:
 	if String(w.settings.get("mission", "")) == "easting":
 		EastingMap.scar(w)
+	elif String(w.settings.get("mission", "")) == "mogadishu":
+		MogadishuMap.scar(w)
 	if String(w.settings.get("mission", "")) in ["trench_assault", "trench_defend"]:
 		TrenchMap.dig(w)
 		TrenchMap.scar(w)
@@ -89,6 +93,7 @@ static var OPS := {
 	"ambush": AmbushMission,
 	"kingpin": KingpinMission,
 	"easting": EastingMission,
+	"mogadishu": MogadishuMission,
 }
 
 var op: MissionScript  # the operation being played (null for the tutorial and the wave defence)

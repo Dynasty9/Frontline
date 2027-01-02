@@ -24,6 +24,8 @@ var gun_mount: Node3D
 var gun_tip: Node3D  # the main gun's muzzle
 var weapon_tips := {}  # named gunship weapons (ac25/ac40/ac105), not one shared point
 var rotor: Node3D
+var rotor_blades := 4
+var tail_blades := 4
 var tail_rotor: Node3D
 var blur: MeshInstance3D
 var blades: Node3D
@@ -81,6 +83,9 @@ var mg_stow: Array[float] = []
 ## grips as the gun turns but never steps off it. An area of no size is one
 ## spot he stands on, turning with "on" (a gunner in a hatch).
 var gunner_floor: Dictionary = {}
+## Where men sit on benches outside, facing the way they look: their hips
+## (BenchRiders).
+var bench_seats: Array[Transform3D] = []
 ## The gun is worked from a seat (a passenger's swing-arm gun): no gunner is
 ## drawn on it, as there's no seated pose for him.
 var gunner_seated := false
@@ -327,7 +332,7 @@ func _same_in(other: Node3D, part: Node3D) -> Node3D:
 static var FAMILIES: Array[Callable] = [
 	VmCore.build, VmGunship.build, VmAttack.build, VmFighter.build,
 	VmNato.build, VmCsat.build, VmIndep.build, VmCiv.build, VmHeli.build, VmPlane.build,
-	VmBoat.build, VmShips.build, VmUsArmy.build, VmRussia.build, VmWarships.build, VmGulf.build,
+	VmBoat.build, VmShips.build, VmUsArmy.build, VmRussia.build, VmWarships.build, VmGulf.build, VmMogadishu.build,
 ]
 
 
@@ -407,7 +412,7 @@ func pose_skirts(mask: int) -> void:
 ## Every model key the families build (for the Field Manual's model pages).
 static func family_keys() -> Array[String]:
 	var out: Array[String] = []
-	for ks: Array in [VmNato.KEYS, VmCsat.KEYS, VmUsArmy.KEYS, VmRussia.KEYS, VmIndep.KEYS, VmCiv.KEYS, VmHeli.KEYS, plane_keys(), VmBoat.KEYS, VmShips.KEYS, VmWarships.KEYS, VmGulf.KEYS]:
+	for ks: Array in [VmNato.KEYS, VmCsat.KEYS, VmUsArmy.KEYS, VmRussia.KEYS, VmIndep.KEYS, VmCiv.KEYS, VmHeli.KEYS, plane_keys(), VmBoat.KEYS, VmShips.KEYS, VmWarships.KEYS, VmGulf.KEYS, VmMogadishu.KEYS]:
 		out.append_array(ks)
 	return out
 

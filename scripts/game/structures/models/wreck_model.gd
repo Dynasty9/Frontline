@@ -101,7 +101,8 @@ static func ruin(wreck: Structure, wk: VehicleModels, rng: RandomNumberGenerator
 		var far := 0.0
 		for e in ends_v:
 			far = maxf(far, ((e - from) * Vector3(1.0, 0.74, 1.0)).length())
-		wreck._wreck_reach = clampf(far * 1.12 / 2.56, 1.0, 4.5)
+		# ("spread": less than 1 for one whose fire went out before it had her all)
+		wreck._wreck_reach = clampf(far * 1.12 / 2.56, 1.0, 4.5) * float(wreck.wreck_finish.get("spread", 1.0))
 		wreck._wreck_soot = wk.scorch_finish()
 	var debris := Node3D.new()
 	debris.name = "Debris"
@@ -149,10 +150,35 @@ static func ruin(wreck: Structure, wk: VehicleModels, rng: RandomNumberGenerator
 		mi.mesh = Res.box(s)
 		mi.position = at
 		mi.rotation = Vector3(rng.randf_range(-0.3, 0.3), rng.randf() * TAU, rng.randf_range(-0.45, 0.45))
+		if piece_of_blade:
+			# (a length of blade lies along the ground: dug in at a slant, all that
+			# showed of one on a flat road was a black wedge)
+			mi.rotation *= Vector3(0.08, 1.0, 0.15)
+			mi.position.y += s.y * 0.6
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		debris.add_child(mi)
 		Mats.apply(mi, "burnt_debris", Color(1, 1, 1))
+		if piece_of_blade:
+			_tear(mi, s)
 	wreck._level_debris()
+
+
+## The torn end of a length of blade `s` in size: bent aside and up where it
+## broke, with its skin gone off the spar beyond that.
+static func _tear(blade: MeshInstance3D, s: Vector3) -> void:
+	var lead := -1.0 if s.x < 0.35 else 1.0  # (which edge the spar runs along)
+	var skin := Vector3(s.x * 0.8, s.y * 0.7, s.z * 0.3)
+	var spar := Vector3(s.x * 0.3, s.y * 0.9, s.z * 0.34)
+	var bent := Basis.from_euler(Vector3(-0.16, lead * 0.3, lead * 0.2))
+	var end := Vector3(0, 0, s.z * 0.5)
+	for part: Array in [[skin, end + bent * Vector3(0, 0, skin.z * 0.42), bent],
+			[spar, end + bent * Vector3(lead * s.x * 0.2, 0, skin.z + spar.z * 0.3), bent * Basis(Vector3.UP, -lead * 0.35)]]:
+		var mi := MeshInstance3D.new()
+		mi.mesh = Res.box(part[0])
+		mi.transform = Transform3D(part[2] as Basis, part[1] as Vector3)
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		blade.add_child(mi)
+		Mats.apply(mi, "burnt_debris", Color(1, 1, 1))
 
 
 ## `n`'s place in the model, as a transform in `wk.root`'s space.

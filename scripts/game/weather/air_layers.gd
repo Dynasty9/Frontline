@@ -44,6 +44,13 @@ const MOOD := {
 	"snow": [4.0, 0.0008, 0.35, 0.3, 0.0],
 	"sandstorm": [4.0, 0.0008, 0.7, 0.7, 0.0008],
 	"sand_dusk": [4.0, 0.0008, 0.7, 0.7, 0.0008],
+	# (dust hanging as high as the roofs over streets nobody has swept or watered)
+	# (by day it takes little of the sun: lit harder, black smoke went grey behind it)
+	"coast_day": [6.0, 0.0012, 0.6, 0.6, 0.0010],
+	"coast_gold": [6.0, 0.0015, 2.4, 0.74, 0.0014],
+	"coast_dusk": [6.0, 0.0014, 2.4, 0.74, 0.0020],
+	"coast_night": [6.0, 0.0012, 0.5, 0.6, 0.0055],
+	"coast_dawn": [7.0, 0.0016, 2.4, 0.72, 0.0016],
 }
 ## How thick the bank of dust along a vehicle's route is, by mood. In a
 ## sandstorm the air is full already, and a bank as thick as on a clear day
@@ -257,6 +264,7 @@ func apply_mood(m: String) -> void:
 	mat.set_shader_parameter("mist_h", _mist_h)
 	mat.set_shader_parameter("mist_sky", (Color(0.42, 0.48, 0.6) if night else fog).srgb_to_linear() * (0.05 if night else MIST_SKY))
 	mat.set_shader_parameter("haze_d", _haze)
+	mat.set_shader_parameter("even", m.begins_with("coast_"))
 
 
 func _process(dt: float) -> void:
@@ -482,6 +490,7 @@ uniform float dust_d = 0.028;
 uniform float rain_d = 0.003;
 uniform float edge = 60.0;
 uniform vec3 cam_pos = vec3(0.0);
+uniform bool even = false;  // thin air keeps its colour (see the end of fog())
 uniform float reach = 260.0;  // how far the volumetric fog reaches from the camera
 uniform vec3 mist_col : source_color = vec3(0.9);
 uniform vec3 haze_col : source_color = vec3(0.8);
@@ -575,6 +584,15 @@ void fog() {
 	if (nl > 0 && DENSITY > 1e-6) {
 		vec3 ld;
 		EMISSION += air_light(p, nl, ld) * air_light_glow(DENSITY);
+	}
+	// The engine keeps a volume's colour times its density in whole steps, 2047
+	// to one for red and green but only 1023 for blue, and rounds down. Air this
+	// thin is a step or two: its blue was rounded away altogether and the haze
+	// went yellow (black smoke seen through it came out olive). Rounded up or
+	// down by chance instead, the same way for all three, it averages out right.
+	if (even && DENSITY > 1e-6) {
+		float chance = fract(sin(dot(p, vec3(12.9898, 78.233, 37.719)) + fract(TIME * 7.13) * 91.7) * 43758.5453);
+		ALBEDO += chance / (vec3(2047.0, 2047.0, 1023.0) * DENSITY);
 	}
 }
 """

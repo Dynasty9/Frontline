@@ -90,6 +90,8 @@ static func outfit(utype: String, team: int, rng_seed: int, armour := "standard"
 	var way := posmod(rng_seed, WAYS)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash("%s/%d/%d" % [utype, team, way])
+	if PeriodDress.on != "" and team >= 0 and team <= 1:
+		return PeriodDress.outfit(utype, team, way, rng)
 	var u: Dictionary = Defs.UNITS.get(utype, {})
 	var on := _coalition(u, way, rng) if team == 0 else _rebel(u, way, rng)
 	return on if armour == "standard" else _armoured(on, team, armour == "heavy")
@@ -219,6 +221,7 @@ static func _cut_down(mesh: ArrayMesh, skin: Skin) -> ArrayMesh:
 		var kept := []
 		kept.resize(Mesh.ARRAY_MAX)
 		var count := 0
+		var legs := 0  # (his trousers' corners come first)
 		for stretch: Array in BODY.values():
 			if int(stretch[0]) != s:
 				continue
@@ -237,12 +240,21 @@ static func _cut_down(mesh: ArrayMesh, skin: Skin) -> ArrayMesh:
 						kept[a] = part
 					else:
 						kept[a].append_array(part)
+			if stretch == BODY["trousers"]:
+				legs = count
 		var levels := {}
 		for level: Array in MergeLods.engine_lods(mesh, s):
 			levels[level[0]] = _of_kept(level[1], moved)
 		kept[Mesh.ARRAY_INDEX] = _of_kept(arrays[Mesh.ARRAY_INDEX], moved)
 		if s == 0:
 			_add_jacket(kept, levels, skin, count)
+			# (black where he's in trousers, so a uniform's print can stop at the belt: Camo.SWAT_SHADER)
+			var part := PackedColorArray()
+			part.resize(len(kept[Mesh.ARRAY_VERTEX]))
+			part.fill(Color.WHITE)
+			for c: int in legs:
+				part[c] = Color.BLACK
+			kept[Mesh.ARRAY_COLOR] = part
 		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, kept, [], levels, mesh.surface_get_format(s))
 		out.surface_set_material(s, mesh.surface_get_material(s))
 	return out

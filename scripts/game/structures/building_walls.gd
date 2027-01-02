@@ -138,6 +138,8 @@ static func quoins(k: BuildingKit, x: float, height: float, side: float, col: Co
 ## over them agree) in the pale paint their window surrounds are, and a brick
 ## shade in three in a pale stone.
 static func quoined(material: String, col: Color) -> bool:
+	if PeriodDress.on != "":
+		return false  # (the plain rendered houses of another country)
 	match BuildingMaterials.value(material, "finish", "render"):
 		"stone":
 			return true

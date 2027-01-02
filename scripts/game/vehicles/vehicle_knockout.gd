@@ -114,6 +114,7 @@ func wreck_out(hard := 0.0) -> void:
 		props["tilt"] = plan[2]
 		if (plan[3] as Vector3).length() > 0.3:
 			props["toss"] = [v.position, y, plan[3], plan[4]]
+	props.merge(v.wreck_as, true)
 	_bail_out(-v.hp)
 	var w := v.world
 	v.world.despawn(v)

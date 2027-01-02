@@ -9,6 +9,18 @@ float cone(float dist, float len) {
 	return clamp(1.0 - dist / len, 0.0, 1.0);
 }
 
+// Averaged as the eye sees them, not as raw light: a gun's flash, hundreds of
+// times brighter than what's round it, filled every pixel whose smear only
+// brushed it, and stood there as a white box a tile across.
+vec3 seen(vec3 c) {
+	c = clean(c) * P.tone.z;
+	return c / (1.0 + c);
+}
+
+vec3 light(vec3 s) {
+	return s / max(vec3(1.0) - s, vec3(1e-3)) / P.tone.z;
+}
+
 float cylinder(float dist, float len) {
 	return 1.0 - smoothstep(0.95 * len, 1.05 * len, dist);
 }
@@ -25,7 +37,11 @@ void main() {
 		imageStore(out_img, p, vec4(abs(mc.xy) / (P.film.w > 6.5 ? 0.02 * P.size.y : 16.0), 0.02, c0.a));
 		return;
 	}
-	vec2 vn = texelFetch(neigh_tex, p / 32, 0).xy;
+	// (the tile is looked up a little to one side or the other, so that one's edge
+	// against the next doesn't show as a line)
+	vec2 aside = vec2(ign(vec2(p) + 17.0), ign(vec2(p.yx) + 41.0)) - 0.5;
+	ivec2 tile = clamp(ivec2(vec2(p) + aside * 20.0), ivec2(0), ivec2(P.size.xy) - 1) / 32;
+	vec2 vn = texelFetch(neigh_tex, tile, 0).xy;
 	float ln = length(vn);
 	if (ln < 0.5) {
 		imageStore(out_img, p, c0);
@@ -37,7 +53,7 @@ void main() {
 	// what counts as the same surface: a little depth, more far off
 	float extent = max(0.25, zc * 0.02);
 	float wsum = 1.0 / lc;
-	vec3 sum = clean(c0.rgb) * wsum;
+	vec3 sum = seen(c0.rgb) * wsum;
 	const int S = 14;
 	float j = ign(vec2(p)) - 0.5;
 	for (int i = 0; i < S; i++) {
@@ -52,8 +68,8 @@ void main() {
 		float in_front = clamp(1.0 - (ms.z - zc) / extent, 0.0, 1.0);
 		float behind = clamp(1.0 - (zc - ms.z) / extent, 0.0, 1.0);
 		float w = in_front * cone(dist, ls) + behind * cone(dist, lc) + cylinder(dist, ls) * cylinder(dist, lc) * 2.0;
-		sum += clean(texelFetch(color_tex, sp, 0).rgb) * w;
+		sum += seen(texelFetch(color_tex, sp, 0).rgb) * w;
 		wsum += w;
 	}
-	imageStore(out_img, p, vec4(sum / wsum, c0.a));
+	imageStore(out_img, p, vec4(light(sum / wsum), c0.a));
 }

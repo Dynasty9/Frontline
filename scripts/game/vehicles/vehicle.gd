@@ -125,6 +125,7 @@ var _pred_off := Vector3.ZERO  # (pilot's computer) a correction from the host, 
 var flight_pitch := 0.0
 var flight_roll := 0.0
 var flight_hold := Vector3.INF  # (heli) the spot she hovers over or settles onto
+var flight_above := 0.0  # (heli) how much higher than usual a mission has her fly, clear of its other aircraft (m)
 
 # view
 # missiles: ATGMs at armour, SAMs at aircraft (counts refilled by ammo trucks)
@@ -185,6 +186,7 @@ var _sus := Vector3.ZERO
 var _sus_v := Vector3.ZERO
 var _gun_kick := 0.0  # (view) how far the turret is jolted back by its own gun
 var aim_offset := Vector3.INF  # (replicated) where the crew lay their guns, from the vehicle (INF: nowhere), so a client's view lays them too
+var bench_riders := BenchRiders.new(self)  # (view) the men sitting outside a Little Bird
 var mounted_guns := MountedGuns.new(self)  # (view) the machine guns laid, kicking and smoking, and the men on them
 var _turret_rest := Vector3.INF
 var _vel_s := Vector3.ZERO
@@ -212,6 +214,8 @@ var _wash: Node3D  # (view) dust or spray thrown out from under a low helicopter
 var flight_view := FlightView.new(self)  # (view) a helicopter's attitude, hover and downwash
 var boat_view := BoatView.new(self)  # (view) a boat riding the swell, her wake and spray
 var burner: Node3D
+var _smoked_to := Vector3.INF  # (view) how far along her fall the smoke has been laid
+const TRAIL_STEP := 0.7  # a puff of it every so many metres
 var dust: GeometryInstance3D  # (GPU or CPU particles: see Vfx.part)
 var bent_skirts := 0
 var _burn_state := -1
@@ -1324,6 +1328,7 @@ var knockout := VehicleKnockout.new(self)  # (server) the wreck, the crew bailin
 # bridge) founders and sinks.
 
 var crashing := 0  # (host) 0 flying, or how she's coming down (HeliCrash.SPIN or AUTOROTATE)
+var wreck_as := {}  # (a mission) how her wreck lies, over what the crash would make of it (VehicleKnockout.wreck_out)
 var crash_mode_next := 0  # (tests and showcase stages) how the next shoot-down goes; 0 at random
 var brew_up_next := 0  # (tests and showcase stages) 1: her ammunition goes up when she's knocked out, -1: it doesn't; 0 by chance
 var crash := HeliCrash.new(self)  # (host) a helicopter shot down, on her way to the ground
@@ -1631,6 +1636,8 @@ func _view_process(dt: float) -> void:
 		_lay_gun_view(dt)
 	if _vm and not _vm.mg_mounts.is_empty() and shown:
 		mounted_guns.tick(dt)
+	if _vm and not _vm.bench_seats.is_empty() and shown:
+		bench_riders.tick(dt)
 	if _vm and _vm.elev:
 		_elevate_view(dt)
 	if _vm and not _vm.turrets.is_empty() and shown:
@@ -1763,6 +1770,8 @@ func _rotor_view(dt: float) -> void:
 	var want := 30.0 if (position.y - world.ground_y(position)) > 0.3 or (flags & (F_FIRE | F_SPOOL)) != 0 else 9.0
 	if (flags & F_CRASH) != 0:
 		want = 21.0  # (shot down: the rotor runs down as she falls)
+	if _rotor_spd == 0.0 and want > 9.0:
+		_rotor_spd = want  # (first seen already flying: her blades have been turning all along)
 	_rotor_spd = move_toward(_rotor_spd, want, dt * 12.0)
 	if _rotor_snd:
 		# the beat follows the rotor; pulling hard (a flare, a steep bank)
@@ -1771,10 +1780,10 @@ func _rotor_view(dt: float) -> void:
 		var rpm := _rotor_spd / 30.0
 		_rotor_snd.pitch_scale = (0.55 + 0.45 * rpm) * (1.0 + load_v * 0.08)
 		_rotor_snd.volume_db = _rotor_vol + (rpm - 1.0) * 9.0 + load_v * 6.0
-	rotor.rotation.y += dt * _rotor_spd
+	rotor.rotation.y += VehicleRotors.turned(_rotor_spd, dt, _vm.rotor_blades)
 	var fast := _rotor_spd > 18.0
 	if tail_rotor:
-		tail_rotor.rotation.x += dt * _rotor_spd * 2.6
+		tail_rotor.rotation.x += VehicleRotors.turned(_rotor_spd * 2.6, dt, _vm.tail_blades)
 		# (the tail rotor's blades turn 2.6 times as fast: they blur with the main ones)
 		if _tail_blur:
 			_tail_blur.visible = fast
@@ -1852,7 +1861,10 @@ func _burning_view() -> void:
 	var st := 0
 	# (flames only while it's on fire: a hull that's badly hurt but not
 	# burning pours smoke)
-	if (flags & F_BURNING) != 0:
+	var going_down := _heli and hp <= 0.0 and not gone and visible
+	if going_down:
+		_trail_smoke()
+	if (flags & F_BURNING) != 0 or going_down:
 		st = 3
 	elif hf < 0.4:
 		st = 2
@@ -1861,6 +1873,25 @@ func _burning_view() -> void:
 	if st != _burn_state:
 		_burn_state = st
 		world.fx.vfx.fire_views.set_burning(burner, [0.0, 0.0, 0.0, 0.8][st], [0.0, 0.25, 0.6, 1.0][st])
+
+
+## (view) A helicopter shot down pours black smoke all the way to the ground.
+## It's laid by how far she has fallen, not by the clock: her engine's own fire
+## can't keep up with her, and left a dotted line across the sky.
+func _trail_smoke() -> void:
+	var from := (global_transform * draw_offset()) * burner.position
+	if _smoked_to == Vector3.INF or _smoked_to.distance_to(from) > 30.0:
+		_smoked_to = from
+	if world.fx == null or world.fx.gunfx == null:
+		return
+	var way := from - _smoked_to
+	var n := mini(int(way.length() / TRAIL_STEP), 12)
+	for i: int in n:
+		var at := _smoked_to + way.normalized() * TRAIL_STEP * (i + 1)
+		var shade := randf_range(0.05, 0.13)
+		world.fx.gunfx.puff(at + GunFx._jit(0.35), Vector3(0, randf_range(0.3, 1.0), 0) + GunFx._jit(0.5), randf_range(0.7, 1.0), randf_range(2.4, 3.8), randf_range(3.2, 5.0),
+			Color(shade, shade, shade * 1.05, randf_range(0.5, 0.75)), 1.4, 0.5, 0.0, 1.0)
+	_smoked_to += way.normalized() * TRAIL_STEP * n
 
 
 ## (view) The sling's cables, once she's carried a load (see SlingView).
@@ -2077,6 +2108,7 @@ func _build_model() -> void:
 	turret = k.turret
 	_vm = k
 	mounted_guns.build_gunners()
+	bench_riders.clear()
 	if bent_skirts:
 		k.pose_skirts(bent_skirts)
 	_belt_yaw = rotation.y
@@ -2146,7 +2178,7 @@ func _make_rotor_noise() -> void:
 	_rotor_snd = Sfx.make_loop_player("rotor", 18.0, _rotor_vol)
 	add_child(_rotor_snd)
 	if flight and world.fx and world.fx.vfx:
-		_wash = world.fx.vfx.vehicles.make_rotor_wash(_hull_size().z * 0.5)
+		_wash = world.fx.vfx.vehicles.make_rotor_wash(_hull_size().z * 0.5, Mats.coral)
 		_wash.top_level = true
 		add_child(_wash)
 

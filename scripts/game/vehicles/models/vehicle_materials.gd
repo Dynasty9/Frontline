@@ -177,7 +177,7 @@ static func forget_images() -> void:
 static func family(model: String) -> String:
 	if model in VmBoat.KEYS or model in VmShips.KEYS or model in VmWarships.KEYS:
 		return "marine"
-	if model in VmHeli.KEYS or model in VmPlane.KEYS or model in VmGunship.KEYS or model in VmAttack.KEYS or model in VmFighter.KEYS or model in ["heli", "gunship"]:
+	if model in VmHeli.KEYS or model in VmPlane.KEYS or model in VmGunship.KEYS or model in VmAttack.KEYS or model in VmFighter.KEYS or model in ["heli", "gunship", "mh60l"]:
 		return "aircraft"
 	if model in VmCiv.KEYS or model in ["technical", "aa_tech"]:
 		return "automotive"

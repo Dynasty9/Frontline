@@ -83,6 +83,9 @@ void fragment() {
 		float body = 1.0 - smoothstep(edge * 0.25, edge, d);
 		float core = (1.0 - smoothstep(0.0, edge * 0.4, d)) * (1.0 - smoothstep(0.05, 0.5, v));
 		g = body * (0.4 + 0.6 * (1.0 - v)) * (0.6 + 0.7 * n) + core * 1.3;
+		// (gone before the sides and the foot of what it's drawn on: many at once,
+		// as a minigun's, burned out into a white box)
+		g *= (1.0 - smoothstep(0.55, 0.95, abs(x))) * smoothstep(0.0, 0.1, v);
 		c = mix(v_col.rgb * vec3(1.0, 0.85, 0.75), vec3(1.0, 0.92, 0.75), clamp(core, 0.0, 1.0));
 	}
 	float dz = texture(depth_tex, SCREEN_UV).r;

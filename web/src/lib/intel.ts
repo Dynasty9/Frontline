@@ -7,7 +7,7 @@
 // with the game, and its --fix rewrites COUNTS.
 
 /** Counted from the game: Defs.VEHICLES plus the vehicle roster, Defs.SUPPORT, and the missions the menu lists. */
-export const COUNTS = { vehicles: 122, support: 22, missions: 9 }
+export const COUNTS = { vehicles: 129, support: 22, missions: 10 }
 
 /** Radio traffic, word for word, from the missions. */
 export const RADIO: [string, string][] = [
@@ -166,5 +166,14 @@ export const MISSIONS: Mission[] = [
     time: "Sandstorm",
     blurb: "Lead a cavalry troop through a sandstorm into the front of a Republican Guard brigade.",
     force: "Eagle Troop: nine M1A1 Abrams and twelve M3A2 Bradleys",
+  },
+  {
+    key: "mogadishu",
+    title: "Mogadishu",
+    op: "Operation Gothic Serpent",
+    time: "Afternoon",
+    blurb:
+      "Rope into the middle of a hostile city to seize two men, then fight to a helicopter that never made it home.",
+    force: "Four Ranger chalks, two assault teams, a convoy of seven vehicles, and the Little Birds overhead",
   },
 ]

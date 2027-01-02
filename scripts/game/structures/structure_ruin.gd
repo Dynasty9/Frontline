@@ -222,7 +222,7 @@ static func destroyed(bd: Structure, quiet := false) -> void:
 		bd.world.fx_event([Fx.DEBRIS, bd.position + Vector3(0, 1.0, 0), bd._main_color(), 14])
 	# (a house's walls are built in lengths of under 3 m, each one a wall that
 	# comes down in its own heap; anything else that small isn't worth one)
-	if not quiet and (bd.size.x > 3.0 or (bd.skind == StructureKind.HOUSE_WALL and bd.size.x > 1.5)) and bd.skind in [StructureKind.HOUSE_WALL, StructureKind.TALL_WALL, StructureKind.BARRACKS, StructureKind.FACTORY, StructureKind.RESEARCH, StructureKind.CONCRETE_WALL, StructureKind.MEDIC_TENT, StructureKind.CHURCH]:
+	if not quiet and (bd.size.x > 3.0 or (bd.skind == StructureKind.HOUSE_WALL and bd.size.x > 1.5)) and bd.skind in [StructureKind.HOUSE_WALL, StructureKind.TALL_WALL, StructureKind.BARRACKS, StructureKind.FACTORY, StructureKind.RESEARCH, StructureKind.CONCRETE_WALL, StructureKind.MEDIC_TENT, StructureKind.CHURCH, StructureKind.BLOCK_HOUSE]:
 		if bd.skind != StructureKind.MEDIC_TENT:
 			# (masonry doesn't go up in a flash when it falls: it comes down in
 			# a cloud of its own dust)

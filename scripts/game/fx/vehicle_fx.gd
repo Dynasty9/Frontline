@@ -139,7 +139,7 @@ static func set_dust(d: GeometryInstance3D, on: bool) -> void:
 ## under the rotor in a ring, rolling up as it spreads (over water, spray
 ## that falls back). A holder for both, sat on the ground under the aircraft;
 ## set_rotor_wash picks which and how much.
-func make_rotor_wash(radius: float) -> Node3D:
+func make_rotor_wash(radius: float, sandy := false) -> Node3D:
 	var h := Node3D.new()
 	var k := clampf(radius / 5.0, 0.7, 1.6)
 	for wet: bool in [false, true]:
@@ -162,6 +162,9 @@ func make_rotor_wash(radius: float) -> Node3D:
 			pm.color_ramp = vfx._ramp([0.0, 0.12, 1.0], [Color(0.92, 0.94, 0.95, 0.0), Color(0.92, 0.94, 0.95, 0.42), Color(0.9, 0.92, 0.93, 0.0)])
 		else:
 			pm.color_ramp = vfx._ramp([0.0, 0.15, 0.6, 1.0], [Color(0.6, 0.55, 0.45, 0.0), Color(0.6, 0.55, 0.45, 0.3), Color(0.62, 0.58, 0.5, 0.18), Color(0.64, 0.6, 0.52, 0.0)])
+			if sandy:
+				# (loose sand, ankle deep: it comes up in a wall that hides the street)
+				pm.color_ramp = vfx._ramp([0.0, 0.12, 0.55, 1.0], [Color(0.7, 0.61, 0.47, 0.0), Color(0.7, 0.61, 0.47, 0.42), Color(0.72, 0.64, 0.51, 0.26), Color(0.74, 0.67, 0.55, 0.0)])
 		# Dust leaves the rotor disc as a shallow sheet, then lifts and loses density.
 		# Spray is heavier and falls back into the water.
 		if not wet:
@@ -176,12 +179,17 @@ func make_rotor_wash(radius: float) -> Node3D:
 			pm.angular_velocity_min = -5.0
 			pm.angular_velocity_max = 5.0
 			pm.scale_curve = vfx._curve([Vector2(0, 0.28), Vector2(0.26, 0.9), Vector2(1, 1.8)])
-		var sheet: Mesh = null if wet else Res.quad(Vector2(2.6, 0.69))
-		var d := vfx._sys(int((40 if wet else 64) * k), 1.2 if wet else 2.4, pm, vfx.smoke_mat, sheet)
+			if sandy:
+				# (billows, where a field gives up streaks)
+				pm.scale_min = 3.2 * k
+				pm.scale_max = 6.5 * k
+				pm.gravity += Vector3.UP * 0.5
+		var sheet: Mesh = null if wet else Res.quad(Vector2(2.6, 0.69) if not sandy else Vector2(1.7, 1.2))
+		var d := vfx._sys(int((40 if wet else (120 if sandy else 64)) * k), 1.2 if wet else (3.6 if sandy else 2.4), pm, vfx.smoke_mat, sheet)
 		d.one_shot = false
 		d.explosiveness = 0.0
 		d.emitting = false
-		d.visibility_aabb = AABB(Vector3(-radius * 3.0, -2, -radius * 3.0), Vector3(radius * 6.0, 10, radius * 6.0))
+		d.visibility_aabb = AABB(Vector3(-radius * 4.0, -2, -radius * 4.0), Vector3(radius * 8.0, 16, radius * 8.0))
 		Mats.set_inst(d, &"density", 0.7)
 		h.add_child(Vfx.part(d))
 	return h

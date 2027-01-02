@@ -103,6 +103,9 @@ static func ford_stones(st: Structure, rng: RandomNumberGenerator, over_ground: 
 static func tall_wall(job: StructureModelJob) -> void:
 	var st := job.st
 	var rng := job.rng
+	if PeriodDress.on != "":
+		BuildingCoastTown.yard_wall(st._kit(rng), st.parts[0].s, rng)
+		return
 	# a compound wall: cast in panels, capped, wire along the top
 	var p: Dictionary = st.parts[0]
 	var tk := st._kit(rng)

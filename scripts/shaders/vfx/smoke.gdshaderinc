@@ -27,6 +27,7 @@ instance uniform vec3 local_light = vec3(0.0);
 varying float age;
 varying float rnd;
 varying float soft_depth;
+varying float close_by;  // how much of a big puff is left as the eye comes up to it
 varying vec3 lv;
 varying vec2 rcs;
 varying vec3 v_air;  // the battle's lights on this puff (AirLights)
@@ -39,6 +40,13 @@ void vertex() {
 	mw = mw * mat4(vec4(cos(ang), -sin(ang), 0.0, 0.0), vec4(sin(ang), cos(ang), 0.0, 0.0), vec4(0.0, 0.0, 1.0, 0.0), vec4(0.0, 0.0, 0.0, 1.0));
 	float bs = length(MODEL_MATRIX[0].xyz);
 	soft_depth = clamp(bs * 0.4, 0.035, softness);
+	// (a big puff drifting over the lens thins out before it gets there: it used
+	// to veil the whole picture and be gone the frame it passed)
+	float off = -(VIEW_MATRIX * MODEL_MATRIX[3]).z;
+	// (and the greatest, the sand under a helicopter, from further off: one
+	// goes by in three frames, and its veil came and went as a flash)
+	float great = clamp((bs - 6.0) / 6.0, 0.0, 1.0);
+	close_by = mix(1.0, smoothstep(bs * mix(0.12, 0.6, great), bs * mix(0.8, 2.0, great), off), clamp(bs - 1.5, 0.0, 1.0));
 	MODELVIEW_MATRIX = VIEW_MATRIX * mw * mat4(vec4(bs, 0.0, 0.0, 0.0), vec4(0.0, bs, 0.0, 0.0), vec4(0.0, 0.0, bs, 0.0), vec4(0.0, 0.0, 0.0, 1.0));
 	MODELVIEW_NORMAL_MATRIX = mat3(MODELVIEW_MATRIX);
 	age = INSTANCE_CUSTOM.y;
@@ -70,7 +78,7 @@ void fragment() {
 	float edge = r + (0.5 - n) * (0.85 + age * 0.75 * erode);
 	float shape = 1.0 - smoothstep(0.34, 0.99, edge);
 	shape *= mix(1.0, smoothstep(0.15, 0.6, billow), clamp(age * 0.8, 0.0, 0.6));
-	float a = shape * COLOR.a * density;
+	float a = shape * COLOR.a * density * close_by;
 	// __SPRAY__
 	float dz = texture(depth_tex, SCREEN_UV).r;
 	vec4 vp = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, NDC_Z(dz), 1.0);

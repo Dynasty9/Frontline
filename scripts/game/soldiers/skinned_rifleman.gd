@@ -134,6 +134,7 @@ var ladder_contacts := {}
 ## was cut from.
 var camo_pattern := ""
 var camo_gear: Variant = null
+var camo_legs: Variant = null  # his trousers' own colour, if they don't match the jacket
 var camo_seed := Vector2.ZERO
 ## What he wears over his uniform, item -> tint (SoldierGear.outfit); none: the
 ## character as he came, helmet, vest and all.
@@ -181,7 +182,7 @@ func build_skin(role_prop: Node3D = null, uniform_tint := Color.WHITE) -> bool:
 					# his uniform reprinted in his side's camouflage (Camo), lit
 					# by the light probes like the rest of him (the shared
 					# material, made once: no copy of his own is needed)
-					mesh.set_surface_override_material(surface, Camo.swat_material(mesh.mesh.surface_get_material(surface), surface, camo_pattern, camo_gear, side_key))
+					mesh.set_surface_override_material(surface, Camo.swat_material(mesh.mesh.surface_get_material(surface), surface, camo_pattern, camo_gear, side_key, camo_legs))
 					if not Mats.per_material:
 						mesh.set_instance_shader_parameter(&"camo_seed", camo_seed)
 					continue

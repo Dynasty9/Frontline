@@ -16,6 +16,7 @@ static var BUILDERS := {
 	StructureKind.ROOF_LADDER: StructureParts.roof_ladder,
 	StructureKind.RADAR: StructureParts.radar,
 	StructureKind.HOUSE_WALL: StructureParts.house_wall,
+	StructureKind.BLOCK_HOUSE: StructureParts.block_house,
 	StructureKind.FLOOR: StructureParts.floor_slab,
 	StructureKind.DOCK: StructureParts.dock,
 	StructureKind.BRIDGE: StructureParts.bridge,
@@ -81,6 +82,11 @@ static func water_tower(st: Structure) -> void:
 			st.parts.append(part(Vector3(sx * BuildingLandmarks.WATER_FOOT, 0.35, sz * BuildingLandmarks.WATER_FOOT), Vector3(0.8, 0.7, 0.8), Nav.SOLID, Nav.SOLID, true, true, Structure.C_CONCRETE))
 
 
+## A building nobody goes into: one block (BuildingCoastTown).
+static func block_house(st: Structure) -> void:
+	st.parts = [part(Vector3(0, st.size.y * 0.5, 0), st.size, Nav.SOLID, Nav.SOLID, true, true, BuildingCoastTown.PAINTS[st.variant % BuildingCoastTown.STYLE % BuildingCoastTown.PAINTS.size()])]
+
+
 static func roof_ladder(st: Structure) -> void:
 	# a flat roof's parapet, to fight from behind (the roof itself is
 	# looks only; Vantage); the ladder's too thin to stop anything
@@ -138,8 +144,17 @@ static func car(st: Structure) -> void:
 	]
 
 
+const ON_ITS_SIDE := 0.9  # (radians) rolled over this far, a wreck lies on its side
+
+
 static func wreck(st: Structure) -> void:
 	var ws := st.size if st.size != Vector3.ONE else Vector3(3.4, 2.0, 6.2)
+	if absf(st.tilt.y) > ON_ITS_SIDE:
+		# (no taller than the hull is wide, less what has gone into the ground:
+		# standing as tall as she flew, she held broken brick up in the air)
+		var tall := maxf(ws.x * 0.8 * absf(sin(st.tilt.y)) - float(st.wreck_finish.get("dug", 0.25)), 0.8)
+		st.parts = [part(Vector3(0, tall * 0.5, 0), Vector3(ws.x, tall, ws.z * 0.8), Nav.SOLID, Nav.SOLID, true, true, Color(0.18, 0.17, 0.16))]
+		return
 	st.parts = [
 		part(Vector3(0, ws.y * 0.375, 0), Vector3(ws.x, ws.y * 0.75, ws.z), Nav.SOLID, Nav.SOLID, true, true, Color(0.18, 0.17, 0.16)),
 		part(Vector3(0, ws.y * 0.92, ws.z * 0.05), Vector3(ws.x * 0.65, ws.y * 0.35, ws.z * 0.42), Nav.FREE, Nav.FREE, false, true, Color(0.2, 0.19, 0.17), 0.4),

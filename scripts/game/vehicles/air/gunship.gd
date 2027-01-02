@@ -32,7 +32,7 @@ func tick(dt: float) -> void:
 			want = dest
 	elif dest != Vector3.INF:
 		want = dest
-	want.y = v.world.ground_y(want) + (ALT if v.hp > v.max_hp * 0.25 else ALT * 0.7)
+	want.y = v.world.ground_y(want) + v.flight_above + (ALT if v.hp > v.max_hp * 0.25 else ALT * 0.7)
 	# On the way there she flies nose first; near the firing position the
 	# pilot swings the nose onto the target and holds it there, side-stepping.
 	var face := INF

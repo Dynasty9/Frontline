@@ -11,9 +11,14 @@ extends RefCounted
 ## windscreen, the spare wheel behind it, the cargo bed on the tandem axles
 ## under its canvas tilt and bows. (The convoy is the HEMTT or the Zamak; this
 ## stands in only if those can't be built.)
-static func build(k: VehicleModels, team: int) -> void:
+##
+## `coat`: another colour than the side's own; `tilt` false: the canvas and its
+## bows left at base, sandbags along the bed instead (VmMogadishu).
+static func build(k: VehicleModels, team: int, coat: Variant = null, tilt := true) -> void:
 	var m := k.root
 	var col := Color(0.32, 0.35, 0.25) if team != 1 else Color(0.45, 0.39, 0.29)
+	if coat is Color:
+		col = coat
 	var wr := 0.5
 	var axles := [-2.15, 1.05, 2.4]
 	# the chassis: the ladder frame's two channel rails and their cross
@@ -68,6 +73,11 @@ static func build(k: VehicleModels, team: int) -> void:
 	for s: float in [-1.0, 1.0]:
 		VehicleFittings.mudflap(k, m, Vector3(s * 0.95, 0.5, 3.15), Vector2(0.36, 0.4))
 		VmCore._taillight(k, m, Vector3(s * 0.9, 1.1, 3.08))
+	VehicleMounts.hitch(k, m, Vector3(0, 0.84, 3.15), Vector3(0.18, 0.16, 0.2))
+	VmCore._antenna(k, m, Vector3(-1.0, 2.55, -0.8), 1.8)
+	if not tilt:
+		_sandbagged(k, m)
+		return
 	var tarp := VehicleCargo.tilt_colour(k, m, col.lightened(0.08))
 	# The tilt's section: straight walls 0.9 m high, then a half-ellipse roof
 	# 1.16 m to each side and 0.49 m high; the cloth hangs between the bows.
@@ -94,5 +104,17 @@ static func build(k: VehicleModels, team: int) -> void:
 		# (under the rolled flap the tilt's own dim inside shows, and the bed
 		# under it: no board across the opening)
 		VehicleCloth.roll(k, m, Vector3(0, 2.86, 3.1), 0.1, 2.2, Vector3(0, 0, PI / 2), tarp.darkened(0.06), "canvas_white")
-	VehicleMounts.hitch(k, m, Vector3(0, 0.84, 3.15), Vector3(0.18, 0.16, 0.2))
-	VmCore._antenna(k, m, Vector3(-1.0, 2.55, -0.8), 1.8)
+
+
+## Two rows of sandbags down each side of the bed and across behind the cab,
+## for the men sitting on its floor.
+static func _sandbagged(k: VehicleModels, m: Node3D) -> void:
+	for row: int in 2:
+		for i: int in 5 - row:
+			for s: float in [-1.0, 1.0]:
+				k._bag(m, Vector3(0.3, 0.19, 0.62), Vector3(s * 0.98, 1.5 + row * 0.17, 0.05 + i * 0.63 + row * 0.3), "canvas", SANDBAG.darkened(0.05 * ((i + row) % 3)), Vector3(0, 0.08 * ((i % 3) - 1), 0))
+		for i: int in 3:
+			k._bag(m, Vector3(0.6, 0.19, 0.3), Vector3((i - 1) * 0.62, 1.5 + row * 0.17, -0.14), "canvas", SANDBAG, Vector3(0, 0.06 * (i - 1), 0))
+
+
+const SANDBAG := Color(0.5, 0.45, 0.34)
