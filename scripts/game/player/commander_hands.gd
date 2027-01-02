@@ -13,6 +13,7 @@ extends Node3D
 ## plane comes in to suit). It's view only: what the rifle hits is the host's.
 
 const SCALE := 0.25
+const FOCUS := preload("res://scripts/shaders/near_focus.gdshader")
 const NEAR := 0.01
 
 ## Poses in the camera's frame, at full size: [where the gun's grip is, its turn
@@ -58,6 +59,7 @@ var quiet := false  # a suppressor: no flame at the muzzle to speak of, more smo
 var flare := 1.0  # how big its flash is (a brake's is bigger)
 var lamp: SpotLight3D  # the torch on the rifle, if he has one
 var laser := false
+var _focus: MeshInstance3D  # what puts it all out of focus at his eye
 var rig: Node3D
 var gun: Node3D
 var flash: MuzzleBlast  # what comes out of it at each round, at the muzzle
@@ -676,7 +678,34 @@ func pose(dt: float, aim: float, sprint: float, reload: float, step: float, stri
 	signals.work(self)
 	flash.going = eye().basis * _going if _going != Vector3.INF else Vector3.ZERO
 	flash.step(dt, eye(), gun.transform)
+	_look_past(aim)
 	light.light_energy = 0.0 if quiet else flash.brightness * lerpf(2.0, 0.4, aim)
+
+
+## With the weapon at his eye (`aim` 1) and his eye on the target, what he holds
+## goes out of focus. Only where the lens's own blur is on (High and up), and
+## not behind a scope, whose picture sees to it (ScopeView).
+func _look_past(aim: float) -> void:
+	var much := smoothstep(0.35, 1.0, aim) if Settings.get_v("dof") else 0.0
+	if much <= 0.0:
+		if _focus != null:
+			_focus.visible = false
+		return
+	if _focus == null:
+		_focus = MeshInstance3D.new()
+		_focus.name = "NearFocus"
+		_focus.mesh = QuadMesh.new()
+		_focus.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_focus.extra_cull_margin = 1000.0
+		var m := ShaderMaterial.new()
+		m.shader = FOCUS
+		m.set_shader_parameter("scaled", SCALE)
+		# (before the glass of the sight and the flash, which lie over it)
+		m.render_priority = Material.RENDER_PRIORITY_MIN
+		_focus.material_override = m
+		add_child(_focus)
+	_focus.visible = true
+	(_focus.material_override as ShaderMaterial).set_shader_parameter("much", much)
 
 
 const THUMB: Array[int] = [13, 14, 15]  # its joints in a hold

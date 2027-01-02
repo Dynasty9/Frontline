@@ -283,6 +283,8 @@ static func glass(gun: Node3D, at: Vector3, size: Vector2, tube := false) -> voi
 		mi.mesh = pane
 	var m := ShaderMaterial.new()
 	m.shader = GLASS
+	m.set_shader_parameter("tube", tube)
+	m.set_shader_parameter("wide", size.x * 0.5)
 	mi.material_override = m
 	mi.position = at
 	mi.rotation.x = -0.12 + (PI * 0.5 if tube else 0.0)  # (leant, as they're made, so it doesn't show him his own face)

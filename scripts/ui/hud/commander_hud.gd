@@ -24,6 +24,7 @@ const KEYS_GO := 1.5
 const POINTS := {0: "N", 45: "NE", 90: "E", 135: "SE", 180: "S", 225: "SW", 270: "W", 315: "NW"}
 const RING := 0.019  # the reflex sight's ring, the angle from its dot (rad)
 const SIGHT_RED := Color(1.0, 0.2, 0.12)
+const SIGHT_HOT := Color(1.0, 0.36, 0.26)  # the brightest of it
 
 var cv: CommanderView
 var _fall := 0.0  # how fast he's coming down, as it's drawn (m/s)
@@ -424,8 +425,7 @@ func _draw_reflex(ci: CanvasItem, size: Vector2) -> void:
 	match cv.hands.mark:
 		"dot":
 			if on:
-				ci.draw_circle(c, 5.0 * k, UiKit.fa(SIGHT_RED, 0.28))
-				ci.draw_circle(c, 2.6 * k, SIGHT_RED, true, -1.0, true)
+				_point_of_light(ci, c, 2.4 * k)
 			return
 		"chevron":
 			# (its point is where the round goes; the ticks either side are for a man running)
@@ -444,13 +444,23 @@ func _draw_reflex(ci: CanvasItem, size: Vector2) -> void:
 		var now := c + Vector2.from_angle(TAU * i / 48.0) * r
 		var now_lit := Geometry2D.is_point_in_polygon(now, glass)
 		if lit and now_lit:
-			ci.draw_line(was, now, UiKit.fa(SIGHT_RED, 0.28), 4.5 * k)
-			ci.draw_line(was, now, SIGHT_RED, 1.6 * k, true)
+			# (a hologram's made with a laser: it's never quite even, and crawls as the eye moves)
+			var grain := 0.80 + 0.20 * sin(i * 12.9898 + cv.hands.gun.position.x * 9000.0) * sin(i * 4.1 + cv.hands.gun.position.y * 7000.0)
+			ci.draw_line(was, now, UiKit.fa(SIGHT_RED, 0.10), 9.0 * k)
+			ci.draw_line(was, now, UiKit.fa(SIGHT_RED, 0.24), 4.2 * k)
+			ci.draw_line(was, now, UiKit.fa(SIGHT_HOT, grain), 1.5 * k, true)
 		was = now
 		lit = now_lit
 	if on:
-		ci.draw_circle(c, 3.6 * k, UiKit.fa(SIGHT_RED, 0.3))
-		ci.draw_circle(c, 1.7 * k, SIGHT_RED)
+		_point_of_light(ci, c, 1.6 * k)
+
+
+## A lit sight's dot: too bright for the eye at its middle, glowing into the coating round it.
+func _point_of_light(ci: CanvasItem, c: Vector2, r: float) -> void:
+	for halo: Array in [[5.0, 0.05], [3.3, 0.09], [2.1, 0.20]]:
+		ci.draw_circle(c, r * float(halo[0]), UiKit.fa(SIGHT_RED, float(halo[1])))
+	ci.draw_circle(c, r, SIGHT_RED, true, -1.0, true)
+	ci.draw_circle(c, r * 0.55, Color(1.0, 0.62, 0.50), true, -1.0, true)
 
 
 ## Through a scope: the wires of the one that's on his rifle, in the picture its
