@@ -38,7 +38,7 @@ extends RefCounted
 ## The slab of low cloud by mood: [base (m: the level the rising air condenses
 ## at, low in the damp of dawn and rain, highest late in a dry afternoon),
 ## thickness (m), fill (how much of the sky is cloud whatever the pattern says:
-## a deck), cumulus (1: heaped, tallest where thickest; 0: sheets. The sun's
+## a deck; below 0, how much less of it is than the pattern says), cumulus (1: heaped, tallest where thickest; 0: sheets. The sun's
 ## heat makes cumulus, so they peak in the afternoon, flatten into
 ## stratocumulus towards dusk and are gone by night), density (per metre at
 ## full), variety (how far the kind of cloud changes across the sky, from
@@ -47,8 +47,11 @@ extends RefCounted
 ## how low that lid lies in the slab), streets (how far the cumulus line up
 ## along the wind)].
 const LAYERS := {
-	"day": [1300.0, 1250.0, 0.0, 0.85, 0.07, 0.5, 0.85, 0.7],
-	"golden": [1500.0, 1000.0, 0.0, 0.72, 0.07, 0.6, 0.5, 0.5],
+	# (fair weather: small flat cumulus, high up and well apart. Lower and
+	# taller, they stood over a man on the ground as hard white heaps that took
+	# up half of what he saw, and drew his eye off the field.)
+	"day": [2400.0, 500.0, -0.1, 0.85, 0.03, 0.35, 0.0, 0.5],
+	"golden": [2600.0, 450.0, -0.1, 0.85, 0.025, 0.35, 0.0, 0.4],
 	"dawn": [900.0, 650.0, 0.0, 0.15, 0.06, 0.2, 0.0, 0.0],
 	"dusk": [1600.0, 750.0, 0.0, 0.42, 0.06, 0.7, 0.2, 0.2],
 	"hazy": [1700.0, 600.0, 0.05, 0.6, 0.03, 0.3, 0.0, 0.3],
@@ -71,8 +74,8 @@ const LAYERS := {
 ## streaks), front (how far into the coming weather the battle is, vc_system:
 ## a fine day has it far off, upwind and low in the sky; rain is under it)].
 const HIGH := {
-	"day": [0.55, 0.5, 0.0, 0.0, 0.2],
-	"golden": [0.6, 0.6, 0.1, 0.0, 0.25],
+	"day": [0.7, 0.0, 0.0, 0.05, 0.2],
+	"golden": [0.8, 0.0, 0.1, 0.05, 0.25],
 	"dawn": [0.55, 0.6, 0.2, 0.05, 0.3],
 	"dusk": [0.65, 0.7, 0.15, 0.0, 0.35],
 	"hazy": [0.5, 0.4, 0.5, 0.3, 0.6],
@@ -100,7 +103,7 @@ const CIRRUS_SPAN := 16000.0
 const ALTO_SPAN := 8000.0
 ## How strongly the sun lights the cloud, as against the sky's light, by mood:
 ## under a deck the sunlight that reaches the cloud is already the deck's.
-const SUN_GAIN := {"overcast": 0.6, "rain": 0.45, "rain_dusk": 0.45, "snow": 0.55, "sandstorm": 0.55, "sand_dusk": 0.45, "night": 0.3, "rain_night": 0.3}
+const SUN_GAIN := {"day": 0.85, "golden": 0.8, "overcast": 0.6, "rain": 0.45, "rain_dusk": 0.45, "snow": 0.55, "sandstorm": 0.55, "sand_dusk": 0.45, "night": 0.3, "rain_night": 0.3}
 ## How much wider the cloud pattern (and so the shadows) is spread while these
 ## clouds are drawn (CloudShadow.set_spread).
 const SPREAD := 3.5

@@ -30,22 +30,21 @@ const SHADE_LIFT := {"night": 1.0, "rain_night": 1.0, "rain_dusk": 0.8, "dusk": 
 const SHADE_LIFT_ELSE := 0.45
 ## The air: where it starts (m from the eye), over how many metres it
 ## thickens, and how much of what lies there it hides at the end of them, by
-## mood. Moods not listed keep the air they have: their weather is in it.
+## mood. (The sky takes its usual share of it, no more: with twice that it
+## all turned the haze's beige.) Moods not listed keep the air they have: their
+## weather is in it.
 const CLEAR := 70.0
 const SPAN := 1400.0
 const AIR := {"day": 0.42, "golden": 0.55, "dawn": 0.6, "dusk": 0.5, "overcast": 0.55, "hazy": 0.8}
-## How much of that air lies over the sky too: it pales the clouds near the
-## skyline into one soft sheet, where they pulled the eye off the ground.
-const OVER_SKY := 0.75
 
-## FL_DEBUG_PERSON=saturation,contrast,shade lift,air,over the sky: these five
-## in place of the mood's own, to tune them, or to see the view as it was
-## without any of this (1,1,1,0,0).
+## FL_DEBUG_PERSON=saturation,contrast,shade lift,air: these four in
+## place of the mood's own, to tune them, or to see the view as it was without
+## any of this (1,1,1,0).
 static var _try := OS.get_environment("FL_DEBUG_PERSON").split_floats(",", false)
 
 
 static func _of(by_mood: Callable, i: int, table: Dictionary, other: float) -> float:
-	return _try[i] if _try.size() == 5 else float(by_mood.call(table, other))
+	return _try[i] if _try.size() == 4 else float(by_mood.call(table, other))
 
 
 ## `by_mood`: Atmosphere.by_mood, which blends a table over the moods the
@@ -71,4 +70,3 @@ static func thicken(fog: FogPlan, by_mood: Callable, k: float) -> void:
 	fog.fog_density = lerpf(fog.fog_density, maxf(air, fog.fog_density), k)
 	fog.fog_depth_begin = lerpf(fog.fog_depth_begin, minf(CLEAR, fog.fog_depth_begin), k)
 	fog.fog_depth_end = lerpf(fog.fog_depth_end, minf(CLEAR + SPAN, fog.fog_depth_end), k)
-	fog.fog_sky_affect = lerpf(fog.fog_sky_affect, maxf(_of(by_mood, 4, {}, OVER_SKY), fog.fog_sky_affect), k)

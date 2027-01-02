@@ -2,7 +2,6 @@ extends UnitTest
 ## Through a man's own eyes the shade is darker, the colour calmer and the far
 ## air thicker (PersonGrade); on the commander's map nothing of it shows.
 
-const NIGHT := "night"
 var _mood := "golden"
 
 
@@ -53,7 +52,7 @@ func test_weather_already_in_the_air_is_never_thinned() -> void:
 
 
 func test_night_keeps_its_light() -> void:
-	_mood = NIGHT
+	_mood = "night"
 	check(is_equal_approx(PersonGrade.saturation(_by_mood, 1.0), 1.0), "Night is drained already")
 	check(is_equal_approx(PersonGrade.contrast(_by_mood, 1.0), 1.0), "Night is dark enough")
 	check(is_equal_approx(PersonGrade.shade_lift(_by_mood, 1.0), 1.0), "Night's shade stays lifted")

@@ -2835,7 +2835,7 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
     thick lying under that lid, parted into rounded cells with cracks of sky between, and a lane of clear air
     round it. In a wind the cumulus stand in streets along it, some three kilometres apart, and their tops lean
     downwind. The sun's heat makes cumulus, so each mood has its place in the daily round (`LAYERS`): sheets at
-    dawn, heaped cumulus through the day, flattening towards dusk and gone by night. Far above them two flat layers
+    dawn, small flat cumulus high up through a fair day, flattening towards dusk and gone by night. Far above them two flat layers
     are drawn in the sky shader itself from a baked pattern (`cloud_high.png`, `VolumetricClouds.HIGH`): cirrus at
     9 km, sheaves of fine fibres of ice all drawn out one way, brightest round the sun and the last cloud lit at
     dusk, and altocumulus at 4.5 km, a field of small soft cells in ranks with clear sky between them, bright
@@ -2851,6 +2851,11 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
     painted sky, whose clouds would clash. The camera and the dome's own eye reach the sky shader through globals
     (`vc_eye`, `vc_dome_from`, `vc_dome_wind`), so neither moving the camera nor a new drawing re-renders the sky's
     lighting.
+  - **The light in person** (`person_grade.gd`, every preset): on foot or in a seat the shade is left darker, the
+    colour is calmer and the air thickens from 70 m out, so what is near stands out from what is far. Where men
+    fight, within some 200 m, there is hardly any haze, and night, rain and blown sand keep their own. It eases in
+    and out with the camera; the commander's view is as it was. A look picked in the settings keeps its own colours.
+    `FL_DEBUG_PERSON=1,1,1,0` shows the view without it.
   - **Time passes** (`time_of_day.gd`, on in Cinematic): the battle's light moves on as it goes. The battle opens at
     its mood's hour (dawn 07:00, midday 13:00, golden hour 16:30, dusk 18:30, night 01:00) and the clock runs six
     times as fast as life, so golden hour reaches full night in about forty minutes and a night battle sees the sky
