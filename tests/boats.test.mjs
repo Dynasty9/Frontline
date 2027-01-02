@@ -117,7 +117,8 @@ test("a boat skids in a hard turn: her bow points inside the way she's going", a
 });
 
 test("the RHIB lands its squad on the beach", async (t) => {
-  for (const seed of [1, 2, 3]) {
+  // (seed 1 is scenarios-air-sea.test.mjs's)
+  for (const seed of [2, 3]) {
     await t.test(`seed ${seed}`, async () => {
       await game.load({ scenario: "naval", seed });
       await game.step(60);

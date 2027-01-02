@@ -18,7 +18,10 @@ func test_all_vehicle_models_use_shared_local_space_surface_maps() -> void:
 				keys.append(key)
 	for team in 2:
 		for kind: String in keys:
-			var model := VehicleModels.build(kind, team, 3)
+			if team == 0:
+				_audit(RosterModels.of(kind).root, false)
+				continue
+			var model := VehicleModels.build(kind, team, RosterModels.SEED)
 			_audit(model.root, false)
 			model.root.free()
 	for kind in ["tank", "heli", "patrol_ship", "blackwasp"]:
