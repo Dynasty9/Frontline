@@ -332,7 +332,35 @@ var _layout_end := 0.0
 ## vehicle]. Each side: infantry squads, support teams, then its vehicles by
 ## where they fight. Both the comparison and the drawing go by it, so they
 ## agree on which rows are on screen.
+## (Kept while what it's laid out from stands: the same squads as gathered,
+## the same living squads and listed vehicles on the same sides, and the same
+## scroll. Ten times a second it laid the same list out again, most of the
+## comparison's time in a big battle once the gathering was kept. The lines
+## are only read after, by the comparison and the drawing.)
 func _layout(teams: Array, sqs: Array, vehs: Array, by_sid: Dictionary) -> Array:
+	var vteams := PackedInt32Array()
+	vteams.resize(vehs.size())
+	for i in vehs.size():
+		vteams[i] = (vehs[i] as Vehicle).team
+	if _layout_key.size() == 6 and is_same(_layout_key[0], by_sid) and _layout_key[1] == teams \
+			and _layout_key[2] == sqs and _layout_key[3] == vehs and _layout_key[4] == vteams \
+			and float(_layout_key[5]) == _scroll:
+		_layout_end = _layout_kept_end
+		return _layout_kept
+	var lines := _lay_out(teams, sqs, vehs, by_sid)
+	_layout_key = [by_sid, teams.duplicate(), sqs.duplicate(), vehs.duplicate(), vteams, _scroll]
+	_layout_kept = lines
+	_layout_kept_end = _layout_end
+	return lines
+
+
+## The last layout (_layout), what it was laid out from, and where it ended.
+var _layout_key: Array = []
+var _layout_kept: Array = []
+var _layout_kept_end := 0.0
+
+
+func _lay_out(teams: Array, sqs: Array, vehs: Array, by_sid: Dictionary) -> Array:
 	var lines := []
 	var y := HEAD_H + 2.0 - _scroll
 	for t: int in teams:

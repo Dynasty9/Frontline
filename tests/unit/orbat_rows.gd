@@ -241,6 +241,55 @@ func test_the_kept_symbols_are_the_squads_own() -> void:
 	_free(f)
 
 
+func test_the_kept_layout_is_a_fresh_one() -> void:
+	var f := _field()
+	var world: World = f[0]
+	var orbat: HudOrbat = f[2]
+	var tank := Vehicle.new()
+	tank.vkind = "tank"
+	tank.team = 0
+	var heli := Vehicle.new()
+	heli.vkind = "heli"
+	heli.team = 1
+	var vehs: Array = []
+	# nothing, a man moved to another squad, a whole squad killed, the list
+	# scrolled, vehicles joining, one gone over to the other side, one
+	# leaving, a man joining: every layout must be the one laid out afresh
+	var steps: Array[Callable] = [
+		func() -> void: pass,
+		func() -> void: world.soldiers[3].sid = 207,
+		func() -> void: _kill_squad(world, 104),
+		func() -> void: orbat._scroll = 40.0,
+		func() -> void: vehs.append_array([tank, heli]),
+		func() -> void: tank.team = 1,
+		func() -> void: orbat._scroll = 0.0,
+		func() -> void: vehs.erase(heli),
+		func() -> void: world.soldiers[60].sid = 0,
+	]
+	for step: Callable in steps:
+		step.call()
+		for teams: Array in [[0, 1], [0], [1]]:
+			var listed := vehs.filter(func(v: Vehicle) -> bool: return v.team in teams)
+			var by_sid := orbat._squads_by_sid(world, teams)
+			var sqs := orbat._living_squads(by_sid)
+			var kept := orbat._layout(teams, sqs, listed, by_sid)
+			var kept_end := orbat._layout_end
+			assert(orbat._layout(teams, sqs, listed, by_sid) == kept and orbat._layout_end == kept_end,
+				"Asked again, the same layout must come back")
+			var fresh := orbat._lay_out(teams, sqs, listed, by_sid)
+			assert(kept == fresh, "The layout for sides %s must be a fresh one's" % [teams])
+			assert(kept_end == orbat._layout_end, "The layout must end where a fresh one does")
+	tank.free()
+	heli.free()
+	_free(f)
+
+
+func _kill_squad(world: World, sid: int) -> void:
+	for s: Soldier in world.soldiers:
+		if s.sid == sid:
+			s.life = Soldier.Life.DEAD
+
+
 ## Every squad's symbol in the list's layout is the one a fresh look at its men gives.
 func _check_symbols(world: World, orbat: HudOrbat, teams: Array) -> void:
 	var lo: int = teams[0]
