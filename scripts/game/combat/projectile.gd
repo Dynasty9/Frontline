@@ -1328,7 +1328,7 @@ func _shouldered() -> bool:
 ## hangs there afterwards drawn out in a loose spiral. How far off that line
 ## it is `on` seconds after lighting (m, across and up), no two alike: a hand's
 ## breadth or two, so it still goes in where it was fired at.
-const SCREW := 0.3
+const SCREW := 0.42
 static func corkscrew(on: float, salt: float) -> Vector2:
 	if on <= 0.0:
 		return Vector2.ZERO
@@ -1565,7 +1565,7 @@ func _lay_rocket_smoke(g: GunFx, came: Vector3, step: float, back: Vector3) -> v
 		var n := clampi(int(step / 0.17), 1, 40)
 		for i in n:
 			var on := _motor_was + came * ((float(i) + randf()) / float(n))
-			g.puff(on, back * randf_range(1.0, 4.0) + GunFx._jit(0.5), 0.13, randf_range(0.5, 0.8) * thick, randf_range(1.2, 2.0), Color(0.85, 0.84, 0.82, 0.5), 2.6, 0.2, 0.0, 0.85, 0.0, 0.035)
+			g.puff(on, back * randf_range(1.0, 4.0) + GunFx._jit(0.5), 0.11, randf_range(0.34, 0.6) * thick, randf_range(1.0, 1.8), Color(0.82, 0.81, 0.79, 0.42), 2.6, 0.2, 0.0, 0.85, 0.0, 0.035)
 	# (the band that stays: fewer, each its own slow drift, so it frays. Laid by
 	# the metre flown, not the frame, or a fast machine would lay it thicker)
 	_band += step / (0.34 if lit else 0.5)
@@ -1573,7 +1573,7 @@ func _lay_rocket_smoke(g: GunFx, came: Vector3, step: float, back: Vector3) -> v
 	_band -= float(int(_band))
 	for i in bands:
 		var on := _motor_was + came * ((float(i) + randf()) / float(bands))
-		g.trail_puff(on, back * randf_range(0.5, 2.5) + GunFx._jit(0.55), 0.17 * thick, randf_range(0.75, 1.25) * thick, randf_range(5.0, 9.5), Color(0.84, 0.83, 0.81, randf_range(0.34, 0.5) * thick), 1.7, 0.05)
+		g.trail_puff(on, back * randf_range(0.5, 2.5) + GunFx._jit(0.55), 0.14 * thick, randf_range(0.5, 1.2) * thick, randf_range(4.0, 9.5), Color(0.8, 0.79, 0.77, randf_range(0.2, 0.38) * thick), 1.7, 0.05)
 	var gy := g.ground_y(_motor_was)
 	if _motor_was.y - gy < 2.2 and world.fx._cam_d(_motor_was) < 120.0:
 		_dust += step / 1.5

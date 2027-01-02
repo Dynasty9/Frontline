@@ -77,7 +77,7 @@ scenarioTests([
     scenario: "rpgs",
     seed: 1,
     secs: 25,
-    does: "RPG teams behind a wall fire on a supply column crossing in front of them",
+    does: "RPG teams behind a wall fire on a column crossing in front of them",
     check: async (f) => {
       f.atLeast("rocket", 4, "one rocket after another");
       f.atLeast("vehicle_destroyed", 1, "and they stop at least one lorry");

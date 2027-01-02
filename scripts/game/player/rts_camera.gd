@@ -85,6 +85,8 @@ var _g_pos := [Vector3.ZERO, Vector3.ZERO]
 var _g_yaw := [0.0, 0.0]
 var _g_tilt := [0.0, 0.0]
 var _g_moves := false
+## how low the camera may come: footage can go down among the men (--cam-low)
+var film_floor := MIN_HEIGHT
 ## a camera move for footage (--cam-path), and how far into it the camera is
 var path: CameraPath = null
 var _path_t := 0.0
@@ -727,7 +729,7 @@ func _apply() -> void:
 	rotation = Vector3(deg_to_rad(pitch()), yaw, 0)
 	cam.position = Vector3(0, 0, dist)
 	if world != null:
-		position.y += maxf(0.0, world.ground_y(cam.global_position) + MIN_HEIGHT - cam.global_position.y)
+		position.y += maxf(0.0, world.ground_y(cam.global_position) + film_floor - cam.global_position.y)
 		position.y += _roof_lift(cam.global_position)
 	# the commander hears the battle from the ground he's looking at
 	Sfx.ear = Vector3(focus_pos.x, world.ground_y(focus_pos) + 1.7 if world != null else focus_pos.y, focus_pos.z)

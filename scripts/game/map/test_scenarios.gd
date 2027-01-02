@@ -1437,16 +1437,18 @@ func _strikes() -> void:
 			next.take_damage(next.hp + 1.0, null))
 
 
-## RPG teams lying up behind a field wall as a supply column crosses in front
+## RPG teams lying up behind a field wall as a column crosses in front
 ## of them, sixty metres off: one rocket after another, to see and hear them
-## fired, fly and strike (rocket in the counters). Nobody in the column can
-## shoot back.
+## fired, fly and strike (rocket in the counters). The column
+## only shoots back.
 func _rpgs() -> void:
 	for i in 5:
 		gen._spawn("low_wall", Vector3(-12 + i * 6.0, 0, 8), 0.0, -1, {"size": Vector3(4, 1, 0.5)})
-	gen._house(Vector3(-26, 0, -62), 9.0, 7.0, 0.0, 1.0, false, 0.0)
-	gen._house(Vector3(20, 0, -66), 8.0, 7.0, 0.2, 1.0, false, 0.0)
-	gen._woods(Vector3(46, 0, -58), 9)
+	# a hamlet along the far side of the way the column takes, trees between
+	for at: Vector3 in [Vector3(-66, 0, -61), Vector3(-45, 0, -64), Vector3(-26, 0, -62), Vector3(-4, 0, -65), Vector3(18, 0, -62)]:
+		gen._house(at, 9.0, 7.0, 0.0, 1.0, false, 0.0)
+	for at: Vector3 in [Vector3(-56, 0, -80), Vector3(-34, 0, -82), Vector3(-12, 0, -80), Vector3(46, 0, -60), Vector3(-34, 0, 2)]:
+		gen._woods(at, 8)
 	# (they let the column come on, then fire one after another)
 	var first := 4.0
 	for i in 3:

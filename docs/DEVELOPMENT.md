@@ -459,6 +459,7 @@ Scenarios, AI-vs-AI battles and missions run offline: they take no port, so any 
                                                       beside the first vehicle of that kind)
 --pitch=-14 --cam-yaw=-0.84                           fixed camera pitch (degrees) and heading (model close-ups)
 --cam-path="0,3,36,9,-14,0.4;8,10,0,40,-22,0.2"      a smooth camera move for footage: keys of t,x,z,zoom,pitch,yaw (CameraPath)
+--cam-low=1.6                                         let that camera down to this height off the ground, among the men (6.5 m otherwise)
 --keys-test                                           the key bindings end to end: names and matching, clashes, rebound
                                                       keys reaching the game, a held key panning the camera, the console
                                                       keeping the keys typed into it, the Controls
@@ -558,7 +559,7 @@ FL_DEBUG_PILOT_SIGHT=ring|reflex|station|telescope (env)  a car's Sight view sho
                                                       ground it leaves: earth turned over, holes running together, soot (shell_landed)
 --scenario=strikes                                    a tank hit again and again, shells bursting overhead, a hulk brewing up and a
                                                       house losing its walls, on cue, to look at (shot_impact, collapse_dust)
---scenario=rpgs                                       three RPG teams behind a field wall fire on a supply column crossing 60 m
+--scenario=rpgs                                       three RPG teams behind a field wall fire on a column crossing 60 m
                                                       off, to see and hear rockets fired, fly and strike (rocket)
 --scenario=smoke                                      every kind of smoke and dust side by side, on cue, to look at: a grenade's, a
                                                       mortar bomb's and a heavy shell's bursts, a burning roof, a house's end wall
