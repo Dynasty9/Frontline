@@ -674,8 +674,8 @@ cheapest that can show what you're checking:
 | test-port test | `tests/*.test.mjs` | a game per file, a load per test | orders given as a commander would, and what the battle does with them |
 
 Run them all with `npm test` in `tests/`, with `GODOT` set to your Godot executable (`FL_TEST_VERBOSE=1` echoes
-the games' output). On Windows or Linux, build the native extension first, as CI does (`python tools/build_native.py`,
-then `--import`): without it the game runs its GDScript fallbacks where it still has them, which keep the rules
+the games' output). On Windows or Linux, build the native extension first, as CI does (`python tools/build_native.py --checks`,
+which also checks the library's every call to the engine, then `--import`): without it the game runs its GDScript fallbacks where it still has them, which keep the rules
 but can tip a close fight the other way, so a scenario's counters can fall short of what CI saw. The first game each
 file starts warns when it isn't loaded. CI runs everything in `tests/` and nothing else, split four ways by
 `tests/run.mjs`: shards of about equal length, by how long each file took last time (`tests/timings.json`), each

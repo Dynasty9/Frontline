@@ -68,8 +68,8 @@ func _knock_out(kind: String, at: Vector3, brew_up := 0) -> Structure:
 	v.eid = 5000 + int(at.x)  # (clear of the wrecks' own ids)
 	v.brew_up_next = brew_up
 	v.take_damage(v.max_hp * 3.0, null)
-	for st in field.get_children():
-		if st is Structure and st.skind == "wreck" and st.vk == kind and Defs.flat(st.position - at).length() < 1.0:
+	for st in field.structures:
+		if st.skind == "wreck" and st.vk == kind and Defs.flat(st.position - at).length() < 1.0:
 			return st
 	return null
 

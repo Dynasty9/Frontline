@@ -968,7 +968,7 @@ func spawn(kind: String, props: Dictionary) -> Entity:
 		e.position.y = maxf(e.position.y, ground_y(e.position))
 	e.name = "E%d" % e.eid
 	_register(e)
-	add_child(e)
+	house(e)
 	e.on_spawned()
 	if has_view and loaded and e is Structure:
 		# (what a timer's deferred call puts up comes after this frame's moves
@@ -989,6 +989,24 @@ func spawn(kind: String, props: Dictionary) -> Entity:
 	if _staged:
 		_answer_window()
 	return e
+
+
+## Puts an entity into the scene. The structures, some thirteen thousand on a
+## 2 km map, hang from a node of their own: whenever anything joined or left the
+## world (a shell fired, a wall down), the engine numbered all its children again
+## before the next frame: 0.3 ms a frame in a big fight, all of it in a few of them.
+func house(e: Entity) -> void:
+	if not e is Structure:
+		add_child(e)
+		return
+	if _structures_home == null:
+		_structures_home = Node3D.new()
+		_structures_home.name = "Structures"
+		add_child(_structures_home)
+	_structures_home.add_child(e)
+
+
+var _structures_home: Node3D
 
 
 ## The men's rows in their bodies' table, in the order of `soldiers`.
@@ -1092,7 +1110,9 @@ func despawn(e: Entity) -> void:
 	e.visible = false
 	e.set_process(false)
 	_graveyard.append([e, time + 240.0])
-	remove_child.call_deferred(e)
+	var home := e.get_parent()
+	if home != null:
+		home.remove_child.call_deferred(e)
 
 
 ## (despawn) A man out of the battle's lists, his row and his squad.
