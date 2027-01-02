@@ -1218,8 +1218,6 @@ func _take_triangles(job: BatchJob, st: Variant) -> void:
 	job.models[st.eid] = st.model
 
 
-## FL_NO_SHARED_CORNERS=1: every triangle with three corners of its own, to compare.
-static var share_corners := not OS.has_environment("FL_NO_SHARED_CORNERS")
 ## What a block's mesh gathers from each of its pieces.
 const TAKEN: Array[String] = ["v", "n", "c", "uv", "same", "same_place"]
 
@@ -1230,7 +1228,7 @@ const TAKEN: Array[String] = ["v", "n", "c", "uv", "same", "same_place"]
 ## at a time as it's taken, so no piece uses a corner of its neighbour's, which
 ## is blanked when that one leaves the block (unbatch).
 static func _share_corners(group: Dictionary, at: int) -> void:
-	if not share_corners:
+	if not SharedCorners.on:
 		group["same"] = PackedInt32Array()
 		group["same_place"] = PackedInt32Array()
 		return

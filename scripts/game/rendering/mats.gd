@@ -694,6 +694,7 @@ static func _emit(root: Node3D, groups: Dictionary, single: bool) -> void:
 			if keep_flat:
 				flat[am2.get_surface_count()] = _flat_of(g2)
 			var lods2 := _lods_of(arrays2, g2)
+			SharedCorners.share(arrays2, lods2)
 			pack(am2, arrays2, lods2)
 			if bench:
 				bench_note(am2, arrays2, lods2)
@@ -767,7 +768,7 @@ static func _emit_steps(root: Node3D, groups: Dictionary, spread := false) -> Ar
 			from = to
 	for cuts: Array in shadows:
 		if async_meshes:
-			steps.append(MeshJob.new(_proxy_arrays.bind(cuts), _attach_proxy.bind(root)).as_step())
+			steps.append(MeshJob.new(_proxy_arrays.bind(cuts), _attach_proxy.bind(root), true).as_step())
 		else:
 			steps.append(_emit_proxy.bind(root, cuts))
 	return steps
@@ -866,15 +867,18 @@ static var steps_block := false
 class MeshJob extends RefCounted:
 	var make: Callable
 	var attach: Callable
+	var _shadow := false  # only ever a shadow (see SharedCorners.share)
+	var _shared := false
 	var _arrays: Array = []
 	var _lods := {}
 	var _flags := 0
 	var _am: ArrayMesh = null
 	var _task := -1
 
-	func _init(with_arrays: Callable, then_attach: Callable) -> void:
+	func _init(with_arrays: Callable, then_attach: Callable, shadow := false) -> void:
 		make = with_arrays
 		attach = then_attach
+		_shadow = shadow
 
 	## The job as a step (a Callable that keeps it: one made of `step` alone
 	## wouldn't, and the job would be gone before its turn).
@@ -882,11 +886,20 @@ class MeshJob extends RefCounted:
 		return Mats._job_step.bind(self)
 
 	func step() -> bool:
-		if _task < 0:
+		if _arrays.is_empty():
 			var a: Array = make.call()
 			_arrays = a[0]
 			_lods = a[1]
 			_flags = a[2]
+			if not Mats.steps_block:
+				return false
+		# (a step of its own: a big mesh's is a few milliseconds)
+		if not _shared:
+			_shared = true
+			SharedCorners.share(_arrays, _lods, _shadow)
+			if not Mats.steps_block:
+				return false
+		if _task < 0:
 			# (made here and only filled on the worker: a new mesh takes a
 			# slot in the renderer's list of meshes, which on the dummy
 			# renderer the tests use isn't safe from two threads at once)
@@ -971,6 +984,7 @@ static func _emit_group(root: Node3D, g: Dictionary, proxied: bool) -> void:
 	mark("emit group")
 	var am := ArrayMesh.new()
 	var lods := _lods_of(arrays, g)
+	SharedCorners.share(arrays, lods)
 	pack(am, arrays, lods)
 	if bench:
 		bench_note(am, arrays, lods)

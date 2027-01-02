@@ -78,6 +78,8 @@ static func shadow_proxy_node(v: PackedVector3Array, n: PackedVector3Array, dyna
 	if not lod.is_empty():
 		MergeLods.grow_iota(v.size())
 		lods = MergeLods.lod_surface(arrays, lod, v.size(), MergeLods.iota_table)
+	if not dynamic:
+		SharedCorners.share(arrays, lods, true)
 	var am := ArrayMesh.new()
 	Mats.pack(am, arrays, lods, Mesh.ARRAY_FLAG_USE_DYNAMIC_UPDATE if dynamic else 0)
 	if Mats.bench:
