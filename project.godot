@@ -110,6 +110,22 @@ probe_occ_rect={
 "type": "vec4",
 "value": Vector4(0, 0, 0, 0)
 }
+probe_room_a={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+probe_room_a_at={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+probe_room_b={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+probe_room_b_at={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
 grass_light_a={
 "type": "sampler2D",
 "value": ""

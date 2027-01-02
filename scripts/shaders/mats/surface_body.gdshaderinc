@@ -2,6 +2,7 @@
 uniform float snow_hold = 1.0;  // how much of it this surface holds (none on a floor indoors, little on a man)
 uniform float weathering = 0.0;
 uniform bool grain_horizontal = false;
+uniform bool faceted = false;  // a coarse mesh shaded round (a trunk): its picture is laid on by the way each flat face really looks
 uniform bool ridged_sheet = false;
 uniform bool worn_armour = false;
 #if CURRENT_RENDERER != RENDERER_COMPATIBILITY

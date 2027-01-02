@@ -383,3 +383,24 @@ func test_the_last_of_the_load_is_all_the_probes() -> void:
 	eq(LightProbes.loading_budget(160000, false), LightProbes.LAY_LOADING_US, "a share while the scenery builds")
 	eq(LightProbes.loading_budget(160000, true), 160000, "all of it once the scenery is up")
 	eq(LightProbes.loading_budget(0, true), LightProbes.LAY_LOADING_US, "and never less than the share")
+
+
+## The room the shader is given is the one under the roof: a point in it comes
+## out within half its size, whichever way the house is turned.
+func test_a_room_is_where_its_roof_is() -> void:
+	var roof := Structure.new()
+	roof.skind = StructureKind.ROOF
+	roof.position = Vector3(20, 1, -8)
+	roof.size = Vector3(8, 3, 5)
+	roof.yaw = 0.7
+	var room := LightProbes.room_of(roof)
+	var mid: Vector4 = room[0]
+	var at: Vector4 = room[1]
+	for corner: Vector2 in [Vector2(3.9, 2.4), Vector2(-3.9, 2.4), Vector2(3.9, -2.4)]:
+		var p := roof.position + Basis(Vector3.UP, roof.yaw) * Vector3(corner.x, 1, corner.y)
+		# (as probe_indoors turns it)
+		var q := Vector2(p.x - mid.x, p.z - mid.y)
+		var l := Vector2(at.x * q.x - at.y * q.y, at.y * q.x + at.x * q.y)
+		check(l.distance_to(corner) < 0.001, "%s comes out at %s" % [corner, l])
+	check(at.z == 1.0 and at.w == 4.0, "floor and eaves")
+	roof.free()
