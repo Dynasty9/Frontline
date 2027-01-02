@@ -1,0 +1,20 @@
+Grenades, third pass, commit 1170f09e9, Cinematic, 1600x900. m67-tap.webm is 2.5 s, m67-held.webm 5.5 s and f1.webm 4 s, each from second 17.7 of its take. The release sheets show every frame from 18.80 s; the other two every 2nd frame from 18.50 s.
+
+[tap3]
+python3 tools/launch.py film --timeout 1800 --engine=--write-movie --engine=build/fp/tap3.avi --engine=--fixed-fps --engine=60 -- --scenario=hidden --static --mood=golden --play --team=0 --seed=3 --drop-after=0.2 --drop=24,-79 "--set=edge_pan:false" --pilot-view=Eyes "--pilot-track=at:1,aim:3.14,pitch:0.1/at:18,aim:3.14,pitch:0.1,smoke:1/at:18.1,aim:3.14,pitch:0.1/at:45,aim:3.14,pitch:0.1" --quit-after=25.5
+
+[held3]
+python3 tools/launch.py film --timeout 1800 --engine=--write-movie --engine=build/fp/held3.avi --engine=--fixed-fps --engine=60 -- --scenario=hidden --static --mood=golden --play --team=0 --seed=3 --drop-after=0.2 --drop=24,-79 "--set=edge_pan:false" --pilot-view=Eyes "--pilot-track=at:1,aim:3.14,pitch:0.1/at:18,aim:3.14,pitch:0.1,smoke:1/at:20.2,aim:3.14,pitch:0.1/at:45,aim:3.14,pitch:0.1" --quit-after=25.5
+
+[f13]
+python3 tools/launch.py film --timeout 1800 --engine=--write-movie --engine=build/fp/f13.avi --engine=--fixed-fps --engine=60 -- --scenario=hidden --static --mood=golden --play --team=1 --seed=3 --drop-after=0.2 --drop=-14,-45 "--set=edge_pan:false" --pilot-view=Eyes "--pilot-track=at:1,aim:3.14,pitch:0.1/at:18,aim:3.14,pitch:0.1,smoke:1/at:18.1,aim:3.14,pitch:0.1/at:45,aim:3.14,pitch:0.1" --quit-after=25.5
+
+sha256
+dfb2ac051e5a5ff1abacb5fac40c659676662a1e12772b4afcb1fd10ca38cd73  f1-release-every-frame.jpg
+839b5e8574c86785bde9ae23999bf613763822c06ae169a218f3d36bd9aa7582  f1-sheet.jpg
+6579adfc82c26180ebc5239587148561b790aeec0a229c95f618ef4c7bac3d86  f1.webm
+b5ac7bd60273767eb0c8527d29e445a2d6af2e01c4e734d6687938c3dc5ed26b  grenade.jpg
+a65c29c0d24c277fcc5b89f2b9a888416f27e5c6b5c09f32adc6953bc4b1180e  m67-held.webm
+2d397b2ee55a836f99859b80da91150f39a0f1c48709aecc81e3f8a87e0c99d1  m67-release-every-frame.jpg
+1a4e84ba8e2123a497ac61e1c4c24ed6ecc42de416d9aecb1187779a9a91a581  m67-sheet.jpg
+ac49a91f97793898da6f881fb961c3b700c3c5bc5bec0661598e479a1b0449af  m67-tap.webm
