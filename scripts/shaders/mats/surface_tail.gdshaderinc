@@ -259,6 +259,9 @@ void fragment() {
 	}
 	#endif
 	vec3 an = abs(tn);
+	// (by the rounded shading normal, a trunk's face got its bark from the
+	// wrong side, smeared across it in bands)
+	if (faceted) { an = abs(normalize(cross(dFdx(wpos), dFdy(wpos)) + vec3(0.0, 1e-9, 0.0))); }
 	// A vehicle's height above where it stands, in its own frame, so its dust
 	// and mud ride with it and keep their line however the hull pitches and
 	// rolls: the part's own height on its pivot plus how high that pivot sits

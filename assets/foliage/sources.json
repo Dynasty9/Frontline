@@ -11,13 +11,13 @@
   },
   {
     "file": "broadleaf-leaves_diff.jpg",
-    "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/tree_small_02/tree_small_02_leaves_diff_1k.jpg",
-    "sha256": "261e7d7a5ac7d2e16ea8823ff8510be8f3f615999724232994039ad2885e5c36"
+    "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/4k/tree_small_02/tree_small_02_leaves_diff_4k.jpg",
+    "sha256": "afb62fb009cc1a8b1e659cff28973536f987a0035de44fc8776b3ccdbe838e54"
   },
   {
-    "file": "broadleaf-leaves_alpha.jpg",
-    "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/tree_small_02/tree_small_02_leaves_alpha_1k.jpg",
-    "sha256": "66d49e18d043c483d0f4a8638f379ec164e30a61e9c10e60384e72815ca0bb40"
+    "file": "broadleaf-leaves_alpha.png",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Models/png/4k/tree_small_02/tree_small_02_leaves_alpha_4k.png",
+    "sha256": "1f8bfbfb6f790d9dfff6c6179082a99b058f740bb8afdcbd697038170b7e42f7"
   },
   {
     "file": "models/fir_tree_01_1k.gltf",

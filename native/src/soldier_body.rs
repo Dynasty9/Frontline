@@ -3486,15 +3486,38 @@ row_api!(SoldierBody, men, [
     }
 
     /// The men who could stand in the ground's shade grid (UnitShade._gather),
-    /// as their places in `slots` (slots as for upkeep_all), in order: each
-    /// still there and standing inside `lo`..`hi` (the grid and a margin, as
-    /// the script compares them), not gone, dead or hidden, and not riding.
-    /// Most of an army is off the grid, so the script looks only at these
-    /// rather than at every man four times a second.
+    /// as their places in `slots` (slots as for upkeep_all): each still there
+    /// and standing inside `lo`..`hi` (the grid and a margin, as the script
+    /// compares them), not gone, dead or hidden, not riding, and on the ground
+    /// (no more than `above` over the terrain's dug and cratered height, `dh`
+    /// a grid of `dn` a side, `dres` to the metre, `h` half the map, as
+    /// TerrainMap.deform_at reads it; an empty `dh` is flat ground), split
+    /// into those within
+    /// `near2` (squared) of the camera at `eye` and the rest, each in the
+    /// army's order. The sums are taken in the precision the script took them
+    /// (the ground in doubles, the distance in singles), so the same men land
+    /// on the same side. Most of an army is off the grid, so the script looks
+    /// only at these rather than at every man four times a second. Answers
+    /// [near, later].
     #[func]
-    fn shade_near(slots: PackedInt32Array, lo: Vector2, hi: Vector2) -> PackedInt32Array {
+    #[allow(clippy::too_many_arguments)]
+    fn shade_split(
+        slots: PackedInt32Array,
+        lo: Vector2,
+        hi: Vector2,
+        eye: Vector3,
+        near2: f64,
+        dh: PackedFloat32Array,
+        h: f64,
+        dres: f64,
+        dn: i64,
+        above: f64,
+    ) -> VarArray {
+        let heights = dh.as_slice();
+        let flat = heights.is_empty();
         TABLE.with_borrow(|t| {
-            let mut out = PackedInt32Array::new();
+            let mut near = PackedInt32Array::new();
+            let mut later = PackedInt32Array::new();
             for (k, &slot) in slots.as_slice().iter().enumerate() {
                 let m = &t.men[slot as usize];
                 if m.gone || m.riding || m.life == LIFE_DEAD || m.life == LIFE_HIDDEN {
@@ -3510,8 +3533,36 @@ row_api!(SoldierBody, men, [
                 if p.x < lo.x || p.z < lo.y || p.x > hi.x || p.z > hi.y {
                     continue;
                 }
-                out.push(k as i32);
+                let ground = if flat {
+                    0.0
+                } else {
+                    let fx = (p.x as f64 + h) * dres - 0.5;
+                    let fz = (p.z as f64 + h) * dres - 0.5;
+                    let x0 = (fx.floor() as i64).clamp(0, dn - 2);
+                    let z0 = (fz.floor() as i64).clamp(0, dn - 2);
+                    let tx = (fx - x0 as f64).clamp(0.0, 1.0);
+                    let tz = (fz - z0 as f64).clamp(0.0, 1.0);
+                    let i = (z0 * dn + x0) as usize;
+                    let at = |j: usize| heights[j] as f64;
+                    let lerp = |a: f64, b: f64, w: f64| a + (b - a) * w;
+                    let a = lerp(at(i), at(i + 1), tx);
+                    let b = lerp(at(i + dn as usize), at(i + dn as usize + 1), tx);
+                    lerp(a, b, tz)
+                };
+                if p.y as f64 - ground > above {
+                    continue;
+                }
+                let (dx, dy, dz) = (p.x - eye.x, p.y - eye.y, p.z - eye.z);
+                let d2: f32 = dx * dx + dy * dy + dz * dz;
+                if (d2 as f64) < near2 {
+                    near.push(k as i32);
+                } else {
+                    later.push(k as i32);
+                }
             }
+            let mut out = VarArray::new();
+            out.push(&near.to_variant());
+            out.push(&later.to_variant());
             out
         })
     }

@@ -1,10 +1,27 @@
 {
-  "entry": "changelog/unreleased/no-grey-men-at-the-edge.md",
-  "summary": "A soldier lying half out of the picture was drawn as the plain grey figure meant for men far off. He now keeps his uniform and gear until he is wholly out of view.",
-  "medium": "text",
-  "stage": "Text draft. Before and after pictures still to come.",
-  "rationale": "No verified footage is attached yet. Planned Cinematic pair of a man lying at the edge of the picture.",
+  "entry": "changelog/v2.12.0/no-grey-men-at-the-edge.md",
+  "summary": "A soldier half out of the picture, such as a squadmate right beside you on foot, was drawn as the plain grey figure meant for men far off. He now keeps his uniform and gear until he is wholly out of view.",
+  "medium": "still",
+  "stage": "Game renders on the MacBook Pro (Cinematic, Forward+), seed 3, the same place and turn of the head on foot, before and after. The men stand or kneel in different places.",
+  "rationale": "The fault is how one man is drawn, so one still each shows it plainly.",
   "source_ref": "HEAD",
-  "sources": [],
-  "output": null
+  "sources": [
+    {
+      "file": "changelog/v2.12.0/no-grey-men-at-the-edge/before.jpg",
+      "sha256": "45d501cbb5a229cef30a99d093ea30d7c77d731c1bef0b40ed7604bd72cab5d6"
+    },
+    {
+      "file": "changelog/v2.12.0/no-grey-men-at-the-edge/after.jpg",
+      "sha256": "27ca36f3b1ff2977af583ac6a55a2efafaeb65be495f4a6207e25b22b92852a0"
+    }
+  ],
+  "output": null,
+  "rendered_on": "Apple M4 Pro, Forward+, Cinematic",
+  "capture": {
+    "renderer": "Godot 4.8 Forward+ (Metal), Cinematic preset, 1920x1080, Apple M4 Pro",
+    "view": "on foot with --pilot-view=Eyes, frame 10; the exact command is in review/twentysixth/notes.txt on the renders branch",
+    "crop": "1840x1035 of 1920x1080, before and after alike",
+    "before": "ed8141800",
+    "after": "fc14ccde0"
+  }
 }

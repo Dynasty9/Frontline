@@ -5899,3 +5899,72 @@ frames): the comparison 355 (gathering the men 102, laying out the lines 87,
 the rows on screen 100, which squads are alive 27), drawing the sheet when it
 changed about 190. The layout's squad symbols and the rows' states are what
 is left.
+
+## A walled-in man asks again seldom as the danger moves on (1 January 2027)
+
+In the AI battle at 2048 m, seed 4, three men of one squad stand inside a
+building that went up round them at their base, about (-155, -984), from
+160 s on, under orders across the map. #1166 kept them from asking for their
+route every tick, but they still asked again each time their side's picture
+of the danger moved on: about once a second while there's fighting anywhere.
+Each time it was the same 2 km route, one of them searched at the start of
+the tick itself (6 to 7 ms, `Nav.take_paths`' rounds at once) and two beside
+it, for the rest of the battle. What walls them in is the ground, so for the
+danger alone a walled-in man now asks again only every 10 s
+(`Soldier.WALLED_IN_DANGER_WAIT`); a change to the ground, or repairs
+waiting, still has him ask at once.
+
+Cloud machine, 2 cores, 8 GB, Godot 4.8 headless, native extension built
+with the installed cargo, against main at ea77869. `--aivai --map-size=2048
+--seed=4 --perf-at=5 --perf-ticks=45000 --perf-details`, `--fixed-fps 30`
+(1,500 s of battle), one run at a time, four of each:
+
+| | ticks over 12 ms | over 16.7 ms | over 20 ms | worst tick (ms) | p99 (ms) |
+| --- | --- | --- | --- | --- | --- |
+| main | 230, 121, 145, 129 | 77, 22, 34, 12 | 19, 5, 5, 0 | 34.9, 27.8, 22.4, 19.4 | 9.05, 8.31, 9.03, 8.44 |
+| this | 82, 74, 94, 90 | 11, 16, 13, 19 | 0, 1, 1, 2 | 19.4, 26.8, 20.1, 26.0 | 7.93, 7.85, 7.92, 8.11 |
+
+Between 380 and 400 s, when the danger moves every second: 13 to 15 ticks
+over 12 ms on main, 2 here. The battle's worst tick is still a route, now
+one squad's own first route across the map, the next one to look at.
+## The ground's shade sorts its men near and far from their rows (2 January 2027)
+
+Four times a second the shade under men and vehicles (`UnitShade._gather`)
+took the men its native call found inside the grid (`SoldierBody.shade_near`)
+and looked at each again in script: whether he was still there, the ground
+under him (`TerrainMap.deform_at`, a script call a man), whether he stood more
+than `ABOVE` over it, and his distance from the camera, to put him among the
+near men or the far. The one native call now does all of it
+(`SoldierBody.shade_split`, which replaces `shade_near`): it reads the
+terrain's heights as `deform_at` does, in doubles, and the distance in
+singles as `Vector3.distance_squared_to` takes it, and answers the near men
+and the far, each in the army's order; the script only lists them. Test:
+`unit_shade.gd` (`test_the_men_gathered_from_their_rows_are_the_scripts`, now
+also on rough random ground with men a ten-thousandth of a metre either side
+of `ABOVE` and a millimetre either side of `NEAR`: the very men, rows and
+split the script's walk gives).
+
+Main and this in turn, three rounds each (2-core cloud VM, 8 GB, Godot 4.8,
+native extension built with the installed stable cargo, the same library for
+both, dummy renderer under a virtual display, 1920x1080, Low,
+`--scenario=stress --units=500 --stress-mode=combat --seed=3 --preset=low
+--perf-at=5 --perf-ticks=900`), the shade's own time (`unit_shade`), ms over
+the run:
+
+| | main | this |
+| --- | --- | --- |
+| unit_shade | 256.8, 264.3, 258.3 | 203.0, 194.1, 203.5 |
+
+Lower in every pair: about 60 ms less over the run, a fifth of the shade's
+time (about 0.07 ms a frame with 500 men). Main-thread script time only, on
+the stand-in renderer: no GPU time or frame rate measured.
+
+Where the shade's time went on main (temporary timers, one run, ms over the
+run, the timers' own cost included): gathering 96, placing the capsules 87
+(the native call and its arrays), laying out the cells 23, sending the arrays
+26. Looked at the same day and left, ms over the run on main: the overlay's
+symbols 1,052, labels 993, men on screen 707, speech 705 and groups 662
+(`hud_overlay.gd`, changed by an open pull request), the men's frame 5,886 and
+the distant men 552 (`soldier_view_batch.gd`, likewise), the HUD 488, the
+order of battle 470, the camera 316, the atmosphere 274, input 243 and the air
+layers 226 (each changed by an open pull request), the minimap 194.

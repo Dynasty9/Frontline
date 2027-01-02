@@ -446,11 +446,91 @@ func test_a_shadow_proxy_joins_its_casters_in_order() -> void:
 	making.arrays.append([])
 	making.lods.append([])
 	making.lods.append([])
-	making.shadow_parts.append([[a, up, []], [b, up, [[0, 3, chain, 2.0]]]])
+	making.shared.append(PackedInt32Array())
+	making.shared.append(PackedInt32Array())
+	making.shadow_parts.append([[a, up, [], PackedInt32Array([0, 1, 2])], [b, up, [[0, 3, chain, 2.0]], PackedInt32Array([0, 1, 1])]])
 	making._join_shadows()
 	var v: PackedVector3Array = making.arrays[1][Mesh.ARRAY_VERTEX]
 	assert(v == a + b, "The casters' corners one after another")
 	assert((making.arrays[1][Mesh.ARRAY_NORMAL] as PackedVector3Array).size() == 6, "With their normals")
 	var lod: Array = making.lods[1]
 	assert(lod.size() == 1 and int(lod[0][0]) == 3 and int(lod[0][1]) == 3 and float(lod[0][3]) == 2.0, "The second caster's lighter versions start where it does")
+	assert(making.shared[1] == PackedInt32Array([0, 1, 2, 3, 4, 4]), "And so do its shared corners")
 	assert(making.arrays[0].is_empty(), "The meshes it draws with are left alone")
+
+
+## A block's triangles share the corners they have in common, and are the same
+## triangles for it, levels of detail and shadows included; but a piece never
+## uses a corner of its neighbour's, which is blanked when that one leaves.
+func test_a_blocks_triangles_share_corners_within_each_piece() -> void:
+	var box: Array = Mats._flat(BoxMesh.new(), 0)
+	var v: PackedVector3Array = box[0]
+	var n: PackedVector3Array = box[1]
+	var piece := v.size()
+	var c := PackedColorArray()
+	c.resize(piece)
+	c.fill(Color.WHITE)
+	c[3] = Color.RED  # (a corner of another colour is another corner)
+	var block := {}
+	for at: int in [0, piece]:  # (two pieces in the very same place)
+		var own := {"v": v.duplicate(), "n": n.duplicate(), "c": c.duplicate(), "uv": PackedVector2Array()}
+		StructureView._share_corners(own, at)
+		for key: String in own:
+			if block.has(key):
+				block[key].append_array(own[key])
+			else:
+				block[key] = own[key]
+	var making := StructureView.BatchMeshes.new()
+	making.first_shadow = 1
+	making.shared.append(block.same)
+	making.shared.append(PackedInt32Array())
+	making.arrays.append([])
+	making.arrays.append([])
+	making.lods.append([])
+	making.lods.append([])
+	making.shadow_parts.append([[block.v, block.n, [], block.same_place], [block.v, block.n, [], block.same_place]])
+	making._join_shadows()
+	_check_same_triangles(block.v, making.shared[0], piece, 25)
+	_check_same_triangles(making.arrays[1][Mesh.ARRAY_VERTEX], making.shared[1], piece, 8)
+	for k in making.shared[0].size():
+		var to: int = making.shared[0][k]
+		check(block.n[to] == block.n[k] and block.c[to] == block.c[k], "corner %d is lit and coloured as it was" % k)
+	# a lighter version of the second piece, its second half gone
+	var lighter := [[0.3, PackedInt32Array(range(0, 18))]]
+	var surface := MeshArrays.surface(block.v, block.n)
+	var levels := MergeLods.lod_surface(surface, [[piece, piece, lighter, 1.0]], piece * 2, block.same)
+	check(not levels.is_empty(), "the block has a lighter version")
+	for e: float in levels:
+		var idx: PackedInt32Array = levels[e]
+		check(idx.size() == piece + 18, "which draws the first piece whole and half the second")
+		for k in idx.size():
+			check(block.v[idx[k]] == block.v[k] and (idx[k] < piece) == (k < piece), "its corner %d is where it was" % k)
+
+
+func _check_same_triangles(v: PackedVector3Array, same: PackedInt32Array, piece: int, each: int) -> void:
+	var used := {}
+	check(same.size() == v.size(), "every corner is drawn")
+	for k in same.size():
+		used[same[k]] = true
+		check(v[same[k]] == v[k], "corner %d is where it was" % k)
+		check(same[k] / piece == k / piece, "corner %d is of its own piece" % k)
+	check(used.size() == each * (v.size() / piece), "each piece has %d corners of its own: %d in all" % [each, used.size()])
+
+
+## A block's trees cast through a shadows-only twin that picks its own level of
+## detail: the same leaves, and the tree the eye sees casts none.
+func test_leaves_cast_through_a_lighter_twin() -> void:
+	var mi := MeshInstance3D.new()
+	mi.mesh = ArrayMesh.new()
+	mi.material_override = Mats.foliage()
+	ShadowProxies.cast_through_twin(mi)
+	var twins: Array = proxies(mi)
+	check(twins.size() == 1, "one twin")
+	check(mi.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, "the tree itself casts none")
+	check(ShadowProxies.shadow_of(mi) == GeometryInstance3D.SHADOW_CASTING_SETTING_ON, "but remembers that it did")
+	if twins.size() == 1:
+		var twin: MeshInstance3D = twins[0]
+		check(twin.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY, "the twin is only a shadow")
+		check(twin.mesh == mi.mesh and twin.material_override == mi.material_override, "of the same leaves, which sway together")
+		check(twin.lod_bias < 1.0, "and is lighter sooner")
+	mi.free()
