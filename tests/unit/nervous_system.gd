@@ -1,8 +1,6 @@
 extends UnitTest
 ## What a man's nerves do after a round, in the order a body does it.
 
-const Part := NervousSystem.Part
-
 
 func _at(part: NervousSystem.Part, mortal: bool, age: float) -> NervousSystem:
 	var n := NervousSystem.new(part, mortal, 7)
@@ -11,25 +9,25 @@ func _at(part: NervousSystem.Part, mortal: bool, age: float) -> NervousSystem:
 
 
 func test_the_struck_leg_lets_go_before_he_can_mean_anything() -> void:
-	var n := _at(Part.LEFT_LEG, false, 0.16)
+	var n := _at(NervousSystem.Part.LEFT_LEG, false, 0.16)
 	check(n.leg(0) < 0.2, "the struck leg has given (%.2f)" % n.leg(0))
 	check(n.leg(1) > 0.9, "the other still holds him (%.2f)" % n.leg(1))
 	eq(n.will(), 0.0, "and his hand hasn't moved yet")
-	check(_at(Part.LEFT_LEG, false, 0.5).will() > 0.9, "half a second on, it's going to the wound")
+	check(_at(NervousSystem.Part.LEFT_LEG, false, 0.5).will() > 0.9, "half a second on, it's going to the wound")
 
 
 func test_a_head_shot_puts_him_out_at_once() -> void:
-	var n := _at(Part.HEAD, true, 0.06)
+	var n := _at(NervousSystem.Part.HEAD, true, 0.06)
 	eq(n.awake(), 0.0, "gone")
 	eq(n.tone(), 0.0, "and limp")
 
 
 func test_a_mortal_wound_fades_and_a_wounded_man_stays() -> void:
-	var dying := _at(Part.CHEST, true, 0.3)
+	var dying := _at(NervousSystem.Part.CHEST, true, 0.3)
 	check(dying.awake() > 0.9, "still there at first")
 	dying.age = dying.awake_for + 0.01
 	eq(dying.awake(), 0.0, "then gone")
-	var wounded := _at(Part.BELLY, false, 25.0)
+	var wounded := _at(NervousSystem.Part.BELLY, false, 25.0)
 	check(wounded.awake() > 0.6, "a wounded man is dulled, not gone")
 	wounded.expire()
 	wounded.age += 2.0
@@ -46,7 +44,7 @@ func test_the_same_hit_is_the_same_everywhere() -> void:
 
 func test_a_man_who_fights_on_is_over_it_soon() -> void:
 	var f := HitReflex.new()
-	f.take(Part.LEFT_LEG, 1.0, Vector3.BACK)
+	f.take(NervousSystem.Part.LEFT_LEG, 1.0, Vector3.BACK)
 	var lowest := 0.0
 	for i in 60:
 		f.step(1.0 / 60.0)
