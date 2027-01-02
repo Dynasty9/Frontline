@@ -1,0 +1,25 @@
+{
+  "entry": "changelog/unreleased/run-with-your-rifle.md",
+  "summary": "Sprint with the rifle across the chest, slide, get up and bring the sight to the eye.",
+  "medium": "motion",
+  "stage": "Off-screen game render on the MacBook Pro: --scenario=lineup --seed=3 --play, on foot past the line-up",
+  "rationale": "The point is how the weapon moves with him: a sprint, a slide, up again and onto the sights, in one unbroken take.",
+  "source_ref": "dines/project-thread-0w0h3t-stride at 46ba6e5, which holds this branch",
+  "sources": [
+    {
+      "file": "changelog/unreleased/run-with-your-rifle/sprint.webm",
+      "sha256": "6bb973ef7268b72547690cf884125d693722d842e8b553e087ffccf18fc13df8"
+    },
+    {
+      "file": "changelog/unreleased/run-with-your-rifle/sprint.jpg",
+      "sha256": "872a4e2cfe5fd020a2475456d9b575c286cee4d1c6e2bab0d7b73ee03d61bef8"
+    }
+  ],
+  "output": null,
+  "rendered_on": "Apple M4 Pro, Forward+, Cinematic",
+  "capture": {
+    "renderer": "Godot 4.8 Forward+ (Metal), Cinematic preset, 1600x900 at 60 fps",
+    "command": "python3 tools/launch.py film --timeout 1800 --engine=--write-movie --engine=build/fp/sprint7.avi --engine=--fixed-fps --engine=60 -- --scenario=lineup --seed=3 --play --drop=0,20 --pilot-view=Eyes \"--pilot-track=at:0,throttle:0,lift:0,aim:0/at:19,throttle:0,lift:0,aim:0.7/at:19.01,throttle:1,lift:1,aim:0.7/at:22,throttle:1,lift:1,aim:0.7/at:22.001,throttle:1,lift:-0.5,aim:0.7/at:23.2,throttle:1,lift:-0.5,aim:0.7/at:23.21,throttle:0,lift:0,aim:0.7/at:24,throttle:0,lift:0,aim:0.7/at:24.01,throttle:0,lift:0,aim:0.7,ads:1/at:60,throttle:0,lift:0,aim:0.7,ads:1\" --quit-after=27.2",
+    "clip": "18.6 to 26.5 s, VP9 with sound"
+  }
+}
