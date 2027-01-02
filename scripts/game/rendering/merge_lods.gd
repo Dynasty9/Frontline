@@ -24,13 +24,14 @@ extends RefCounted
 ## The levels a merged mesh gets: how far each may stray from the full mesh,
 ## in metres. The engine draws a level once that much shrinks under a pixel
 ## or so (Settings' mesh LOD threshold): at 1080p a pixel is some 0.15 m at
-## 120 m and 0.6 m at 450 m, so these are distances, not counts.
-## FL_LOD_LADDER=0.03,0.06,0.12,0.25,0.5,1,2: others, to measure.
+## 120 m and 0.6 m at 450 m, so these are distances, not counts. The first
+## two are for a town seen from a street's height, a pixel some 3 cm.
+## FL_LOD_LADDER=0.12,0.25,0.5,1,2: others, to measure.
 static var LOD_LADDER := _ladder()
 
 
 static func _ladder() -> Array[float]:
-	var out: Array[float] = [0.12, 0.25, 0.5, 1.0, 2.0]
+	var out: Array[float] = [0.03, 0.06, 0.12, 0.25, 0.5, 1.0, 2.0]
 	if OS.has_environment("FL_LOD_LADDER"):
 		out.assign(Array(OS.get_environment("FL_LOD_LADDER").split_floats(",")))
 	return out
