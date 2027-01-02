@@ -680,6 +680,10 @@ static func merge_static(root: Node3D, keep: Array = [], deep := true, remerge :
 	_free_parts(victims)
 
 
+## On a mesh merged here: its corners are its triangles' in order (_flat).
+const MERGED := &"merged"
+
+
 ## The merged meshes, under `root`: one per material (and shadow setting), or
 ## with `single` one mesh with a surface per material.
 static func _emit(root: Node3D, groups: Dictionary, single: bool) -> void:
@@ -703,6 +707,7 @@ static func _emit(root: Node3D, groups: Dictionary, single: bool) -> void:
 			if int(g2.shadow) != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
 				shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 			breathe()
+		am2.set_meta(MERGED, true)
 		if keep_flat:
 			am2.set_meta(&"flat", flat)
 			am2.set_meta(&"flat_kept", true)
@@ -938,6 +943,7 @@ static func _group_arrays(g: Dictionary) -> Array:
 
 ## _emit_group's mesh, made, put under `root`.
 static func _attach_group(am: ArrayMesh, root: Node3D, g: Dictionary, proxied: bool) -> void:
+	am.set_meta(MERGED, true)
 	_remember_lods(am, 0, g)
 	if keep_flat:
 		am.set_meta(&"flat", {0: _flat_of(g)})
@@ -1125,10 +1131,11 @@ static func _flat(mesh: Mesh, si: int) -> Array:
 	var hasc: bool = c != null and (c as PackedColorArray).size() == v.size()
 	var idx: Variant = arr[Mesh.ARRAY_INDEX]
 	var lod: Variant = null
-	# (a mesh merged here with levels of its own is already flat: its index
-	# is only there for the levels, corner k drawn as corner k (lod_surface),
-	# so it needs no unpicking, a loop over every corner in script)
-	var identity: bool = idx != null and (mesh.get_meta(&"lod_parts", {}) as Dictionary).has(si) and (idx as PackedInt32Array).size() == v.size()
+	# (a mesh merged here is already flat: its index is only there for its
+	# levels (lod_surface) and the corners its triangles share (SharedCorners),
+	# and corner k is still the list's corner k, so it needs no unpicking, a
+	# loop over every corner in script)
+	var identity: bool = idx != null and mesh.has_meta(MERGED) and (idx as PackedInt32Array).size() == v.size()
 	if idx != null and not (idx as PackedInt32Array).is_empty() and not identity:
 		var ii: PackedInt32Array = idx
 		var chains: Dictionary = mesh.get_meta(&"lod_chain", {})
