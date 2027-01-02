@@ -196,6 +196,7 @@ func test_his_arms_hold_the_rifle() -> void:
 			h.jab = pose[4]
 			if h.change != null:
 				h.change.at = -1.0  # (each one from its beginning)
+				h.change.much = 0.0
 			h.empty = pose[0] == "reloading empty"
 			h.look_over.much = 0.0
 			if pose.size() > 5:
