@@ -16,6 +16,10 @@ FROM scratch AS native-files
 COPY --from=native /src/bin/native /src/bin/native
 COPY --from=native /src/frontline_sim.gdextension /src/
 
+# (the textures already imported: none here, so the viewer imports them all.
+# viewer.yml hands the build the ones CI keeps in this stage's place)
+FROM scratch AS imported
+
 FROM debian:bookworm-slim AS viewer
 ARG GODOT_VERSION=4.8
 # A mirror that stalls is given up on in 30 s and tried again, rather than
@@ -32,6 +36,7 @@ WORKDIR /src
 COPY . .
 COPY --from=native /src/bin/native ./bin/native
 COPY --from=native /src/frontline_sim.gdextension ./
+COPY --from=imported / ./.godot/imported/
 # (the game small, with its photographs in packs beside it: viewer_build.py)
 RUN godot --headless --path . --import \
  && python3 .github/scripts/viewer_build.py /viewer --keep
