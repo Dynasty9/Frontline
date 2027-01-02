@@ -1,0 +1,25 @@
+{
+  "entry": "changelog/unreleased/pull-the-pin.md",
+  "summary": "Pull the pin by hand, throw over a field and have the rifle back up before it bursts.",
+  "medium": "motion",
+  "stage": "Off-screen game render on the MacBook Pro: --scenario=hidden --seed=3 --play, dropped in as the Coalition's commander, in golden light",
+  "rationale": "The point is what his hands do: the pin hauled out, the lever off, the arm over and the rifle back up, in one take to the burst.",
+  "source_ref": "dines/project-thread-0w0h3t-stride at 46ba6e5, which holds this branch",
+  "sources": [
+    {
+      "file": "changelog/unreleased/pull-the-pin/grenade.webm",
+      "sha256": "d85f46ed7fc9d76f90d887e917d28779747d039a2e386f5a127233fba3ff1edb"
+    },
+    {
+      "file": "changelog/unreleased/pull-the-pin/grenade.jpg",
+      "sha256": "22173eb46c097b575d85961d63202ae6ee82f183587da2871f2b1f076908645c"
+    }
+  ],
+  "output": null,
+  "rendered_on": "Apple M4 Pro, Forward+, Cinematic",
+  "capture": {
+    "renderer": "Godot 4.8 Forward+ (Metal), Cinematic preset, 1600x900 at 60 fps",
+    "command": "python3 tools/launch.py film --timeout 1800 --engine=--write-movie --engine=build/fp/tap6.avi --engine=--fixed-fps --engine=60 -- --scenario=hidden --static --mood=golden --play --team=0 --seed=3 --drop-after=0.2 --drop=24,-79 \"--set=edge_pan:false\" --pilot-view=Eyes \"--pilot-track=at:1,aim:3.14,pitch:0.1/at:18,aim:3.14,pitch:0.1,smoke:1/at:18.1,aim:3.14,pitch:0.1/at:45,aim:3.14,pitch:0.1\" --quit-after=28 --nohud",
+    "clip": "17.7 to 24.7 s, VP9 with sound"
+  }
+}

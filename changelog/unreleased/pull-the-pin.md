@@ -6,7 +6,7 @@ kind = "new"
 [[videos]]
 file = "grenade.webm"
 poster = "grenade.jpg"
-caption = "Both sides' grenades: the pin, a throw at once, and one held back so it bursts as it lands."
+caption = "The pin hauled out, the M67 thrown at the men by the house, and the rifle back up before it bursts."
 +++
 
 - **Both sides' own.** The Coalition carries the round M67 with its yellow lettering, the Rebels the ribbed F1.
