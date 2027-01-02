@@ -1,0 +1,11 @@
+Parachute landing, commit 65f8df07c, Cinematic, 1600x900. landing.webm is seconds 14.9 to 20.0, landing.jpg 17.6 s, rest.jpg and edge-close 19.5 s, going-down every 2nd frame from 17.8 s.
+
+[silk7]
+python3 tools/launch.py film --timeout 1800 --engine=--write-movie --engine=build/fp/silk7.avi --engine=--fixed-fps --engine=60 -- --scenario=towers --seed=1 --play --drop=20,50 --nohud --pilot-view=Eyes "--pilot-track=at:0,aim:0/at:15.4,aim:0,pitch:0/at:16.6,aim:-1.95,pitch:-0.25/at:22,aim:-1.95,pitch:-0.25" --quit-after=25
+
+sha256
+6294415567e12521e1879cb20522a921fc4919f2da1e22666e485cf45e90fd01  edge-close.jpg
+d4ac48fc614ae9516112bba0c53e610d8f34318e4e516b560f082266b4f80d44  going-down.jpg
+dc60620549d452aaa5485170d55b76ad83b702db43be2ada8be48cfe299f94fd  landing.jpg
+99fe461d4436fc5310ef04889f77a021f31ee70af17d85c0054979e1693b2287  landing.webm
+c9aa6699cd9826ce73cb83085a1412f2d85c5fd3bd3f964e156a0003d2aaf863  rest.jpg
