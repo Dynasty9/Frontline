@@ -172,8 +172,12 @@ func test_his_arms_hold_the_rifle() -> void:
 	cam.fov = 62.0
 	cam.near = CommanderHands.NEAR
 	add_child(cam)
-	for weapon: String in ["rifle", "ak"]:
-		var h := CommanderHands.make(0, weapon)
+	var shotgun := Loadout.issued()
+	shotgun[0] = 1
+	for held: Array in [["rifle", Loadout.issued()], ["ak", Loadout.issued()], ["rifle", shotgun]]:
+		var weapon: String = held[0]
+		var h := CommanderHands.make(0, weapon, null, held[1])
+		weapon = h.carried
 		cam.add_child(h)
 		check(h.trigger_arm != null and h.support != null, "%s: his arms on it" % weapon)
 		h.pose(1.0, 1.0, 0.0, -1.0, 0.0, 0.0, Vector2.ZERO)
@@ -184,17 +188,26 @@ func test_his_arms_hold_the_rifle() -> void:
 		var end_right := _far_end(h.trigger_arm)
 		var end_support := _far_end(h.support)
 		check(not end_right.is_empty() and not end_support.is_empty(), "%s: the sleeves' far ends are known" % weapon)
-		for pose: Array in [["at the hip", 0.0, 0.0, -1.0, 0.0], ["aimed", 1.0, 0.0, -1.0, 0.0], ["sprinting", 0.0, 1.0, -1.0, 0.0],
-				["reloading", 0.0, 0.0, 0.1, 0.0], ["reloading", 0.0, 0.0, 0.18, 0.0], ["reloading", 0.0, 0.0, 0.26, 0.0], ["reloading", 0.0, 0.0, 0.5, 0.0],
-				["reloading", 0.0, 0.0, 0.6, 0.0], ["reloading", 0.0, 0.0, 0.7, 0.0], ["reloading", 0.0, 0.0, 0.8, 0.0], ["reloading", 0.0, 0.0, 0.86, 0.0], ["reloading", 0.0, 0.0, 0.9, 0.0], ["reloading", 0.0, 0.0, 0.95, 0.0],
-				["with the butt", 0.0, 0.0, -1.0, 1.0]]:
+		var poses: Array = [["at the hip", 0.0, 0.0, -1.0, 0.0], ["aimed", 1.0, 0.0, -1.0, 0.0], ["sprinting", 0.0, 1.0, -1.0, 0.0], ["with the butt", 0.0, 0.0, -1.0, 1.0]]
+		for i in 40:
+			poses.append(["reloading" if i < 20 else "reloading empty", 0.0, 0.0, (i % 20) * 0.05 + 0.03, 0.0])
+			poses.append(["looking it over", 0.0, 0.0, -1.0, 0.0, (i + 0.5) / 40.0])
+		for pose: Array in poses:
 			h.jab = pose[4]
-			h.pose(1.0, pose[1], pose[2], pose[3], 0.0, 0.0, Vector2.ZERO)
+			if h.change != null:
+				h.change.at = -1.0  # (each one from its beginning)
+				h.change.much = 0.0
+			h.empty = pose[0] == "reloading empty"
+			h.look_over.much = 0.0
+			if pose.size() > 5:
+				h.look_over.much = 1.0
+				h.look_over.at = pose[5]
+			h.pose(0.0001 if pose.size() > 5 else 1.0, pose[1], pose[2], pose[3], 0.0, 0.0, Vector2.ZERO)
 			var xf := cam.global_transform.affine_inverse() * h.gun.global_transform
 			for wide: float in [62.0, 78.0]:  # (the default field of view, and a wide one)
 				var fov := wide * lerpf(1.0, 0.62, pose[1])
 				var into := maxf(_into_picture(end_right, xf * h.trigger_arm.transform * h.trigger_arm.sleeve.transform, fov, 16.0 / 9.0), _into_picture(end_support, xf * h.support.transform * h.support.sleeve.transform, fov, 16.0 / 9.0))
-				check(into <= -0.03, "%s %s: the sleeves' ends are out of the picture (%.2f in at %.0f degrees, reload %.2f)" % [weapon, pose[0], into, wide, pose[3]])
+				check(into <= -0.03, "%s %s: the sleeves' ends are out of the picture (%.2f in at %.0f degrees, %.2f through)" % [weapon, pose[0], into, wide, pose[-1] if pose.size() > 5 else pose[3]])
 		h.jab = 0.0
 		h.free()
 	cam.free()

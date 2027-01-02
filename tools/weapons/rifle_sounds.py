@@ -1,0 +1,38 @@
+"""What's heard of a rifle worked in the player's own hands (assets/audio/sfx), cut from the game's own recordings: no new ones are fetched.
+
+A magazine pulled out of its well or driven home, an empty one on the ground, the M4's bolt let go on a new round and the AKM's
+hauled back and let fly. Each is short and hard, and is heard at the very moment it happens (RifleReload).
+
+    pip install numpy
+    python tools/weapons/rifle_sounds.py
+"""
+
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from shotgun_sounds import RATE, fade, lay, low, read, scrape, slowed, write
+
+
+def main() -> None:
+    out, home = read("mag_out"), read("mag_in")
+    rack, action, click, land = read("rack_release"), read("own_action"), read("click"), read("land")
+    clack = home[int(0.33 * RATE) :]  # (the magazine striking its catch)
+    # the catch pressed, and the magazine sliding out past it
+    write("own_mag_out", lay(0.26, (slowed(click, 1.2), 0, 0.7), (scrape(0.09, 1.2), 0.01, 0.22), (fade(slowed(out, 0.95), 0.12, 0.04), 0.02, 0.6)), 0.6)
+    # driven home with the heel of his hand: the slap of his glove, and the catch snapping in behind it
+    write("own_mag_in", lay(0.3, (low(land, 700), 0, 0.7), (slowed(clack, 0.9), 0, 1.0), (slowed(click, 0.75), 0.028, 0.6)), 0.8)
+    # an empty box of thin steel on the ground, twice
+    thud = fade(slowed(read("brass"), 0.42), 0.03, 0.05)
+    write("own_mag_drop", lay(0.42, (low(land, 900), 0, 0.6), (thud, 0.004, 0.5), (slowed(clack, 1.3), 0.01, 0.25), (thud, 0.17, 0.22)), 0.45)
+    # the M4's bolt let go: one blow, and the spring in the stock ringing after it
+    write("own_bolt_drop", lay(0.3, (slowed(clack, 0.78), 0, 0.9), (slowed(rack, 1.0), 0.002, 0.9), (slowed(action, 0.9), 0.012, 0.45)), 0.85)
+    # the AKM's handle hauled back to its stop, and let fly
+    write("own_charge_back", lay(0.3, (scrape(0.1, 0.9), 0, 0.34), (slowed(rack, 0.88), 0.085, 0.75), (slowed(clack, 0.85), 0.095, 0.5)), 0.75)
+    write("own_charge_home", lay(0.32, (slowed(clack, 0.68), 0, 1.0), (slowed(rack, 0.8), 0.003, 0.95), (slowed(action, 0.78), 0.02, 0.5)), 0.9)
+
+
+if __name__ == "__main__":
+    main()

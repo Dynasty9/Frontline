@@ -288,6 +288,13 @@ func _recipes() -> Array:
 		["shell_drop", SynthBattle.mag.bind(false)],
 		["pump_back", SynthBattle.mag.bind(false)],
 		["pump_home", SynthBattle.mag.bind(true)],
+		# and a rifle's: its magazine drawn, driven home or dropped on the ground, the M4's bolt let go, the AKM's hauled back and let fly
+		["own_mag_out", SynthBattle.mag.bind(false)],
+		["own_mag_in", SynthBattle.mag.bind(true)],
+		["own_mag_drop", SynthBattle.grenade_bounce],
+		["own_bolt_drop", SynthBattle.mag.bind(true)],
+		["own_charge_back", SynthBattle.mag.bind(false)],
+		["own_charge_home", SynthBattle.mag.bind(true)],
 		["own_action", SynthBattle.mag.bind(true)],
 		["own_tail", SynthBattle.far_gun],
 		["brass", SynthBattle.grenade_bounce],

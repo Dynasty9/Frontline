@@ -119,7 +119,21 @@ static func fit(gun: Node3D, rifle: String, part: String) -> MeshInstance3D:
 	mi.mesh = load(FOLDER % [folder, part + ".res"])
 	mi.material_override = finish(folder)
 	gun.add_child(mi)
+	_load_rounds(mi, folder, part)
 	return mi
+
+
+## The rounds showing at the lips of the magazine `mi`, hung on it by themselves
+## ("Rounds"), as an empty one has none.
+static func _load_rounds(mi: MeshInstance3D, folder: String, part: String) -> void:
+	var path := FOLDER % [folder, part + "_rounds.res"]
+	if not part.begins_with("mag") or not ResourceLoader.exists(path):
+		return
+	var rounds := MeshInstance3D.new()
+	rounds.name = "Rounds"
+	rounds.mesh = load(path)
+	rounds.material_override = finish(folder)
+	mi.add_child(rounds)
 
 
 ## The meshes of everything `kit` (Loadout) hangs on `weapon`, by slot, in the
@@ -149,6 +163,8 @@ static func files(rifle: String) -> PackedStringArray:
 		for part in PARTS + FITTED:
 			if ResourceLoader.exists(FOLDER % [folder, part + ".res"]):
 				out.append(FOLDER % [folder, part + ".res"])
+			if ResourceLoader.exists(FOLDER % [folder, part + "_rounds.res"]):
+				out.append(FOLDER % [folder, part + "_rounds.res"])
 		for picture: String in ["colour.jpg", "normal.jpg", "surface.jpg"]:
 			out.append(FOLDER % [folder, picture])
 	return out
@@ -180,6 +196,7 @@ static func add(gun: Node3D, rifle: String, magazine := "magazine") -> Dictionar
 		mi.mesh = load(FOLDER % [rifle, part + ".res"])
 		mi.material_override = finish(rifle)
 		gun.add_child(mi)
+		_load_rounds(mi, rifle, part)
 		out[part] = mi
 	return out
 

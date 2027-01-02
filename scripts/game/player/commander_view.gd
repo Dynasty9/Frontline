@@ -44,7 +44,7 @@ var hands: CommanderHands
 ## A test's hands instead of the keys (--pilot-hold): {"throttle", "strafe",
 ## "lift", "aim" (where he looks, a bearing on the map, radians to the left of
 ## up it), "pitch", "fire", "missile" (reload), "smoke" (a grenade), "ads"
-## (aiming), "jump"}.
+## (aiming), "jump", "look" (over his weapon)}.
 var test_hold := {}
 var buying := false  # (Trench Assault) what supply buys is up
 ## The controls card (the help key).
@@ -135,6 +135,8 @@ func enter(soldier: Soldier) -> void:
 	cam.add_child(hands)
 	if hands.pump != null:
 		hands.pump.sounded.connect(_pumped)
+	elif hands.change != null:
+		hands.change.sounded.connect(Sfx.own_works)
 	# (held somewhere from the first frame: he brings it up as he steps out)
 	hands.lowered = 1.0
 	hands.pose(0.0, 0.0, 0.0, -1.0, 0.0, 0.0, Vector2.ZERO)
@@ -240,6 +242,8 @@ func _read() -> void:
 				c.buttons |= int(pair[1])
 		if test_hold.has("light") and hands != null and hands.lamp != null:
 			hands.lamp.visible = float(test_hold.light) > 0.5
+		if test_hold.has("look") and hands != null and hands.look_over != null and hands.look_over.at < 0.0 and hands.look_over.much <= 0.0:
+			look_over()
 		return
 	if _typing():
 		return
@@ -259,6 +263,12 @@ func _read() -> void:
 		if Keys.held(String(pair[0])):
 			c.buttons |= int(pair[1])
 	c.lift = _lift(want_sprint and not c.has(PilotInput.AIM) and not c.has(PilotInput.FIRE))
+
+
+## Has him look over what he's carrying.
+func look_over() -> void:
+	if hands != null and hands.look_over != null and _reload < 0.0 and not CommanderBody.in_air(s):
+		hands.look_over.ask()
 
 
 ## His hands for the tick about to be sent: as they are now, with any trigger
@@ -298,7 +308,7 @@ func _unhandled_input(ev: InputEvent) -> void:
 	if buying and _buy(ev):
 		get_viewport().set_input_as_handled()
 		return
-	match Keys.action_for(ev, ["foot_map", "foot_use", "foot_view", "foot_crouch", "foot_prone", "foot_mark", "foot_supply", "foot_light", "help"]):
+	match Keys.action_for(ev, ["foot_map", "foot_use", "foot_view", "foot_crouch", "foot_prone", "foot_mark", "foot_supply", "foot_light", "foot_inspect", "help"]):
 		"foot_map":
 			pilot.release()
 		"foot_supply":
@@ -308,6 +318,8 @@ func _unhandled_input(ev: InputEvent) -> void:
 		"foot_light":
 			if hands != null and hands.switch_lamp():
 				Sfx.ui("click", -6.0, 1.5)
+		"foot_inspect":
+			look_over()
 		"foot_use":
 			var seat := boardable()
 			if seat != null:
@@ -546,7 +558,8 @@ func _feel(dt: float) -> void:
 			var enough := _mag > 0 and (hands.pulled or sprinting)
 			hands.pump.load_now.follow(dt, int(t.load) as ShellLoad.Step, float(t.reload), int(pilot.body_telemetry().mag), int(w.get("mag", 1)), int(t.reserve), enough)
 		else:
-			_reload = reload_after(_reload, float(t.reload), dt / maxf(float(w.get("reload", 2.0)), 0.1))
+			hands.reload_time = RifleReload.time(w, int(pilot.body_telemetry().mag) <= 0)
+			_reload = reload_after(_reload, float(t.reload), dt / hands.reload_time)
 		if not hands.dressed and s.model != null and s.model.skinned != null:
 			hands.dress(s.model.skinned)
 		hands.visible = view_name() == EYES and not CommanderBody.in_air(s) and s.life == Soldier.Life.ALIVE and not scoped()
@@ -617,9 +630,10 @@ func _hear(dt: float, post: int, dropped: float) -> void:
 		Sfx.play("spoon", feet + Vector3.UP * 1.4, -6.0)
 	_was_throw = throwing
 	# his hands on the magazine: out as the change begins, home as it ends
+	# (the modelled ones say for themselves: RifleReload)
 	var t := kit()
 	var reloading := float(t.reload) >= 0.0 and float(t.reload) < 1.0
-	if reloading != _was_reload and (hands == null or hands.pump == null):
+	if reloading != _was_reload and (hands == null or (hands.pump == null and hands.change == null)):
 		Sfx.play("mag_in" if _was_reload else "mag_out", feet + Vector3.UP * 1.2, -8.0)
 	_was_reload = reloading
 

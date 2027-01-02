@@ -406,7 +406,7 @@ func _kit(s: Soldier) -> PackedFloat32Array:
 	t[1] = s.mag
 	t[2] = s.reserve
 	t[3] = s.frags
-	t[4] = 1.0 - clampf(s.reload_t / maxf(float(w.get("reload", 2.0)), 0.01), 0.0, 1.0) if s.reload_t > 0.0 else 1.0
+	t[4] = 1.0 - clampf(s.reload_t / RifleReload.time(w, s.mag <= 0), 0.0, 1.0) if s.reload_t > 0.0 else 1.0
 	if s.load_step != ShellLoad.Step.NONE:
 		t[4] = clampf(1.0 - s.reload_t / float(ShellLoad.TIME[s.load_step]), 0.0, 0.99)
 	t[10] = s.load_step
