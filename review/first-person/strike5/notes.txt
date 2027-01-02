@@ -1,0 +1,13 @@
+Rifle butt, commit 134e9e1b1, Cinematic, 1600x900. strike.webm is seconds 21 to 30: two blows at a soldier about 1.5 m away, then one at the air. blow-1-every-frame starts at 22.00 s, blow-2-every-frame at 25.10 s, blow-1-close is every 2nd frame from 22.15 s, blow-2-close every 3rd from 25.20 s, dust-every-frame starts at 22.317 s, spade is 21.5 s. Loudness (RMS over 8 ms): first blow 5183 at 22.217 s and 7391 at 22.392 s, second blow 5540 at 25.208 s and 7308 at 25.400 s.
+
+[strike5]
+python3 tools/launch.py film --timeout 1800 --engine=--write-movie --engine=build/fp/strike5.avi --engine=--fixed-fps --engine=60 -- --scenario=lineup --seed=3 --play --team=1 --drop=1.25,5.5 --nohud --pilot-view=Eyes "--pilot-track=at:0,aim:0/at:22,aim:0,melee:1/at:22.3,aim:0/at:25,aim:0,melee:1/at:25.3,aim:0/at:26.5,aim:0/at:27.5,aim:3.14/at:28.5,aim:3.14,melee:1/at:28.8,aim:3.14/at:60,aim:3.14" --quit-after=31
+
+sha256
+e1db22fc327edd4482e4a4648e8614d84a3cf597e84b8dcd600d87c407da41a4  blow-1-close.jpg
+3f4fbf4cdc667de5c5c35e87d072020a90f6464451f1a46cfa8ac77f4b5be4d7  blow-1-every-frame.jpg
+b3978e37d519975e22b75af4b3c0a2ce7a2ff80ce77e116669c9e4b471aca4b3  blow-2-close.jpg
+9640ec4d081acef0444397ee8343b2bfa701bf98c040c94e256c13401fc43de1  blow-2-every-frame.jpg
+3fea6640e0839cc582f8c3372c52500d9249e16cf8a7967c26466a1b86ee39e8  dust-every-frame.jpg
+2be1e0a8ee3e70656bd55222ffce9bed253850c6905d73c154819a38e373056f  spade.jpg
+f5c9df28f07a7efe67202be9c8634c49cbe9d71b3ff50787e0d5a6c7c633546b  strike.webm
