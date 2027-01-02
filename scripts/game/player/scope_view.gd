@@ -94,4 +94,4 @@ func place(held: Transform3D, eye_y: float, aim_z: float, glass_z: float) -> voi
 	at = (moved * clear / 0.0155).limit_length(clear * 0.35)
 	# his eye from the line through the tube, as the rifle sees it
 	var eye := held.affine_inverse() * Vector3.ZERO
-	eye_off = (Vector2(eye.x, -(eye.y - eye_y)) * MOVES / PUPIL).limit_length(1.5)
+	eye_off = (Vector2(eye.x, -(eye.y - eye_y)) * MOVES / PUPIL).limit_length(2.0)

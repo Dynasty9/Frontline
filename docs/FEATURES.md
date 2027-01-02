@@ -3734,6 +3734,14 @@ paratroopers', `paradrop.gd`).
   (`Loadout.clean`) and works out the same weapon from it as the player's computer does (`Loadout.weapon`), so what's
   drawn, heard and hit agree. The attachments are modelled as the rifles are (`tools/weapons/m4_kit.py`,
   `akm_kit.py`) and hung on them by `ViewmodelRifle`; his hands move to the grip or the magazine he took.
+- **Optics.** With a magnified scope at his eye the camera looks as closely as the scope does, and one pass over the
+  screen (`ScopeView`, `scope_view.gdshader`) makes the rest of it, so the battle is never drawn twice: a sharp picture in
+  the eyepiece, tinted by its coating and fringed at the rim; a haze with the sun ahead and nothing in its way; the back
+  of the scope and the rifle (photographed from the models by `tools/weapons/scope_backs.tscn`) and the world round it, out of
+  focus. The eyepiece goes where the rifle's own kick and sway put it, and a shadow slides over the picture as far as his
+  eye is off its line. The wires stay on what he aims at (`CommanderHud`). Red dots and holographic sights have a coated
+  pane (`sight_glass.gdshader`); with any of them, or the iron sights, at his eye the weapon itself is out of focus, its
+  back the most (`near_focus.gdshader`, with the lens's depth of field on: High and up).
 - **The marksmen's rifles.** The M110 (`Defs.WEAPONS.m110`, 58 harm, 20 rounds) and the SVD (`svd`, 66 harm, 10), each
   only in its own side's players' hands: a round for each pull of the trigger, two to the chest or one to the head, the
   sight thrown well off by each (`Gunplay.M110`, `Gunplay.SVD`). The M110 comes with a six-power scope whose wires are

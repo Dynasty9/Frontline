@@ -427,6 +427,29 @@ func test_a_marksmans_rifle() -> void:
 	check(float(ViewmodelRifle.sights("m110")["scope6"].zoom) < CommanderHands.new().magnified, "the six-power is the closer")
 
 
+## Through a scope: still, its glass is in the middle of the view and the whole
+## picture's to be seen; kicked, the glass goes with the rifle and the picture
+## goes black as far as his eye is off its line.
+func test_a_scope_moves_with_the_rifle() -> void:
+	for weapon: String in ["rifle", "m110", "ak", "svd"]:
+		for sight: Dictionary in ViewmodelRifle.sights(weapon).values():
+			if sight.get("optic", false):
+				check(ResourceLoader.exists(ScopeView.BACKS % sight.mark), "%s: the back of its scope is drawn" % weapon)
+	var made: Dictionary = ViewmodelRifle.sights("m110")["scope6"]
+	var view := ScopeView.new()
+	view.fit(made.mark, made)
+	var still := Transform3D(Basis.IDENTITY, Vector3(0.0, -float(made.eye), float(made.aim_z)))
+	view.place(still, made.eye, made.aim_z, made.at)
+	check(view.at.length() < 0.001 and view.eye_off.length() < 0.001, "still: dead in the middle")
+	check(view.seen() > 0.99, "and all of it to be seen")
+	view.place(still.translated(Vector3(0.0, 0.004, 0.0)), made.eye, made.aim_z, made.at)
+	check(view.at.y < -0.01, "kicked up: the glass goes up the view")
+	check(view.eye_off.length() > 0.1, "and his eye's off its line")
+	view.place(still.translated(Vector3(0.05, 0.0, 0.0)), made.eye, made.aim_z, made.at)
+	check(view.seen() < 0.01, "knocked right off it: nothing but black")
+	view.free()
+
+
 ## Shell by shell: empty, the first goes in at the port; then up the tube till
 ## it's full, he's out of them, or he'd rather shoot.
 func test_it_is_loaded_a_shell_at_a_time() -> void:
