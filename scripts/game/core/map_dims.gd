@@ -20,6 +20,8 @@ static var CELL := 128.0
 ## tenth of the time, so a test of it loads in a moment.
 const SIZES := [1024, 2048, 3072]
 const ARENAS := [256, 512]
+## Half the map, the map, half the biome noise, the biome noise: metres.
+const DIMS_GLOBAL := "global uniform vec4 map_dims;"
 
 
 static func configure(metres: int, arena_ok := false) -> void:
@@ -30,15 +32,24 @@ static func configure(metres: int, arena_ok := false) -> void:
 	SIZE = float(N)
 	BIOME = N
 	CELL = SIZE / GRID
+	RenderingServer.global_shader_parameter_set(&"map_dims", Vector4(HALF, SIZE, BIOME * 0.5, float(BIOME)))
 
 
 
-## Shader code with the map's size filled in (shaders use __MAP_HALF__ and
+## Shader code that knows the map's size (shaders use __MAP_HALF__ and
 ## __MAP_SIZE__ where they turn a world position into a map texture's UV, and
-## __BIOME_HALF__ / __BIOME__ for the biome noise). The menu backdrop passes
-## its own half-size.
+## __BIOME_HALF__ / __BIOME__ for the biome noise). They read it from the
+## shader global map_dims rather than have it in their text, so a shader is the
+## same on every map: compiled once, and carried once by a release. The menu
+## backdrop passes its own half-size, which is written into the text.
 static func shader(code: String, half := -1.0) -> String:
+	var c := code
 	if half < 0.0:
-		half = HALF
-	var c := code.replace("__MAP_HALF__", "%.1f" % half).replace("__MAP_SIZE__", "%.1f" % (half * 2.0))
-	return TerrainTexture.shader(c.replace("__BIOME_HALF__", "%.1f" % (BIOME * 0.5)).replace("__BIOME__", "%.1f" % float(BIOME)))
+		c = c.replace("__MAP_HALF__", "map_dims.x").replace("__MAP_SIZE__", "map_dims.y")
+	else:
+		c = c.replace("__MAP_HALF__", "%.1f" % half).replace("__MAP_SIZE__", "%.1f" % (half * 2.0))
+	c = c.replace("__BIOME_HALF__", "map_dims.z").replace("__BIOME__", "map_dims.w")
+	if c.contains("map_dims.") and not c.contains(DIMS_GLOBAL):
+		var after := c.find(";", c.find("shader_type ")) + 1
+		c = c.insert(after, "\n" + DIMS_GLOBAL)
+	return TerrainTexture.shader(c)

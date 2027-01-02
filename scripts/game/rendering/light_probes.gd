@@ -1305,29 +1305,28 @@ class _Rects extends Node2D:
 
 static func _ensure_globals() -> void:
 	# (the mark is kept on the engine, as long-lived as the renderer's globals
-	# themselves: a static here is put back between unit tests, and adding one
-	# twice is an error)
+	# themselves: a static here is put back between unit tests)
 	if Engine.has_meta(&"probe_globals"):
 		return
 	Engine.set_meta(&"probe_globals", true)
-	# (added here rather than in project.godot: they're this file's alone, and
-	# the mark keeps a second battle from adding them again)
+	# (declared in project.godot, so an export can compile the shaders that read
+	# them; what they hold until the first battle bakes its own is set here)
 	var img := Image.create(1, 1, false, Image.FORMAT_RGBA8)
 	img.set_pixel(0, 0, Color(0.5, 0.5, 0.5, 1.0))
-	RenderingServer.global_shader_parameter_add(&"probe_atlas", RenderingServer.GLOBAL_VAR_TYPE_SAMPLER2D, ImageTexture.create_from_image(img))
-	RenderingServer.global_shader_parameter_add(&"probe_grid", RenderingServer.GLOBAL_VAR_TYPE_VEC4, Vector4(512, 2, 0, 0))
-	RenderingServer.global_shader_parameter_add(&"probe_mix", RenderingServer.GLOBAL_VAR_TYPE_VEC4, Vector4(1, 1, 0, 1))
+	RenderingServer.global_shader_parameter_set(&"probe_atlas", ImageTexture.create_from_image(img))
+	RenderingServer.global_shader_parameter_set(&"probe_grid", Vector4(512, 2, 0, 0))
+	RenderingServer.global_shader_parameter_set(&"probe_mix", Vector4(1, 1, 0, 1))
 	var blank := Image.create(1, 1, false, Image.FORMAT_R8)
 	var arr := Texture2DArray.new()
 	arr.create_from_images([blank])
-	RenderingServer.global_shader_parameter_add(&"probe_voxels", RenderingServer.GLOBAL_VAR_TYPE_SAMPLER2DARRAY, arr)
-	RenderingServer.global_shader_parameter_add(&"probe_ref", RenderingServer.GLOBAL_VAR_TYPE_VEC4, Vector4(1, 1, 1, 1))
+	RenderingServer.global_shader_parameter_set(&"probe_voxels", arr)
+	RenderingServer.global_shader_parameter_set(&"probe_ref", Vector4(1, 1, 1, 1))
 	var white := Image.create(1, 1, false, Image.FORMAT_RGBA8)
 	white.fill(Color.WHITE)
-	RenderingServer.global_shader_parameter_add(&"probe_occ", RenderingServer.GLOBAL_VAR_TYPE_SAMPLER2D, ImageTexture.create_from_image(white))
-	RenderingServer.global_shader_parameter_add(&"probe_occ_rect", RenderingServer.GLOBAL_VAR_TYPE_VEC4, Vector4(0, 0, 0, 0))
+	RenderingServer.global_shader_parameter_set(&"probe_occ", ImageTexture.create_from_image(white))
+	RenderingServer.global_shader_parameter_set(&"probe_occ_rect", Vector4(0, 0, 0, 0))
 	for n: StringName in ROOM_GLOBALS:
-		RenderingServer.global_shader_parameter_add(n, RenderingServer.GLOBAL_VAR_TYPE_VEC4, Vector4.ZERO)
+		RenderingServer.global_shader_parameter_set(n, Vector4.ZERO)
 
 
 const ROOM_GLOBALS: Array[StringName] = [&"probe_room_a", &"probe_room_a_at", &"probe_room_b", &"probe_room_b_at"]

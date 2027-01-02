@@ -1,0 +1,167 @@
+# Compiles the game's shaders for the Mac. The release exports the Mac app on
+# Linux, where Metal's compiler doesn't run, so a Mac player's first start after
+# an update would compile every shader itself. Here they are compiled on a Mac
+# (Godot's shader baker), once a day from main, and packed together
+# (tools/shader_archive.py) into the artifact mac-shaders. Release takes the
+# newest one: it takes over an hour to make, and needs a kind of runner GitHub
+# often has none of, so no release waits for it. One that's a few days old still
+# has every shader that hasn't changed since. A pull request that changes any of
+# this also gets an app with them in, to try. Publishes nothing.
+name: Mac shaders
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 1 * * *"  # (well before the daily release)
+  pull_request:
+    paths:
+      - .github/workflows/mac-shader-bake.yml
+      - tools/shader_book.py
+      - scripts/test/shader_book.gd
+      - tools/shader_archive.py
+      - scripts/autoload/compiled_shaders.gd
+      - addons/first_shaders/*
+
+concurrency:
+  group: mac-shader-bake-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  bake:
+    runs-on: macos-26  # (Apple silicon: Godot draws with Metal only there)
+    timeout-minutes: 240  # (compiling the battles' shaders for Metal takes over half an hour)
+    env:
+      GODOT_VERSION: "4.8"
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Metal's compiler
+        run: |
+          xcrun -sdk macosx metal --version || xcodebuild -downloadComponent MetalToolchain
+          xcrun -sdk macosx metal --version
+
+      - name: Build simulation extension
+        run: |
+          rustup toolchain install 1.94.0 --profile minimal
+          python3 tools/build_native.py
+
+      - name: Download Godot and the Mac export template
+        run: |
+          base="https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable"
+          cd "$RUNNER_TEMP"
+          curl -sSfL -o godot.zip "$base/Godot_v${GODOT_VERSION}-stable_macos.arm64.zip"
+          unzip -q godot.zip
+          curl -sSfL -o templates.tpz "$base/Godot_v${GODOT_VERSION}-stable_export_templates.tpz"
+          dest="$HOME/Library/Application Support/Godot/export_templates/${GODOT_VERSION}.stable"
+          mkdir -p "$dest"
+          unzip -q -j templates.tpz templates/version.txt templates/macos.zip -d "$dest"
+          rm godot.zip templates.tpz
+          ls -d *.app
+          test -x "$RUNNER_TEMP/Godot.app/Contents/MacOS/Godot"
+          echo "GODOT=$RUNNER_TEMP/Godot.app/Contents/MacOS/Godot" >> "$GITHUB_ENV"
+
+      # A release's first start moves the player's replays and screenshots from
+      # Godot's shared folder into its own (scripts/autoload/data_folder.gd). A
+      # trial must not: under a name of its own it has its own data folder, its
+      # own shader caches, and no older folder to bring anything over from.
+      - name: Give the trial apps a name and data folder of their own
+        run: |
+          sed -i '' -e 's/^config\/name="Frontline"$/config\/name="Frontline Trial"/' \
+            -e 's/^config\/custom_user_dir_name="Frontline"$/config\/custom_user_dir_name="Frontline Trial"/' project.godot
+          sed -i '' 's/^application\/bundle_identifier="io.github.dynasty9.frontline"$/application\/bundle_identifier="io.github.dynasty9.frontline.trial"/' export_presets.cfg
+          grep -qx 'config/name="Frontline Trial"' project.godot
+          grep -qx 'config/custom_user_dir_name="Frontline Trial"' project.godot
+          grep -qx 'application/bundle_identifier="io.github.dynasty9.frontline.trial"' export_presets.cfg
+
+      # (the textures are compressed again on every import, over an hour of it:
+      # kept from one run to the next, and only the changed ones done)
+      - name: Keep the imported textures
+        uses: actions/cache@v6
+        with:
+          path: .godot/imported
+          key: mac-imported-${{ env.GODOT_VERSION }}-${{ hashFiles('assets/**/*.import') }}
+          restore-keys: mac-imported-${{ env.GODOT_VERSION }}-
+
+      - name: Import and compile every script
+        run: |
+          "$GODOT" --headless --path . --import > import.log 2>&1 || { tail -50 import.log; exit 1; }
+          if grep -E "SCRIPT ERROR|Parse Error" import.log; then exit 1; fi
+
+      # (the baker sees only materials saved as files, and the game makes most
+      # of its shaders in code: tools/shader_book.py)
+      - name: Collect the battles' shaders for the baker
+        run: |
+          time python3 tools/shader_book.py --godot "$GODOT" --jobs 2
+          "$GODOT" --headless --path . --import > import-book.log 2>&1 || { tail -50 import-book.log; exit 1; }
+
+      # (not --headless: the baker needs a graphics device, and does nothing,
+      # without a word, when there is none. macOS 14: shaders that need its
+      # Metal are left out of an app that says it runs on less, and the app
+      # stops at its start, godotengine/godot#123266)
+      - name: Export with the shaders compiled
+        run: |
+          python3 - <<'PY'
+          import re
+          path = "export_presets.cfg"
+          text = open(path).read()
+          start = text.index('name="macOS"')
+          mac = text[start:]
+          mac = mac.replace("shader_baker/enabled=false", 'shader_baker/enabled=true', 1)
+          mac = re.sub(r"application/min_macos_version_arm64=.*\n", "", mac)
+          mac = mac.replace("shader_baker/enabled=true\n", 'shader_baker/enabled=true\napplication/min_macos_version_arm64="14.00"\n', 1)
+          assert "shader_baker/enabled=true" in mac
+          open(path, "w").write(text[:start] + mac)
+          PY
+          git diff export_presets.cfg
+          rm -rf .godot/exported
+          # how far it is, once a minute: a run cut short says where it was
+          mkdir -p build
+          touch baked.log
+          (while sleep 60; do date -u +%H:%M:%S; tail -1 baked.log | cut -c1-120; done) & progress=$!
+          trap 'kill $progress' EXIT
+          time "$GODOT" --path . --rendering-driver metal --audio-driver Dummy --export-pack "macOS" build/baked.pck > baked.log 2>&1 || { tail -80 baked.log; exit 1; }
+          ls -la build
+          grep -iE "metal|shader|error|warn" baked.log | cut -c1-200 | sort | uniq -c | sort -rn | head -60
+          grep -qi "baking shaders" baked.log
+          if grep -E "SHADER ERROR|Shader compilation failed" baked.log; then exit 1; fi
+          if grep -i "limited to SPIR-V" baked.log; then exit 1; fi
+
+      - name: Pack them together
+        run: |
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install -q zstandard==0.26.0
+          time "$RUNNER_TEMP/venv/bin/python" tools/shader_archive.py build/baked.pck assets/compiled_shaders
+          "$RUNNER_TEMP/venv/bin/python" tools/shader_archive.py --check "$GODOT" build/baked.pck assets/compiled_shaders
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: mac-shaders
+          path: assets/compiled_shaders
+          retention-days: 30
+          compression-level: 0
+
+      # (as a release exports it, for macOS 13 too, where it leaves the archive
+      # alone and compiles its own)
+      - name: Export an app with them in
+        if: github.event_name != 'schedule'
+        run: |
+          git checkout export_presets.cfg
+          sed -i '' 's/^application\/bundle_identifier="io.github.dynasty9.frontline"$/application\/bundle_identifier="io.github.dynasty9.frontline.trial"/' export_presets.cfg
+          grep -qx 'application/bundle_identifier="io.github.dynasty9.frontline.trial"' export_presets.cfg
+          rm -rf .godot/exported
+          time "$GODOT" --headless --path . --export-release "macOS" build/Frontline-macos-trial.zip > app.log 2>&1 || { tail -50 app.log; exit 1; }
+          grep -E "First shaders: [1-9]" app.log
+          ls -la build
+
+      - uses: actions/upload-artifact@v7
+        if: ${{ always() }}
+        with:
+          name: mac-shader-bake
+          path: |
+            build/*.zip
+            *.log
+          retention-days: 7
+          compression-level: 0

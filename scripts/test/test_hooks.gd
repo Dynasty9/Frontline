@@ -37,6 +37,8 @@ var _ms_t := 0.0
 var _trace_t := 0.0
 var _tf_t := 0.0
 var _trace_f: FileAccess = null
+var _book: Variant = null  # (--shader-book: the ShaderBook, which names game classes)
+var _book_next := 0.0
 
 
 func _init(root: Node) -> void:
@@ -47,12 +49,36 @@ func _init(root: Node) -> void:
 ## measured run (PerfRun): the demos, then the camera, the controls, the view
 ## and the interface as the command line asks.
 func battle_frame(view_time: float) -> void:
+	if args.has("shader-book"):
+		_shader_book()
 	_demo_hooks()
 	_focus_hooks()
 	_pilot_hooks()
 	_view_hooks()
 	_photo_hooks(view_time)
 	_hud_hooks()
+
+
+## --shader-book: looked through as the loading battle lights every effect once
+## (Fx.warming: they are gone a moment later) and every second of it after,
+## until --shader-book-at.
+func _shader_book() -> void:
+	var lit: bool = world.fx != null and world.fx.lit()
+	if _book_next < 0.0 or not lit or (_book != null and world.time < _book_next):
+		return
+	if _book == null:
+		_book = load("res://scripts/test/shader_book.gd").new()
+		_book.named()
+		if world.atmo != null:
+			for shader: Shader in world.atmo.cached_ground_shaders():
+				var ground := ShaderMaterial.new()
+				ground.shader = shader
+				_book.add(ground)
+	_book.look(main.get_tree().root)
+	_book_next = world.time + 1.0
+	if world.time >= float(args.get("shader-book-at", 5.0)):
+		_book_next = -1.0
+		print("SHADER BOOK saved ", _book.save(String(args["shader-book"])))
 
 
 func dump_structs() -> void:

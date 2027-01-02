@@ -324,6 +324,8 @@ func _apply_setting_args() -> void:
 		Settings.no_save = true
 	if args.has("perf"):
 		Settings.v["perf"] = int(args.perf)
+	if args.has("shader-book"):
+		get_tree().root.set_meta(&"keep_lit", true)  # (Vfx.KEEP_LIT)
 	if args.has("preset"):
 		Settings.apply_preset(String(args.preset), false)
 	# --set=key:value,key:value overrides single settings (render A/B tests)

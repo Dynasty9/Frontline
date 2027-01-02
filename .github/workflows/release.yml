@@ -95,6 +95,7 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
+  actions: read  # (the Mac's shaders, from another workflow's run)
   contents: write
   pull-requests: write
 
@@ -223,7 +224,7 @@ jobs:
     # after the database, or without it for a pull request's trial export
     if: ${{ !cancelled() && needs.plan.result == 'success' && needs.native.result == 'success' && contains(fromJSON('["success", "skipped"]'), needs.database.result) }}
     runs-on: ubuntu-latest
-    timeout-minutes: 50  # takes 23 to 30 on most runners, longer on a slow one
+    timeout-minutes: 50  # takes 23 to 30 on most runners, longer on a slow one, and collecting the shaders adds a few
     env:
       GODOT_VERSION: "4.8"
       VERSION: ${{ needs.plan.outputs.version }}
@@ -292,6 +293,32 @@ jobs:
           ~/godot/godot --headless --path . --import 2>&1 | tee import.log
           if grep -E "SCRIPT ERROR|Parse Error" import.log; then exit 1; fi
 
+      # The shader baker sees only materials saved as files, and the game makes
+      # most of its shaders in code: a few short battles are played for theirs.
+      # A release goes out without them if that fails: a first start is slower.
+      - name: Collect the battles' shaders for the baker
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq mesa-vulkan-drivers xvfb > /dev/null
+          python3 tools/shader_book.py --godot ~/godot/godot || echo "::warning::not every battle gave its shaders"
+          ~/godot/godot --headless --path . --import > import-book.log 2>&1 || { tail -50 import-book.log; exit 1; }
+
+      # Made on a Mac once a day (mac-shader-bake.yml), and no release waits for
+      # them: without them a Mac's first battle after the update loads slowly.
+      - name: Fetch the Mac's compiled shaders
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          run=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow mac-shader-bake.yml --branch main --status success --limit 1 --json databaseId,createdAt -q '.[0] | "\(.databaseId) \(.createdAt)"' || true)
+          if [ -n "${run%% *}" ] && [ "${run%% *}" != null ] \
+              && gh run download "${run%% *}" --repo "$GITHUB_REPOSITORY" --name mac-shaders --dir assets/compiled_shaders \
+              && test -s assets/compiled_shaders/metal.shaders; then
+            echo "the Mac's shaders, compiled ${run#* }: $(stat -c %s assets/compiled_shaders/metal.shaders) bytes"
+          else
+            rm -rf assets/compiled_shaders
+            echo "::warning::no compiled shaders for the Mac: its first battle after this update will load slowly"
+          fi
+
       # The Mac app is a folder (Frontline.app), which Godot zips itself so the
       # program inside keeps its executable bit. Its signature is ad-hoc: enough
       # for Apple silicon to run it, but the app isn't notarized, so macOS asks
@@ -303,8 +330,6 @@ jobs:
           # baker), which a first launch would otherwise spend compiling. The
           # baker needs a renderer, which --headless has none of: so these two
           # export with a software Vulkan device (lavapipe) on a virtual screen.
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq mesa-vulkan-drivers xvfb > /dev/null
           xvfb-run -a ~/godot/godot --path . --rendering-driver vulkan --audio-driver Dummy --export-release "Windows" build/windows/Frontline.exe 2>&1 | tee export.log
           xvfb-run -a ~/godot/godot --path . --rendering-driver vulkan --audio-driver Dummy --export-release "Linux" build/linux/Frontline.x86_64 2>&1 | tee -a export.log
           test "$(grep -c 'Baking shaders' export.log)" -ge 2
