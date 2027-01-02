@@ -37,7 +37,8 @@ func named() -> void:
 			ProjectileModels.flame_mat(0), VehicleModels._blur_mat(), VehiclePropellers.disc_material(2, 0.1),
 			Camo.sleeve_material("", Color.WHITE, null, null, null)]:
 		add(m)
-	for shader: Shader in [FlareViews.cloth_shader(), SnowDrift.make_shader()]:
+	for shader: Shader in [FlareViews.cloth_shader(), SnowDrift.make_shader(),
+			CloudShadow.make(Atmosphere.road_source(true), CloudShadow.PROBES), CloudShadow.make(Atmosphere.road_source(false), CloudShadow.PROBES)]:
 		_add_shader(shader)
 	for text: String in [BlowingSand.GRAIN, BlowingSand.SHEET, MuzzleBlast.FLASH_SHADER, MuzzleBlast.SMOKE_SHADER, MuzzleBlast.CASE_SHADER]:
 		var shader := Shader.new()
