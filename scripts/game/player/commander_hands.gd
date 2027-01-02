@@ -448,7 +448,7 @@ func pose(dt: float, aim: float, sprint: float, reload: float, step: float, stri
 		at += turned[0] * (1.0 - aim * 0.7)
 		rot += turned[1] * (1.0 - aim * 0.7)
 	elif change != null:
-		var turned := change.turn(reload)
+		var turned := change.turn(reload, dt)
 		at += turned[0]
 		rot += turned[1]
 	if look_over != null:

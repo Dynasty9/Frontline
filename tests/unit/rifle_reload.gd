@@ -92,6 +92,37 @@ func test_quicker_with_rounds_left() -> void:
 		check(RifleReload.time(w, true) <= float(w.reload), "%s: and empty, no longer than any rifleman's" % weapon)
 
 
+## He leaves off wherever he's got to (a grenade, his pistol, a blow): the lot is
+## eased down, never there one frame and back at the hip the next.
+func test_left_off_halfway_it_never_jumps() -> void:
+	if not FirstPersonArms.has():
+		return
+	for weapon: String in ["rifle", "ak"]:
+		for got: float in [0.12, 0.35, 0.6, 0.72]:
+			for empty: bool in [false, true]:
+				var h := _hands(weapon, empty)
+				var rest := h.gun.transform
+				h.reload_time = 2.0
+				for i in ceili(got * 120.0):
+					h.pose(1.0 / 60.0, 0.0, 0.0, i / 120.0, 0.0, 0.0, Vector2.ZERO)
+				var gun := h.gun.transform.origin
+				var hand := (h.gun.transform * h.support.transform).origin
+				var gun_by := 0.0
+				var hand_by := 0.0
+				for i in 15:
+					h.pose(1.0 / 60.0, 0.0, 0.0, -1.0, 0.0, 0.0, Vector2.ZERO)
+					var now := (h.gun.transform * h.support.transform).origin
+					gun_by = maxf(gun_by, gun.distance_to(h.gun.transform.origin))
+					hand_by = maxf(hand_by, hand.distance_to(now))
+					gun = h.gun.transform.origin
+					hand = now
+				var what := "%s, %s, left off at %.2f" % [weapon, "empty" if empty else "rounds left", got]
+				check(gun_by < 0.035, "%s: the weapon doesn't jump (%.3f m in a frame)" % [what, gun_by])
+				check(hand_by < 0.09, "%s: nor his hand (%.3f m in a frame)" % [what, hand_by])
+				check(h.gun.transform.origin.distance_to(rest.origin) < 0.02 and h.magazine.visible, "%s: and it's back as he holds it" % what)
+				h.free()
+
+
 ## A look at his weapon ends by itself, or the moment he's asked for anything
 ## else, and leaves everything where it was.
 func test_a_look_at_it_ends_at_once() -> void:
