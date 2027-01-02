@@ -13,7 +13,7 @@ project.godot, main.tscn       entry point (main.gd: menu <-> world, command-lin
 scripts/autoload/              singletons: defs.gd (all data tables), net.gd (ENet lobby), sfx.gd (the sound players and mixer), settings,
                                keys.gd (every key binding: ask it, never test a keycode in gameplay or UI code)
 scripts/audio/                 how a sound with no recording in assets/audio/sfx/ is synthesised (Sfx._recipes names them): synth.gd the shared tools,
-                               synth_battle.gd, synth_ui.gd, synth_wildlife.gd
+                               synth_battle.gd, synth_ui.gd, synth_wildlife.gd; field_mix.gd the echoes and body camera microphone on foot
 scripts/game/                  the game itself, one folder per part of it (a new script goes in the folder it belongs to;
                                never back in scripts/game/ itself):
   core/                        world.gd (entity registry, replication, commands: execute_cmd, spatial queries), entity, rules,

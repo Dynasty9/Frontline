@@ -75,6 +75,10 @@ func _ready() -> void:
 	gunfx.world = world
 	gunfx.vfx = vfx
 	add_child(gunfx)
+	var round_him := Surroundings.new()
+	round_him.name = "Surroundings"
+	round_him.world = world
+	add_child(round_him)
 	var ahead := VehiclesAhead.new()
 	ahead.name = "VehiclesAhead"
 	ahead.world = world
