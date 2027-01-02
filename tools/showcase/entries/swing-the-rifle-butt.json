@@ -1,0 +1,25 @@
+{
+  "entry": "changelog/unreleased/swing-the-rifle-butt.md",
+  "summary": "Two blows with the AKM's stock into the back of the man in front; the second puts him down.",
+  "medium": "motion",
+  "stage": "scenario lineup, on foot",
+  "rationale": "The blow is a movement with a sound on it, so it needs a clip.",
+  "source_ref": "dines/project-thread-0w0h3t-stride at 65f8df07c, which holds this branch",
+  "sources": [
+    {
+      "file": "changelog/unreleased/swing-the-rifle-butt/butt.webm",
+      "sha256": "cb0e78723a5ac78ddd645ad772c2f53ad462ba2c072043bc37825018112788b6"
+    },
+    {
+      "file": "changelog/unreleased/swing-the-rifle-butt/butt.jpg",
+      "sha256": "214594e1be36bdb9a7eae98b6ff09fa63fa2566234641281920189ab9853d0b7"
+    }
+  ],
+  "output": null,
+  "rendered_on": "Apple M4 Pro, Forward+, Cinematic",
+  "capture": {
+    "renderer": "Godot 4.8 Forward+ (Metal), Cinematic preset, 1600x900 at 60 fps",
+    "command": "python3 tools/launch.py film --timeout 1800 --engine=--write-movie --engine=build/fp/strike7.avi --engine=--fixed-fps --engine=60 -- --scenario=lineup --seed=3 --play --team=1 --drop=1.25,5.5 --nohud --pilot-view=Eyes \"--pilot-track=at:0,aim:0/at:22,aim:0,melee:1/at:22.3,aim:0/at:25,aim:0,melee:1/at:25.3,aim:0/at:26.5,aim:0/at:27.5,aim:3.14/at:28.5,aim:3.14,melee:1/at:28.8,aim:3.14/at:60,aim:3.14\" --quit-after=31",
+    "clip": "seconds 20.9 to 26.3"
+  }
+}

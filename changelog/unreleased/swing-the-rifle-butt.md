@@ -6,7 +6,7 @@ kind = "improved"
 [[videos]]
 file = "butt.webm"
 poster = "butt.jpg"
-caption = "The rifle hauled back and swung round, the pistol hammered one-handed, and a hand on the wall going over."
+caption = "Two swings of the AKM's stock: the first bends the man double, the second puts him down."
 +++
 
 - **You feel it land.** The blow falls a fifth of a second after the key, with a dull thump and a jolt through your arms.
