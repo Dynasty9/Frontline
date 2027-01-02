@@ -119,12 +119,14 @@ func test_quicker_with_rounds_left() -> void:
 		check(RifleReload.time(w, true) <= float(w.reload), "%s: and empty, no longer than any rifleman's" % weapon)
 
 
+## A look at his weapon ends by itself, or the moment he's asked for anything
+## else, and leaves everything where it was.
 ## He leaves off wherever he's got to (a grenade, his pistol, a blow): the lot is
 ## eased down, never there one frame and back at the hip the next.
 func test_left_off_halfway_it_never_jumps() -> void:
 	if not FirstPersonArms.has():
 		return
-	for weapon: String in ["rifle", "ak"]:
+	for weapon: String in ["rifle", "ak", "sidearm"]:
 		for got: float in [0.12, 0.35, 0.6, 0.72]:
 			for empty: bool in [false, true]:
 				var h := _hands(weapon, empty)
@@ -150,8 +152,6 @@ func test_left_off_halfway_it_never_jumps() -> void:
 				h.free()
 
 
-## A look at his weapon ends by itself, or the moment he's asked for anything
-## else, and leaves everything where it was.
 func test_a_look_at_it_ends_at_once() -> void:
 	if not FirstPersonArms.has():
 		return
