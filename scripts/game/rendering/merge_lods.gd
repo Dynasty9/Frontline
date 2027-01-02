@@ -25,7 +25,17 @@ extends RefCounted
 ## in metres. The engine draws a level once that much shrinks under a pixel
 ## or so (Settings' mesh LOD threshold): at 1080p a pixel is some 0.15 m at
 ## 120 m and 0.6 m at 450 m, so these are distances, not counts.
-const LOD_LADDER: Array[float] = [0.12, 0.25, 0.5, 1.0, 2.0]
+## FL_LOD_LADDER=0.03,0.06,0.12,0.25,0.5,1,2: others, to measure.
+static var LOD_LADDER := _ladder()
+
+
+static func _ladder() -> Array[float]:
+	var out: Array[float] = [0.12, 0.25, 0.5, 1.0, 2.0]
+	if OS.has_environment("FL_LOD_LADDER"):
+		out.assign(Array(OS.get_environment("FL_LOD_LADDER").split_floats(",")))
+	return out
+
+
 ## A crown thinned card by card: the share of its cards each step keeps, and
 ## how far off that counts as, in cards' widths. A crown is a cloud of cut-out
 ## leaves: with a third of its cards gone at a pixel a card it reads the same

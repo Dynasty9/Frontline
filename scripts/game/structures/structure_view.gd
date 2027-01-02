@@ -18,7 +18,8 @@ var _camera_transform := Transform3D()
 var _camera_projection := Projection()
 var _camera_id := 0
 var _terrain_rise := -1.0
-const DRAW_CELL := 64.0
+## FL_DRAW_CELL: another size, to measure.
+static var DRAW_CELL := float(OS.get_environment("FL_DRAW_CELL")) if OS.has_environment("FL_DRAW_CELL") else 64.0
 ## The scenery merged into blocks (whose models, built for a view, keep their
 ## triangles for it: Mats.keep_flat). Rubble too: some 150 to 450 draw calls
 ## in view on a 2 km map, one a heap and again in each shadow cascade. (Roofs
