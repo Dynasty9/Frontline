@@ -149,8 +149,9 @@ static func clock_tower(k: BuildingKit, wall: Color, brick: bool, rng: RandomNum
 		door.bar(Vector3(sx * (dw * 0.5 + 0.1), dh, 0.05), Vector3(0, dh + 0.72, 0.05), 0.2, 0.14, "stone", dress)
 	door.box(Vector3(dw + 0.6, 0.16, 0.55), Vector3(0, 0.08, 0.28), "stone", dress.darkened(0.12))
 	# slit lights up each face, and the clocks under the cornice (one time on all four)
-	var hr := rng.randf() * TAU
-	var mn := rng.randf() * TAU
+	var hands := BuildingKit.clock_hands(rng)
+	var hr := hands.x
+	var mn := hands.y
 	for i in 4:
 		var fk: BuildingKit = faces[i]
 		for y: float in ([8.6] if i == 2 else [3.6, 8.6]):
@@ -159,7 +160,7 @@ static func clock_tower(k: BuildingKit, wall: Color, brick: bool, rng: RandomNum
 			fk.box(Vector3(0.5, 0.1, 0.14), Vector3(0, y - 0.65, 0.05), "stone", dress)
 		var cy := 13.9
 		fk.box(Vector3(2.3, 2.3, 0.1), Vector3(0, cy, 0.04), "stone", dress)
-		fk.cyl(0.92, 0.92, 0.06, Vector3(0, cy, 0.11), "paint", Color(0.92, 0.9, 0.84), Vector3(PI * 0.5, 0, 0), 24)
+		fk.cyl(0.92, 0.92, 0.06, Vector3(0, cy, 0.11), "paint", Color(0.92, 0.9, 0.84), Vector3(PI * 0.5, 0, 0), 32)
 		fk.part(BuildingKit.ring(0.9, 1.02), "metal", Mats.place(Vector3(0, cy, 0.13), Vector3(PI * 0.5, 0, 0)), Color(0.62, 0.5, 0.24), false)
 		for m in 12:
 			var ma := TAU * m / 12.0

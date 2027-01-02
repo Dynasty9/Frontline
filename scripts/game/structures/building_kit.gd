@@ -272,7 +272,9 @@ func bar(a: Vector3, b: Vector3, w: float, d: float, kind: String, col: Variant 
 
 
 ## A ring (a handle, a fan guard, a dish's rim) in the xz plane: a torus a
-## twelfth of the triangles of Res.torus's, for parts this small.
+## twelfth of the triangles of Res.torus's, for parts this small. One as wide
+## as a man is tall (a tower clock's rim, a trampoline) is seen whole from the
+## street, where twelve sides are a nut, not a circle: it gets more.
 static func ring(inner: float, outer: float) -> TorusMesh:
 	var key := "ring|%.3f|%.3f" % [inner, outer]
 	var m: TorusMesh = _plates.get(key)
@@ -280,10 +282,19 @@ static func ring(inner: float, outer: float) -> TorusMesh:
 		m = TorusMesh.new()
 		m.inner_radius = inner
 		m.outer_radius = outer
-		m.rings = 12
+		m.rings = 12 if outer < 0.6 else (24 if outer < 1.0 else 32)
 		m.ring_segments = 4
 		_plates[key] = m
 	return m
+
+
+## The time a public clock stopped at or shows: how far round its hour hand
+## and its minute hand stand (x, y; radians from twelve, clockwise). The hour
+## hand moves on between the hours as the minutes pass.
+static func clock_hands(dice: RandomNumberGenerator) -> Vector2:
+	var hour := floorf(dice.randf() * 12.0)
+	var past := dice.randf()
+	return Vector2((hour + past) / 12.0, past) * TAU
 
 
 ## Turns +y onto `direction`.

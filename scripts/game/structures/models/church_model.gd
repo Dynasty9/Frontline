@@ -84,15 +84,16 @@ static func build(job: StructureModelJob) -> void:
 	# the west window over it, between the string courses
 	lights(west, 5.6, 7.0, rng)
 	head(west, 7.0, rng)
-	# the clock, on the north and south faces
+	# the clock, on the north and south faces (one time on both)
+	var hands := BuildingKit.clock_hands(rng)
+	var hr := hands.x
+	var mn := hands.y
 	for ck: BuildingKit in [faces[1], faces[3]]:
-		ck.cyl(0.74, 0.74, 0.06, Vector3(0, 8.5, 0.03), "paint", Color(0.9, 0.88, 0.82), Vector3(PI * 0.5, 0, 0), 20)
+		ck.cyl(0.74, 0.74, 0.06, Vector3(0, 8.5, 0.03), "paint", Color(0.9, 0.88, 0.82), Vector3(PI * 0.5, 0, 0), 24)
 		ck.part(BuildingKit.ring(0.7, 0.82), "stone", Mats.place(Vector3(0, 8.5, 0.06), Vector3(PI * 0.5, 0, 0)), dress, false)
 		for m in 12:
 			var ma := TAU * m / 12.0
 			ck.plate(Vector3(0.03, 0.1, 0.01), Vector3(sin(ma) * 0.6, 8.5 + cos(ma) * 0.6, 0.065), "metal_dark", Color(0.1, 0.1, 0.1), Vector3(0, 0, -ma))
-		var hr := rng.randf() * TAU
-		var mn := rng.randf() * TAU
 		ck.bar(Vector3(0, 8.5, 0.08), Vector3(sin(hr) * 0.38, 8.5 + cos(hr) * 0.38, 0.08), 0.045, 0.015, "metal_dark", Color(0.08, 0.08, 0.08), false)
 		ck.bar(Vector3(0, 8.5, 0.09), Vector3(sin(mn) * 0.58, 8.5 + cos(mn) * 0.58, 0.09), 0.03, 0.015, "metal_dark", Color(0.08, 0.08, 0.08), false)
 	# the belfry: two louvred lancets in each face
