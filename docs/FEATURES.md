@@ -3042,7 +3042,7 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   seconds later, quieter the further off (`Atmosphere._gun_flash_tick`, the sky's `gunflash`;
   `FL_DEBUG_GUNFLASH=K` holds one up where the camera looks).
 - Sound travels (`Sfx.play`, `Sfx.travel_time`): a bang is heard when its sound reaches the player, at 343 m/s
-  from the ground the battle camera looks at (`Sfx.ear`, set by `RtsCamera`; from the camera itself in any other
+  from the ground the battle camera looks at (`Sfx.ear`, set by `RtsCamera`; from his own eyes on foot or in a seat, and from the camera itself in any other
   view), so a shell 300 m off flashes and is heard most of a second later. Closer than 25 m it's at once, and no wait
   is longer than 1.25 s. Big bangs (`Sfx.ROLLS_ON`) also roll on past the 300 m reach of the positional players as a
   muffled far-off thump (`far_boom_*`, one bang with the hills answering), fading in over the last stretch of that
