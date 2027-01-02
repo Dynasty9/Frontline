@@ -329,9 +329,10 @@ func test_a_man_down_isnt_written_over_the_sight() -> void:
 ## and the first of each is the rifle as issued.
 func test_a_kit_is_what_the_lists_have() -> void:
 	eq(Loadout.clean("rifle", null), Loadout.issued(), "no word: as issued")
-	eq(Loadout.clean("rifle", [7, 2, 99, -1, 1.0, "x"]), PackedInt32Array([0, 2, 0, 0, 1, 0, 0, 0]), "nonsense: as issued, slot by slot")
-	eq(Loadout.clean("rifle", [2, 1, 0, 0, 0, 1, 1]), PackedInt32Array([0, 2, 1, 0, 0, 0, 1, 1]), "a kit kept from before there was a weapon to choose")
-	eq(Loadout.clean("rifle", [1, 2, 1, 2, 1, 1, 1, 0]), PackedInt32Array([1, 0, 1, 0, 1, 0, 1, 0]), "what doesn't go on a shotgun isn't hung on it")
+	eq(Loadout.clean("rifle", [7, 2, 99, -1, 1.0, "x"]), PackedInt32Array([0, 2, 0, 0, 1, 0, 0, 0, 0]), "nonsense: as issued, slot by slot")
+	eq(Loadout.clean("rifle", [2, 1, 0, 0, 0, 1, 1]), PackedInt32Array([0, 2, 1, 0, 0, 0, 0, 1, 1]), "a kit kept from before there was a weapon to choose")
+	eq(Loadout.clean("rifle", [0, 2, 1, 0, 0, 1, 1, 1]), PackedInt32Array([0, 2, 1, 0, 0, 1, 0, 1, 1]), "and from before there was a stock")
+	eq(Loadout.clean("rifle", [1, 2, 1, 2, 1, 1, 2, 1, 0]), PackedInt32Array([1, 0, 1, 0, 1, 0, 0, 1, 0]), "what doesn't go on a shotgun isn't hung on it")
 	for rifle: String in ["rifle", "ak"]:
 		var w: Dictionary = Defs.WEAPONS[rifle]
 		var plain := Loadout.weapon(rifle, w, Loadout.issued())
@@ -365,7 +366,7 @@ func test_what_hangs_on_the_rifle_changes_it() -> void:
 ## His kit goes to every player's computer with him, and comes back the same.
 func test_his_kit_crosses_the_wire() -> void:
 	var o := _man(Vector3.ZERO)
-	var kit := PackedInt32Array([0, 1, 1, 0, 2, 1, 2, 1])
+	var kit := PackedInt32Array([0, 1, 1, 0, 2, 1, 2, 2, 1])
 	o.apply_props({"kit": kit})
 	eq(o.loadout, kit, "taken")
 	eq(o.get_props().get("kit"), kit, "and told on")
@@ -400,6 +401,30 @@ func test_a_shotgun_is_a_shotgun() -> void:
 	var shell := ViewmodelCarbine.case(ViewmodelCarbine.BUCK_12).get_aabb().size
 	near(shell.y, 0.0692, 0.0003, "a fired 12 gauge shell's length")
 	near(shell.x, 0.0222, 0.0003, "and its rim")
+
+
+## The marksman's rifle of each side: a harder, heavier round for each pull of
+## the trigger, through a scope, everything that hangs on it doing something.
+func test_a_marksmans_rifle() -> void:
+	for rifle: String in ["rifle", "ak"]:
+		var own: Dictionary = Defs.WEAPONS[rifle]
+		var kit := Loadout.issued()
+		kit[0] = 2
+		var held := Loadout.carried(rifle, kit)
+		eq(held, {"rifle": "m110", "ak": "svd"}[rifle], rifle + ": its own side's")
+		var w := Loadout.weapon(rifle, own, kit)
+		check(bool(w.semi) and float(w.dmg) > float(own.dmg) * 1.5 and float(w.range) > float(own.range), held + ": hits harder, further off")
+		check(float(w.dmg) * 2.0 >= 100.0 and float(w.dmg) < 100.0, held + ": two to the chest")
+		check(float(Gunplay.handling(w)[1]) > float(Gunplay.handling(own)[1]) and float(Gunplay.handling(w)[2]) > float(Gunplay.handling(own)[2]), held + ": slower to his eye, and it kicks")
+		check(Ballistics.CARTRIDGES.has(w.cart), held + ": its round flies as its own does")
+		check(ViewmodelRifle.sights(held).has(Loadout.pick_id(rifle, kit, "sight")), held + ": a scope to look through")
+		for slot in Loadout.SLOTS.slice(1, Loadout.RIFLE_SLOTS):
+			for n in Loadout.choices(rifle, slot, kit).size():
+				check(n == 0 or not Loadout.changes(rifle, kit, slot, n).is_empty(), "%s %s %d: does something" % [held, slot, n])
+				var with := kit.duplicate()
+				with[Loadout.SLOTS.find(slot)] = n
+				check(slot != "sight" or ViewmodelRifle.sights(held).has(Loadout.pick_id(rifle, with, slot)), "%s %s %d: made to look through" % [held, slot, n])
+	check(float(ViewmodelRifle.sights("m110")["scope6"].zoom) < CommanderHands.new().magnified, "the six-power is the closer")
 
 
 ## Shell by shell: empty, the first goes in at the port; then up the tube till

@@ -23,7 +23,6 @@ const VIEWS: Array[StringName] = [EYES, SHOULDER]
 const PITCH_MOST := 1.45
 const FOV := 62.0  # (the default of the first-person field of view setting, `fov_fps`) vertical: about 95 degrees across a wide screen
 const AIM_ZOOM := 0.62  # the field of view looking down the sights, of the usual
-const SCOPE_ZOOM := 0.27  # and through a 4x optic: about a quarter (the picture the scope makes)
 const SCOPE_AT := 0.92  # how far up the rifle is when the view goes through the scope
 const SPRINT_WIDEN := 1.07
 const EYE := CommanderBody.EYE
@@ -1208,7 +1207,7 @@ func _place(_dt: float) -> void:
 	var wide := clampf(float(Settings.get_v("fov_fps")), 50.0, 90.0)
 	var fov := wide * lerpf(1.0, AIM_ZOOM, ads) * lerpf(1.0, SPRINT_WIDEN, sprint)
 	if scoped():
-		fov = wide * SCOPE_ZOOM
+		fov = wide * hands.magnified
 	fov -= _fov_kick * fov / FOV
 	if CommanderBody.in_air(s) and not inside:
 		# behind and above him, far enough back to have the whole canopy over

@@ -17,9 +17,17 @@ const HIGH := 2.7
 const BENCH := Vector3(0.0, 0.94, 0.0)  # the middle of the bench's top
 const RIFLE := Vector3(0.0, 1.215, 0.02)  # where the rifle rests, its middle
 const MAN := Vector3(1.32, 0.0, -1.55)
-## Where its two rests hold it, and how low the metal is there (on the M4, on
-## the AKM): under the barrel ahead of anything hung on it, and behind the grip.
-const RESTS := [[0.545, 0.1278, 0.0649], [-0.12, 0.104, 0.079]]
+## Where its two rests hold each weapon, and how low the metal is there: under
+## the barrel ahead of anything hung on it, and under its stock behind the grip.
+const RESTS := {
+	"rifle": [[0.545, 0.1278], [-0.08, 0.1062]],
+	"ak": [[0.545, 0.0649], [-0.12, 0.0284]],
+	"shotgun": [[0.545, 0.0305], [-0.12, 0.0033]],
+	"m110": [[0.45, 0.1075], [-0.08, 0.1038]],
+	"svd": [[0.545, 0.075], [-0.12, -0.0611]],
+}
+## And how low the stocks he can put on it are there, instead of the one it came with.
+const STOCKS := {"rifle": {"stock_heavy": 0.1038, "stock_light": 0.1106}, "ak": {"stock_heavy": 0.0298, "stock_light": 0.027}}
 ## The part of each slot the camera comes to: where on the rifle (forward -z
 ## of the grip), how far off, and how far round to the front of it (rad).
 const LOOKS := {
@@ -30,6 +38,7 @@ const LOOKS := {
 	"grip": [Vector3(0.0, 0.05, -0.33), 0.84, -0.2],
 	"magazine": [Vector3(0.0, 0.03, -0.16), 0.92, 0.12],
 	"rail": [Vector3(0.0, 0.11, -0.42), 0.76, -0.5],
+	"stock": [Vector3(0.0, 0.08, 0.13), 0.78, 0.34],
 }
 ## What of the room each light falls on: he and his rifle are lit apart from
 ## it, he so his face is seen and the rifle no brighter than it is in the field.
@@ -170,9 +179,9 @@ func show_rifle(side: int, kit: PackedInt32Array) -> void:
 	rifle = Node3D.new()
 	rifle.transform = _rifle_at()
 	add_child(rifle)
-	_stand(side)
 	var key := Loadout.rifle_of(side)
 	var held := Loadout.carried(key, kit)
+	_stand(held, Loadout.pick_id(key, kit, "stock"))
 	var name_of := ViewmodelRifle.of(held)
 	if not ViewmodelRifle.has(name_of):
 		# (the browser's build leaves the close-up rifles out: the one he carries on the field)
@@ -227,16 +236,19 @@ static func _lit_as(on: Node, what: int) -> void:
 		(it as VisualInstance3D).layers = what
 
 
-## The two forked rests on the bench that hold up a rifle of `side`'s.
-func _stand(side: int) -> void:
+## The two forked rests on the bench that hold up the weapon `held`, with `stock` on it.
+func _stand(held: String, stock: String) -> void:
 	if _rests != null:
 		_rests.queue_free()
 	_rests = Node3D.new()
 	add_child(_rests)
 	var steel := _made_of("", Color(0.16, 0.17, 0.17), 1.0, 0.7, 0.5)
 	var felt := _made_of("tent_canvas", Color(0.36, 0.12, 0.09), 0.2)
-	for rest: Array in RESTS:
-		var at := to_local_rifle(Vector3(0.0, rest[1 + side], -float(rest[0])))
+	for rest: Array in RESTS[held]:
+		var low: float = rest[1]
+		if float(rest[0]) < 0.0:
+			low = (STOCKS.get(held, {}) as Dictionary).get(stock, low)
+		var at := to_local_rifle(Vector3(0.0, low, -float(rest[0])))
 		var foot := Vector3(at.x, BENCH.y + 0.006, at.z)
 		_box(Vector3(0.07, 0.014, 0.15), steel, foot + Vector3.UP * 0.007, Vector3.ZERO, _rests, 0.003)
 		_tube(foot, Vector3(at.x, at.y - 0.016, at.z), 0.007, steel, _rests)

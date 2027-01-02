@@ -272,8 +272,8 @@ func _make_kit(utype: String, team: int, rng_seed: int) -> void:
 	gun = _joint(torso, Vector3(0.1, 0.32, -0.3))
 	look = "rifle"
 	var w: String = carries if carries != "" else str(u.get("weapon", ""))
-	fore_z = {"smg": -0.24, "lmg": -0.55, "gpmg": -0.6, "sniper_rifle": -0.42, "pistol": -0.1, "ak": -0.27, "shotgun": -0.375}.get(w, -0.3)
-	muzzle_local = {"rifle": Vector3(0, 0.02, -0.525), "ak": Vector3(0, 0.0, -0.557), "smg": Vector3(0, 0.02, -0.405), "shotgun": Vector3(0, 0.02, -0.635),
+	fore_z = {"smg": -0.24, "lmg": -0.55, "gpmg": -0.6, "sniper_rifle": -0.42, "pistol": -0.1, "ak": -0.27, "shotgun": -0.375, "m110": -0.32, "svd": -0.42}.get(w, -0.3)
+	muzzle_local = {"rifle": Vector3(0, 0.02, -0.525), "ak": Vector3(0, 0.0, -0.557), "smg": Vector3(0, 0.02, -0.405), "shotgun": Vector3(0, 0.02, -0.635), "m110": Vector3(0, 0.02, -0.756), "svd": Vector3(0, 0.0, -0.88),
 		"lmg": Vector3(0, 0.0, -0.79) if team == 1 else Vector3(0, 0.0, -0.63),
 		"gpmg": Vector3(0, 0.0, -0.79) if team == 1 else Vector3(0, 0.0, -0.85),
 		"sniper_rifle": Vector3(0, 0.0, -0.88) if team == 1 else Vector3(0, 0.0, -0.855)}.get(w, Vector3(0, 0, -0.6))
@@ -288,6 +288,10 @@ func _make_kit(utype: String, team: int, rng_seed: int) -> void:
 			m4(gun, dark, dark, true)
 		"shotgun":
 			BakedParts.add(gun, ARMS + "shotgun.res", {"metal": dark})
+		"m110":
+			BakedParts.add(gun, ARMS + "m110.res", {"metal": Color(0.33, 0.27, 0.19)})
+		"svd":
+			svd(gun, dark, wood)
 		"lmg":
 			look = "lmg"
 			if team == 1:
@@ -439,6 +443,10 @@ func _held_as() -> Array[Vector3]:
 	var theirs: bool = _job.team == 1
 	if carries == "shotgun":
 		return [Vector3(0, -0.035, 0.3)]
+	if carries == "m110":
+		return [Vector3(0, -0.025, 0.25)]
+	if carries == "svd":
+		return [Vector3(0, -0.03, 0.29)]
 	match str((Defs.UNITS[_job.utype] as Dictionary).get("weapon", "")) if _job.utype != "rifleman" else "":
 		"rifle", "smg": return [Vector3(0, -0.02, 0.23)]
 		"ak": return [Vector3(0, -0.036, 0.27)]

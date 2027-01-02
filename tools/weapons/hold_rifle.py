@@ -249,6 +249,11 @@ HOLDS = {
         palm=((0.02, 0.09), (-0.03, 0.045)), elbow=(0.200, -0.255, 0.070)),
     "akm magazine": dict(side=LEFT, on=["akm/magazine"], along=(-0.25, 0.10, -0.96), back=(0.96, 0.0, -0.25), at=(0.060, -0.075, -0.075), free=(1, 0, 1), swing=0.08,
         palm=((0.02, 0.09), (-0.03, 0.045)), elbow=(0.200, -0.310, 0.075)),
+    # (the full-sized round's boxes are deeper, and the SVD's is a hand short)
+    "m110 magazine": dict(side=LEFT, on=["m110/magazine"], along=(-0.25, 0.10, -0.96), back=(0.96, 0.0, -0.25), at=(0.060, -0.018, -0.086), free=(1, 0, 1), swing=0.08,
+        palm=((0.02, 0.09), (-0.03, 0.045)), elbow=(0.200, -0.255, 0.070)),
+    "svd magazine": dict(side=LEFT, on=["svd/magazine"], along=(-0.25, 0.10, -0.96), back=(0.96, 0.0, -0.25), at=(0.060, -0.018, -0.070), free=(1, 0, 1), swing=0.08,
+        palm=((0.02, 0.09), (-0.03, 0.045)), elbow=(0.200, -0.270, 0.075)),
     # the grip again, his first finger straight along the receiver, off the trigger
     "m4 ready": dict(like="m4 grip", tips={"Index": (0.026, 0.112, -0.118), "Thumb": (-0.029, 0.066, -0.040)}, bend={"Index": (0.0, -0.1, 0.12, 0.08)}),
     "akm ready": dict(like="akm grip", tips={"Index": (0.028, 0.056, -0.080), "Thumb": (-0.030, -0.004, -0.022)}, bend={"Index": (0.0, -0.1, 0.12, 0.08)}),

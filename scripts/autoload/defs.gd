@@ -116,6 +116,9 @@ var WEAPONS := {
 	# a pump shotgun, only in a player's own hands (Loadout): `dmg` is the whole charge's, shared among its pellets, `spread` how wide they
 	# go (rad), and it's loaded a shell at a time (`shells`, ShellLoad)
 	"shotgun": {"name": "Shotgun", "dmg": 162.0, "pellets": 9, "spread": 0.03, "range": 40.0, "interval": 0.82, "burst": Vector2i(1, 1), "acc": 0.6, "mag": 8, "ammo": 48, "reload": 0.56, "shells": true, "supp": 14.0, "cart": "12 gauge", "snd": "shotgun"},
+	# the marksmen's rifles, only in a player's own hands (Loadout): a heavy round for each pull of the trigger (`semi`)
+	"m110": {"name": "M110", "dmg": 58.0, "range": 110.0, "interval": 0.17, "burst": Vector2i(1, 2), "acc": 0.8, "mag": 20, "ammo": 120, "reload": 2.5, "semi": true, "supp": 18.0, "cart": "7.62x51", "snd": "sniper"},
+	"svd": {"name": "SVD", "dmg": 66.0, "range": 110.0, "interval": 0.2, "burst": Vector2i(1, 2), "acc": 0.78, "mag": 10, "ammo": 90, "reload": 2.7, "semi": true, "supp": 20.0, "cart": "7.62x54R", "snd": "sniper"},
 	# the pistol on a player's own hip (Sidearm): one round for each pull of the trigger (`semi`)
 	"sidearm": {"name": "9 mm pistol", "dmg": 25.0, "range": 35.0, "interval": 0.12, "burst": Vector2i(1, 1), "acc": 0.45, "mag": 15, "ammo": 75, "reload": 1.75, "semi": true, "supp": 5.0, "cart": "9x19 pistol", "snd": "pistol"},
 	"smg": {"name": "SMG", "dmg": 21.0, "range": 38.0, "interval": 0.08, "burst": Vector2i(3, 6), "acc": 0.55, "mag": 30, "ammo": 180, "reload": 2.0, "supp": 8.0, "cart": "9mm", "snd": "smg"},

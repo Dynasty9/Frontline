@@ -45,6 +45,9 @@ const CARTRIDGES := {
 	"12 gauge slug": [475.0, 0.0032, 50.0, 0.0, 80.0, 250.0, 35.0],
 	# 7.62 x 51 mm from a belt-fed gun: the long-range work of a section's gun
 	"7.62": [840.0, 0.00095, 300.0, 900.0, 450.0, 1100.0, 200.0],
+	# 7.62 x 51 mm match (M110) and 7.62 x 54 mm R (SVD) from a marksman's rifle: no tracer, the scope set for 300 m
+	"7.62x51": [785.0, 0.00078, 300.0, 0.0, 600.0, 1200.0, 300.0],
+	"7.62x54R": [830.0, 0.00082, 300.0, 0.0, 600.0, 1200.0, 300.0],
 	# a sniper's magnum (.300 Win Mag, M2010) or the SVD's 7.62x54R: match rounds, no tracer, the scope set by a laser rangefinder
 	".300": [869.0, 0.0007, 100.0, 0.0, 1000.0, 1500.0, 600.0],
 	# 12.7 mm (.50 BMG, the DShK's): heavy, holds its speed

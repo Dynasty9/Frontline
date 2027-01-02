@@ -38,9 +38,10 @@ var gone_at := 0.64  # how far down (`lowered`) the last of it leaves the pictur
 ## A magnified optic (the M4's ACOG): looking through it the view is the
 ## scope's picture (`CommanderView.scoped`), not the back of its body.
 var optic := true
+var magnified := 0.27  # how much of the view fills its eyepiece: 4x is about a quarter (the picture the scope makes)
 var muzzle := Vector3(0.0, 0.02, -0.52)
 var reflex := false  # a reflex sight, whose lit mark is drawn on the glass (CommanderHud)
-var mark := "ring"  # what's lit in it: "ring" (and a dot), "dot", "chevron"
+var mark := "ring"  # what's lit in it: "ring" (and a dot), "dot", "chevron"; or the wires of an optic: "acog", "pso", "mils"
 var kit := PackedInt32Array()  # what he took from the barracks (Loadout)
 var weapon := "rifle"  # his side's rifle, by which his kit is read
 var carried := "rifle"  # and what he has in his hands
@@ -81,6 +82,7 @@ var on_magazine: FirstPersonArms.Hold  # and his other on its magazine
 var holds: FirstPersonArms.Hold  # how that hand is on this rifle's handguard, or the grip under it
 ## How much higher he takes a shorter magazine (m).
 const MAG_UP := {"mag_short": 0.045}
+const MAG_UP_M110 := {"mag_short": 0.03}
 ## The rifle's own springs: how far it is off where he holds it (back into his
 ## shoulder in metres, climb and twist in radians), and how fast it's going.
 var _kick := Vector3.ZERO
@@ -144,7 +146,7 @@ func _build(team: int, look: SkinnedRifleman, modelled: bool) -> void:
 			_real_shotgun()
 		elif carried == "pistol":
 			_real_pistol()
-		elif weapon == "ak":
+		elif like_ak():
 			_real_akm()
 		else:
 			_real_carbine()
@@ -173,10 +175,12 @@ func _build(team: int, look: SkinnedRifleman, modelled: bool) -> void:
 	flash.position = muzzle
 	flash.quiet = quiet
 	flash.flare = flare
-	flash.slots = 3.0 if weapon == "ak" or pump != null else 5.0
+	flash.slots = 3.0 if carried == "ak" or pump != null else 5.0
 	gun.add_child(flash)
 	var cases := ViewmodelCarbine.CASE_762 if weapon == "ak" else ViewmodelCarbine.CASE_556
-	if carried == "pistol":
+	if carried in ["m110", "svd"]:
+		cases = ViewmodelCarbine.CASE_LONG
+	elif carried == "pistol":
 		cases = ViewmodelCarbine.CASE_9
 	elif pump != null:
 		cases = ViewmodelCarbine.SLUG_12 if Loadout.pick_id(weapon, kit, "magazine") == "slug" else ViewmodelCarbine.BUCK_12
@@ -199,12 +203,12 @@ func _real_arms(team: int, look: SkinnedRifleman) -> void:
 	support = FirstPersonArms.make(gloves, true, look)
 	gun.add_child(trigger_arm)
 	gun.add_child(support)
-	var rifle := ViewmodelRifle.of(carried)
+	var rifle := ViewmodelRifle.like(ViewmodelRifle.of(carried))
 	_grips = FirstPersonArms.hold(rifle + " grip")
 	_ready_grip = FirstPersonArms.hold(rifle + " ready")
 	_opened = FirstPersonArms.hold("open").mirrored()
 	holds = FirstPersonArms.hold(rifle + " guard")
-	on_magazine = FirstPersonArms.hold("shell" if carried == "shotgun" else rifle + " magazine")
+	on_magazine = FirstPersonArms.hold("shell" if carried == "shotgun" else ViewmodelRifle.of(carried) + " magazine")
 	trigger_arm.take(_ready_grip)
 	support.take(holds)
 	look_over = WeaponLook.new(self)
@@ -229,9 +233,10 @@ func _fit(rifle: String, sights: Dictionary, muzzles: Dictionary, lamp_at: Vecto
 	sight_y = through.eye
 	aim_z = through.aim_z
 	optic = through.get("optic", false)
-	reflex = through.has("mark")
+	reflex = through.has("glass")
+	mark = through.get("mark", mark)
+	magnified = through.get("zoom", magnified)
 	if reflex:
-		mark = through.mark
 		var half: Vector2 = through.glass
 		_glass_at = Vector3(0.0, sight_y, float(through.at))
 		ViewmodelRifle.glass(gun, _glass_at, half * 2.04, through.get("round", false))
@@ -242,8 +247,8 @@ func _fit(rifle: String, sights: Dictionary, muzzles: Dictionary, lamp_at: Vecto
 	flare = float(on.get("flash", 1.0)) * (0.3 if quiet else 1.0)
 	var grip := Loadout.pick_id(weapon, kit, "grip")
 	if grip != "none" and pump == null and rifle != "shotgun":
-		holds = FirstPersonArms.hold(rifle + " " + grip)
-	_mag_up = MAG_UP.get(Loadout.pick_id(weapon, kit, "magazine"), 0.0)
+		holds = FirstPersonArms.hold(ViewmodelRifle.like(rifle) + " " + grip)
+	_mag_up = (MAG_UP_M110 if carried == "m110" else MAG_UP).get(Loadout.pick_id(weapon, kit, "magazine"), 0.0)
 	laser = Loadout.has(weapon, kit, "laser")
 	if Loadout.has(weapon, kit, "light"):
 		lamp = SpotLight3D.new()
@@ -285,37 +290,60 @@ func switch_lamp() -> bool:
 	return true
 
 
+## Is it one of the AKM's kind: a handle on its bolt, a magazine that rocks in?
+func like_ak() -> bool:
+	return weapon == "ak"
+
+
 ## The M4 as its owner sees it (ViewmodelRifle), its holographic sight at the
-## height his eye comes to.
+## height his eye comes to; or the M110, its big brother.
 func _real_carbine() -> void:
-	var parts := ViewmodelRifle.add(gun, "m4", Loadout.pick_id(weapon, kit, "magazine"))
+	var heavy := carried == "m110"
+	var own := ViewmodelRifle.of(carried)
+	var parts := ViewmodelRifle.add(gun, own, Loadout.pick_id(weapon, kit, "magazine"))
 	bolt = parts["bolt"]
 	trigger = parts["trigger"]
 	magazine = parts["magazine"]
 	handle = parts["handle"]
-	_port = ViewmodelRifle.M4_PORT
-	muzzle = ViewmodelRifle.M4_MUZZLE
+	_port = ViewmodelRifle.M110_PORT if heavy else ViewmodelRifle.M4_PORT
+	muzzle = ViewmodelRifle.muzzle_of(carried)
 	_real_poses()
-	_fit("m4", ViewmodelRifle.M4_SIGHTS, ViewmodelRifle.M4_MUZZLES, ViewmodelRifle.M4_LAMP)
+	_fit(own, ViewmodelRifle.M4_SIGHTS, ViewmodelRifle.M110_MUZZLES if heavy else ViewmodelRifle.M4_MUZZLES, ViewmodelRifle.M4_LAMP)
+	if heavy:
+		_long_rifle(Gunplay.M110[0])
 	change = RifleReload.new(self, false)
 	first = FirstRaise.new(self)
 
 
 ## The AKM in the character's hands: its grip under the trigger hand, its lower
-## handguard in the other.
+## handguard in the other; or the SVD, held the same.
 func _real_akm() -> void:
-	var parts := ViewmodelRifle.add(gun, "akm", Loadout.pick_id(weapon, kit, "magazine"))
+	var heavy := carried == "svd"
+	var own := ViewmodelRifle.of(carried)
+	var parts := ViewmodelRifle.add(gun, own, Loadout.pick_id(weapon, kit, "magazine"))
 	bolt = parts["bolt"]
 	trigger = parts["trigger"]
 	magazine = parts["magazine"]
 	trigger_at = ViewmodelRifle.AKM_TRIGGER
 	interval = Gunplay.AKM[0]
-	stays_open = false
-	muzzle = ViewmodelRifle.AKM_MUZZLE
+	stays_open = heavy  # (the SVD's bolt waits on an empty magazine; the AKM's never does)
+	if heavy:
+		_port = ViewmodelRifle.SVD_PORT
+	muzzle = ViewmodelRifle.muzzle_of(carried)
 	_real_poses()
-	_fit("akm", ViewmodelRifle.AKM_SIGHTS, ViewmodelRifle.AKM_MUZZLES, ViewmodelRifle.AKM_LAMP)
+	_fit(own, ViewmodelRifle.AKM_SIGHTS, ViewmodelRifle.SVD_MUZZLES if heavy else ViewmodelRifle.AKM_MUZZLES, ViewmodelRifle.AKM_LAMP)
+	if heavy:
+		_long_rifle(Gunplay.SVD[0])
 	change = RifleReload.new(self, true)
 	first = FirstRaise.new(self)
+
+
+## A marksman's rifle: a round at a time, a bigger flash, and held in a little
+## closer, as it's so much longer.
+func _long_rifle(every: float) -> void:
+	interval = every
+	flare *= 1.2
+	hip_pose = [Vector3(0.155, -0.305, -0.33), Vector3(0.05, 0.19, -0.07)]
 
 
 ## The pump shotgun: his other hand on the pump, a ring to look through.

@@ -311,7 +311,8 @@ static func view_assets() -> PackedStringArray:
 		for path: String in SoldierModel.clip_files():
 			if path not in paths:
 				paths.append(path)
-		for gun in ViewmodelRifle.ALL + ViewmodelRifle.THROWN:
+		# (the side nearly everybody plays first: the other's are read as its battle loads)
+		for gun in ViewmodelRifle.of_side(0) + ViewmodelRifle.THROWN:
 			paths.append_array(ViewmodelRifle.files(gun))
 		paths.append_array(FirstPersonArms.files())
 	return paths
@@ -793,7 +794,7 @@ func _breathe(text: String, frac: float) -> void:
 func _build_view_base() -> void:
 	Pictures.hold()
 	if not InfantryAssets.gameplay_model.is_empty():
-		for gun in ViewmodelRifle.ALL + ViewmodelRifle.THROWN:
+		for gun in ViewmodelRifle.of_side(local_team) + ViewmodelRifle.THROWN:
 			ViewmodelRifle.hold(gun)
 		FirstPersonArms.keep()
 	atmo = Atmosphere.new()

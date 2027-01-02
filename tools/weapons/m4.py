@@ -156,19 +156,25 @@ def handle():
     rod("latch_pin", (-0.0128, -0.0095, y - 0.0043), (-0.0128, -0.0095, y + 0.0043), 0.0015, "steel", part="handle", sides=12)
 
 
-def stock():
+def tube():
+    """What every stock for it slides along."""
     turned("tube", [(-0.022, 0.0145), (-0.190, 0.0145), (-0.1915, 0.0135), (-0.1915, 0)], "alloy", y=B, sides=36)
     side("tube_key", [(-0.030, B - 0.013), (-0.186, B - 0.013), (-0.186, B - 0.0215), (-0.030, B - 0.0215)], 0.0100, "alloy", bevel=0.0010)
     for i in range(5):
         turned("tube_hole", [(0, 0), (0, 0.0024), (0.0004, 0.0024), (0.0004, 0)], "rubber", x=0.0, y=-0.040 - i * 0.017, sides=16, along="y", at=B - 0.02195)
-    s = side("stock", [(-0.082, B + 0.0185), (-0.2040, B + 0.0185), (-0.2085, B + 0.0140), (-0.2130, B - 0.1080), (-0.2090, B - 0.1130), (-0.1960, B - 0.1130), (-0.1820, B - 0.0900), (-0.1500, B - 0.0480), (-0.1180, B - 0.0330), (-0.0820, B - 0.0300)], 0.0400, "polymer", bevel=0.0060, steps=4)
-    hole = turned("tube_bore", [(-0.05, 0.0152), (-0.195, 0.0152)], "polymer", y=B, sides=32)
-    window = side("window", [(-0.1500, B - 0.0310), (-0.1890, B - 0.0310), (-0.1920, B - 0.0780), (-0.1870, B - 0.0800)], 0.08, "polymer")
+
+
+def stock():
+    """The short one it's issued with, run in."""
+    p = "stock"
+    s = side("stock", [(-0.082, B + 0.0185), (-0.2040, B + 0.0185), (-0.2085, B + 0.0140), (-0.2130, B - 0.1080), (-0.2090, B - 0.1130), (-0.1960, B - 0.1130), (-0.1820, B - 0.0900), (-0.1500, B - 0.0480), (-0.1180, B - 0.0330), (-0.0820, B - 0.0300)], 0.0400, "polymer", part=p, bevel=0.0060, steps=4)
+    hole = turned("tube_bore", [(-0.05, 0.0152), (-0.195, 0.0152)], "polymer", part=p, y=B, sides=32)
+    window = side("window", [(-0.1500, B - 0.0310), (-0.1890, B - 0.0310), (-0.1920, B - 0.0780), (-0.1870, B - 0.0800)], 0.08, "polymer", part=p)
     cut(s, hole, window)
     for x in (-0.0215, 0.0215):
-        rod("cell_tube", (x, -0.092, B - 0.0040), (x, -0.200, B - 0.0040), 0.0105, "polymer", sides=24, chamfer=0.0018)
-    side("lever", [(-0.095, B - 0.0310), (-0.135, B - 0.0360), (-0.139, B - 0.0440), (-0.133, B - 0.0445), (-0.096, B - 0.0380)], 0.0145, "polymer", bevel=0.0014)
-    side("pad", [(-0.2060, B + 0.0190), (-0.2160, B + 0.0150), (-0.2215, B - 0.1080), (-0.2130, B - 0.1150), (-0.2100, B - 0.1130)], 0.0385, "rubber", bevel=0.0035, steps=3)
+        rod("cell_tube", (x, -0.092, B - 0.0040), (x, -0.200, B - 0.0040), 0.0105, "polymer", part=p, sides=24, chamfer=0.0018)
+    side("lever", [(-0.095, B - 0.0310), (-0.135, B - 0.0360), (-0.139, B - 0.0440), (-0.133, B - 0.0445), (-0.096, B - 0.0380)], 0.0145, "polymer", part=p, bevel=0.0014)
+    side("pad", [(-0.2060, B + 0.0190), (-0.2160, B + 0.0150), (-0.2215, B - 0.1080), (-0.2130, B - 0.1150), (-0.2100, B - 0.1130)], 0.0385, "rubber", part=p, bevel=0.0035, steps=3)
 
 
 def fore_end():
@@ -334,4 +340,4 @@ def magazine(part="magazine", long=0.1850):
 
 
 if __name__ == "__main__":
-    hs.run("m4", (upper, lower, handle, stock, fore_end, sights, magazine), FINISHES)
+    hs.run("m4", (upper, lower, handle, tube, stock, fore_end, sights, magazine), FINISHES)

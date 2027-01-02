@@ -10,7 +10,7 @@ const STICK := "res://assets/vehicles/cockpits/stick/body.res"
 
 func _initialize() -> void:
 	var out := {}
-	for rifle: String in ["m4", "m4_kit", "akm", "akm_kit", "shotgun", "pistol", "m67", "f1"]:
+	for rifle: String in ["m4", "m4_kit", "akm", "akm_kit", "shotgun", "pistol", "m110", "svd", "m67", "f1"]:
 		var folder := FROM % rifle
 		for file in DirAccess.get_files_at(folder):
 			if not file.ends_with(".res"):

@@ -8,6 +8,7 @@ const GUNS := {
 	"m4": [["furniture", "metal"], -0.525], "m4_short": [["metal"], -0.405], "akm": [["metal", "wood"], -0.557],
 	"m249": [["metal", "pouch"], -0.63], "pkm": [["metal", "pouch", "wood"], -0.791], "m240": [["metal"], -0.85],
 	"m2010": [["chassis", "metal"], -0.855], "svd": [["metal", "wood"], -0.88],
+	"m110": [["metal"], -0.756],
 	"rpg7": [["metal", "round", "wood"], -0.761], "at4": [["metal", "tube"], -0.5],
 }
 const MOST := 1300  # triangles in one gun

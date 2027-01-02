@@ -444,6 +444,8 @@ def unwrap(objects, size, margin):
     bpy.ops.object.shade_smooth_by_angle(angle=math.radians(32))
     bpy.ops.object.mode_set(mode="EDIT")
     bpy.ops.mesh.select_all(action="SELECT")
+    # (a face with no width at all would be drawn as long as the rest of the gun, and squeeze it into a corner)
+    bpy.ops.mesh.dissolve_degenerate(threshold=0.000005)
     bpy.ops.uv.smart_project(angle_limit=math.radians(60), island_margin=0.0, area_weight=0.0, correct_aspect=True, scale_to_bounds=False)
     bpy.ops.uv.select_all(action="SELECT")
     bpy.ops.uv.average_islands_scale()

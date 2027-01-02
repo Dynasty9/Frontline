@@ -3719,12 +3719,13 @@ paratroopers', `paradrop.gd`).
   him down again.
 - **The barracks.** From the map, Shift+M (or "Your soldier" on a Barracks' orders, or Drop in in Trench Assault)
   opens `BarracksScreen`: his rifle on a bench in a hut (`BarracksRoom`, a small world of its own; the battle goes on
-  but isn't drawn meanwhile) with himself beside it. Eight slots (`Loadout.SLOTS`): his weapon (his side's rifle or
-  a pump shotgun; what the next slots offer goes with it), sight, muzzle, grip, magazine,
-  light or laser, armour, pouches, each with two to four choices, the first what he's issued. The M4 takes a
+  but isn't drawn meanwhile) with himself beside it. Nine slots (`Loadout.SLOTS`): his weapon (his side's rifle,
+  a pump shotgun or his side's marksman's rifle; what the next slots offer goes with it), sight, muzzle, grip, magazine,
+  light or laser, stock, armour, pouches, each with up to four choices, the first what he's issued. The M4 takes a
   holographic sight, a micro red dot, a 4x scope or its own irons; the AKM its irons, a red dot with a chevron or
   a 4x scope; both a suppressor or a muzzle brake, a vertical or angled grip, magazines of 20, 30 or 40, a torch or a
-  laser. The bars on the right show what the whole kit comes to, green and red against what he was issued. Each
+  laser; and three stocks each (the one issued, a heavy one with a cheekpiece that holds a burst down and is slower to
+  his eye, and a bare one, the M4's a skeleton and the AKM's folding, that is quicker and jumps more). The bars on the right show what the whole kit comes to, green and red against what he was issued. Each
   choice costs something: a grip or a brake holds a burst down but slows the rifle to his eye, a 40-round magazine is
   slower to change, heavy plates (+30 health) slow him to 0.92 and a light rig (-25) quickens him to 1.08. A
   suppressor hides his flash, so firing at night no longer shows him to the enemy, and is heard as a dull crack.
@@ -3733,6 +3734,15 @@ paratroopers', `paradrop.gd`).
   (`Loadout.clean`) and works out the same weapon from it as the player's computer does (`Loadout.weapon`), so what's
   drawn, heard and hit agree. The attachments are modelled as the rifles are (`tools/weapons/m4_kit.py`,
   `akm_kit.py`) and hung on them by `ViewmodelRifle`; his hands move to the grip or the magazine he took.
+- **The marksmen's rifles.** The M110 (`Defs.WEAPONS.m110`, 58 harm, 20 rounds) and the SVD (`svd`, 66 harm, 10), each
+  only in its own side's players' hands: a round for each pull of the trigger, two to the chest or one to the head, the
+  sight thrown well off by each (`Gunplay.M110`, `Gunplay.SVD`). The M110 comes with a six-power scope whose wires are
+  marked every thousandth of the distance, the SVD with its four-power one: chevrons below the first for 600, 800 and
+  1,000 m, as far down as its round really falls by there (`Ballistics.height`), and a scale to stand a man in that reads
+  how far off he is. Both take suppressors and other sights, and each side's hands hold them as they do its rifle
+  (`ViewmodelRifle.like`). Both bolts stay back on an empty magazine. Modelled in `tools/weapons/m110.py` and `svd.py`,
+  the stocks in `m4_stocks.py` and `akm_stocks.py`; what others see him carry is `m110_carried.py` (724 triangles, then
+  226 and down to 6). A battle reads and keeps only the weapons his own side can carry (`ViewmodelRifle.of_side`).
 - **The shotgun.** `Defs.WEAPONS.shotgun`, only ever in a player's own hands. One shell is nine pellets
   (`CommanderBody._charge`), each with its own way inside the pattern and a ninth of the harm: a man across a room goes
   down to one shot, and past 30 m little of it finds him. A choke draws the pattern in to 0.62; slugs are one ball that

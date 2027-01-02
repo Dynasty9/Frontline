@@ -637,6 +637,17 @@ func own_shot(cart: String, low: float, quiet := false) -> void:
 		_own_tail.play()
 		duck(6.0)
 		return
+	if cart in ["7.62x51", "7.62x54R"]:
+		# (the carbine's crack dropped a third, and the whole field answering it)
+		_own_play(("own_ak_%d" if cart == "7.62x54R" else "own_m4_%d") % _own_take, -2.0, randf_range(0.74, 0.79))
+		_own_play("own_shotgun_%d" % _own_take, -9.0, randf_range(1.22, 1.3))
+		_own_play("own_action", -12.0, randf_range(0.86, 0.92))
+		_own_tail.stream = stream("own_tail")
+		_own_tail.volume_db = -6.0
+		_own_tail.pitch_scale = randf_range(0.74, 0.82)
+		_own_tail.play()
+		duck(5.5)
+		return
 	if cart == "9x19 pistol":
 		_own_play("own_pistol_%d" % _own_take, -5.0, randf_range(0.97, 1.03))
 		_own_tail.stream = stream("own_tail")

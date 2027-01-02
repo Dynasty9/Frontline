@@ -13,9 +13,9 @@ extends RefCounted
 ## (Defs.WEAPONS) with a few words more, read by `Gunplay` on the host and on
 ## the player's computer alike, so neither has to know of attachments.
 
-const SLOTS: Array[String] = ["weapon", "sight", "muzzle", "grip", "magazine", "rail", "armour", "pouches"]
-const SLOT_NAMES := {"weapon": "Weapon", "sight": "Sight", "muzzle": "Muzzle", "grip": "Grip", "magazine": "Magazine", "rail": "Light and laser", "armour": "Armour", "pouches": "Pouches"}
-const RIFLE_SLOTS := 6  # the first of them are his weapon and what hangs on it; the rest are on the man
+const SLOTS: Array[String] = ["weapon", "sight", "muzzle", "grip", "magazine", "rail", "stock", "armour", "pouches"]
+const SLOT_NAMES := {"weapon": "Weapon", "sight": "Sight", "muzzle": "Muzzle", "grip": "Grip", "magazine": "Magazine", "rail": "Light and laser", "stock": "Stock", "armour": "Armour", "pouches": "Pouches"}
+const RIFLE_SLOTS := 7  # the first of them are his weapon and what hangs on it; the rest are on the man
 
 ## What each does. A number is a share of what it was: "aim" the time it takes
 ## to his eye, "climb" the kick up and "side" sideways, "hip" how wide his
@@ -29,12 +29,15 @@ const WEAPONS := {
 	"rifle": [
 		{"id": "rifle", "name": "M4 carbine", "text": "Thirty rounds, fast and flat. Good at any distance you can see.", "as": "rifle"},
 		{"id": "shotgun", "name": "Pump shotgun", "text": "One shot drops a man across a room and does little past 30 m. Eight shells, loaded one at a time.", "as": "shotgun"},
+		{"id": "m110", "name": "M110 marksman", "text": "One heavy round for each pull of the trigger, and a six-power scope. Two in the chest put a man down; one in the head at any range.", "as": "m110"},
 	],
 	"ak": [
 		{"id": "ak", "name": "AKM", "text": "Thirty heavy rounds. It hits harder than the M4 and kicks harder.", "as": "ak"},
 		{"id": "shotgun", "name": "Pump shotgun", "text": "One shot drops a man across a room and does little past 30 m. Eight shells, loaded one at a time.", "as": "shotgun"},
+		{"id": "svd", "name": "SVD marksman", "text": "Ten of the old full-sized rounds, one for each pull of the trigger. It hits hardest of all and kicks with it.", "as": "svd"},
 	],
 }
+const ONE_STOCK := [{"id": "none", "name": "Its own", "text": "Part of the weapon."}]
 const FITTINGS := {
 	"shotgun": {
 		"sight": [{"id": "ring", "name": "Ghost ring", "text": "A big ring close to the eye and an orange post. Quick to find a man in."}],
@@ -48,6 +51,51 @@ const FITTINGS := {
 			{"id": "slug", "name": "Slugs", "text": "One heavy ball of lead that carries to 80 m. You have to aim it.", "pellets": 1, "pattern": 0.08, "dmg": 0.6, "cart": "12 gauge slug", "range": 2.0},
 		],
 		"rail": [NOTHING],
+		"stock": ONE_STOCK,
+	},
+	"m110": {
+		"sight": [
+			{"id": "scope6", "name": "6x scope", "text": "Six times closer, its wires marked in mils. Slow to bring up, and no good across a room.", "zoom": true},
+			{"id": "acog", "name": "4x scope", "text": "Four times closer: lighter, and a wider view round your man.", "aim": 0.88, "zoom": true},
+			{"id": "holo", "name": "Holographic sight", "text": "A wide window with a ring and dot, for working closer in.", "aim": 0.76},
+		],
+		"muzzle": [
+			{"id": "none", "name": "Flash hider", "text": "What the rifle is issued with."},
+			{"id": "suppressor", "name": "Suppressor", "text": "No flash and little noise: they won't know where it came from. Longer and heavier.", "climb": 0.94, "aim": 1.1, "quiet": true},
+		],
+		"grip": [
+			NOTHING,
+			{"id": "upright", "name": "Vertical grip", "text": "A fist round it brings the sights back down sooner.", "climb": 0.86, "side": 0.8, "aim": 1.06},
+			{"id": "angled", "name": "Angled grip", "text": "Swings the rifle up faster.", "aim": 0.9, "climb": 1.04},
+		],
+		"magazine": [
+			{"id": "magazine", "name": "20 rounds", "text": "The standard box."},
+			{"id": "mag_short", "name": "10 rounds", "text": "Light, and quick to change.", "mag": 10, "reload": 0.82, "aim": 0.95},
+		],
+		"rail": [
+			NOTHING,
+			{"id": "torch", "name": "Torch", "text": "Lights up what's in front of you.", "light": true, "aim": 1.03},
+			{"id": "laser", "name": "Laser", "text": "A red dot where the rifle points: truer from the hip.", "hip": 0.68, "laser": true, "aim": 1.03},
+		],
+		"stock": [{"id": "stock", "name": "Marksman's stock", "text": "A cheekpiece and a butt that wind out to fit you."}],
+	},
+	"svd": {
+		"sight": [
+			{"id": "scope", "name": "4x scope", "text": "Four times closer, chevrons for the drop, and a scale that tells you how far off a man is.", "zoom": true},
+			{"id": "kobra", "name": "Red dot", "text": "A clear window with a lit chevron in it, for working closer in.", "aim": 0.78},
+			{"id": "irons", "name": "Iron sights", "text": "Notch and post. Nothing quicker.", "aim": 0.72},
+		],
+		"muzzle": [
+			{"id": "none", "name": "Flash hider", "text": "What the rifle is issued with."},
+			{"id": "suppressor", "name": "Suppressor", "text": "No flash and little noise: they won't know where it came from. Longer and heavier.", "climb": 0.94, "aim": 1.1, "quiet": true},
+		],
+		"grip": [{"id": "none", "name": "Its own", "text": "The wood round the barrel."}],
+		"magazine": [
+			{"id": "magazine", "name": "10 rounds", "text": "The standard box."},
+			{"id": "mag_long", "name": "20 rounds", "text": "Twice as many before you have to change it.", "mag": 20, "reload": 1.18, "aim": 1.08},
+		],
+		"rail": [NOTHING],
+		"stock": ONE_STOCK,
 	},
 	"rifle": {
 		"sight": [
@@ -76,6 +124,11 @@ const FITTINGS := {
 			{"id": "laser", "name": "Laser", "text": "A red dot where the rifle points: truer from the hip.", "hip": 0.68, "laser": true},
 			{"id": "none", "name": "Nothing", "text": "A clean rail, and a lighter rifle.", "aim": 0.97},
 		],
+		"stock": [
+			{"id": "stock", "name": "Collapsible stock", "text": "What the rifle is issued with."},
+			{"id": "stock_heavy", "name": "Marksman's stock", "text": "A cheekpiece and a deep butt: it stays on him through a burst. Heavy.", "climb": 0.84, "side": 0.85, "aim": 1.09, "pace": 0.98},
+			{"id": "stock_light", "name": "Skeleton stock", "text": "Next to nothing of it. Quick to the eye, and it jumps more.", "climb": 1.13, "aim": 0.91, "pace": 1.02},
+		],
 	},
 	"ak": {
 		"sight": [
@@ -102,6 +155,11 @@ const FITTINGS := {
 			NOTHING,
 			{"id": "torch", "name": "Torch", "text": "Lights up what's in front of you.", "light": true, "aim": 1.03},
 			{"id": "laser", "name": "Laser", "text": "A red dot where the rifle points: truer from the hip.", "hip": 0.68, "laser": true, "aim": 1.03},
+		],
+		"stock": [
+			{"id": "stock", "name": "Wooden stock", "text": "Birch and a steel plate, as it left the works."},
+			{"id": "stock_heavy", "name": "Polymer stock", "text": "A cheekpiece and a rubber butt that soak up the kick. Heavy.", "climb": 0.84, "side": 0.85, "aim": 1.09, "pace": 0.98},
+			{"id": "stock_light", "name": "Folding stock", "text": "Two bent steel arms. Quick to the eye, and it jumps more.", "climb": 1.13, "aim": 0.91, "pace": 1.02},
 		],
 	},
 }
@@ -157,8 +215,10 @@ static func clean(rifle: String, said: Variant) -> PackedInt32Array:
 	if not (said is PackedInt32Array or said is Array):
 		return kit
 	var told := Array(said)
-	if told.size() == SLOTS.size() - 1:
+	if told.size() == SLOTS.size() - 2:
 		told.push_front(0)  # (kept from before there was a weapon to choose)
+	if told.size() == SLOTS.size() - 1:
+		told.insert(SLOTS.find("stock"), 0)  # (and from before there was a stock)
 	for i in mini(kit.size(), told.size()):
 		var at: Variant = told[i]
 		if (at is int or at is float) and int(at) > 0 and int(at) < choices(rifle, SLOTS[i], kit).size():
@@ -260,7 +320,7 @@ static func changes(rifle: String, kit: PackedInt32Array, slot: String, n: int) 
 			out.append([now[k][0], now[k][1] > was[k][1]])
 	var it: Dictionary = choices(rifle, slot, kit)[n]
 	var issued_there: Dictionary = choices(rifle, slot, kit)[0]
-	for w: Array in [["zoom", "Four times closer"], ["quiet", "No flash, quiet"], ["light", "Light"], ["laser", "Aiming dot"]]:
+	for w: Array in [["zoom", "Magnified"], ["quiet", "No flash, quiet"], ["light", "Light"], ["laser", "Aiming dot"]]:
 		if it.get(w[0], false) != issued_there.get(w[0], false):
 			out.push_front([w[1], it.has(w[0])])
 	if float(it.get("flash", 1.0)) > 1.0:

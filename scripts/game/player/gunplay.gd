@@ -19,7 +19,11 @@ const SHOTGUN := [0.82, 0.24, 0.05, 0.12, 5.0, 3.4]
 ## A pistol snaps up in his fists and is back on the man before the next pull. It
 ## fires once for each (`semi`), however fast he can make them.
 const PISTOL := [0.12, 0.13, 0.019, 0.22, 9.5, 1.9]
-const HANDLING := {"9x19 pistol": PISTOL, "5.56": M4, "7.62x39": AKM, "12 gauge": SHOTGUN, "12 gauge slug": SHOTGUN}
+## The marksmen's rifles: long and heavy to bring up, and each round throws the
+## scope off him, so the next has to be aimed again.
+const M110 := [0.17, 0.3, 0.021, 0.25, 7.5, 1.9]
+const SVD := [0.2, 0.32, 0.027, 0.3, 6.8, 2.4]
+const HANDLING := {"7.62x51": M110, "7.62x54R": SVD, "9x19 pistol": PISTOL, "5.56": M4, "7.62x39": AKM, "12 gauge": SHOTGUN, "12 gauge slug": SHOTGUN}
 ## A pellet in the head does this much more (the whole charge seldom goes there).
 const HEAD_PELLET := 1.5
 

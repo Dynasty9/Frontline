@@ -10,12 +10,15 @@ extends RefCounted
 ## nodes of their own: the bolt behind the open port, the trigger, the
 ## magazine, and the M4's charging handle (the AKM's is part of its bolt).
 
-const ALL: Array[String] = ["m4", "akm", "shotgun", "pistol"]
+const ALL: Array[String] = ["m4", "akm", "shotgun", "pistol", "m110", "svd"]
 const THROWN: Array[String] = ["m67", "f1"]  # each side's grenade (GrenadeHands)
 const FOLDER := "res://assets/arms/first_person/%s/%s"
 const PARTS: Array[String] = ["body", "bolt", "trigger", "handle", "magazine", "pump", "slide", "lifter", "shell", "slug", "lever", "pin"]
 ## And everything that can be hung on them.
-const FITTED: Array[String] = ["holo", "irons_down", "irons_up", "dot", "acog", "kobra", "scope", "suppressor", "brake", "upright", "angled", "mag_short", "mag_long", "torch", "laser"]
+const FITTED: Array[String] = ["holo", "irons_down", "irons_up", "dot", "acog", "kobra", "scope", "suppressor", "brake", "upright", "angled", "mag_short", "mag_long", "torch", "laser", "scope6", "stock", "stock_heavy", "stock_light"]
+## Where else a fitting for each may be, after its own folder: what goes on the M4's
+## rails goes on the M110's, and the AKM's sights on the SVD.
+const ALSO := {"m4": ["m4_kit", "m4_stocks"], "akm": ["akm_kit", "akm_stocks"], "m110": ["m4", "m4_kit"], "svd": ["akm_kit"]}
 
 ## The M4: the middle of its holographic sight's window, the muzzle, the middle
 ## of the port its cases leave by, and where the trigger turns.
@@ -29,6 +32,11 @@ const AKM_SIGHT := Vector3(0.0, 0.138, -0.175)
 const AKM_MUZZLE := Vector3(0.0, 0.088, -0.655)
 const AKM_PORT := Vector3(0.022, 0.096, -0.095)
 const AKM_TRIGGER := Vector3(0.0, 0.034, -0.021)
+## The M110 and the SVD lie as the M4 and the AKM do, but for these.
+const M110_MUZZLE := Vector3(0.0, 0.137, -0.756)
+const M110_PORT := Vector3(0.024, 0.138, -0.124)
+const SVD_MUZZLE := Vector3(0.0, 0.088, -0.890)
+const SVD_PORT := Vector3(0.022, 0.096, -0.105)
 ## The shotgun: the ring behind and the post's tip, then the same places. The
 ## line its magazine tube lies on, and how far the pump comes back.
 const SHOTGUN_SIGHT := Vector3(0.0, 0.128, -0.021)
@@ -59,17 +67,20 @@ const TRIGGER_PULL := 0.24
 const M4_SIGHTS := {
 	"holo": {"eye": M4_SIGHT.y, "at": M4_SIGHT.z, "mark": "ring", "glass": Vector2(0.0156, 0.0126), "aim_z": -0.13},
 	"dot": {"eye": M4_SIGHT.y, "at": -0.143, "mark": "dot", "glass": Vector2(0.0128, 0.0128), "round": true, "aim_z": -0.13},
-	"acog": {"eye": M4_SIGHT.y, "at": -0.05, "optic": true, "aim_z": -0.115},
+	"acog": {"eye": M4_SIGHT.y, "at": -0.05, "optic": true, "mark": "acog", "aim_z": -0.115},
+	"scope6": {"eye": M4_SIGHT.y, "at": 0.006, "optic": true, "mark": "mils", "zoom": 0.18, "aim_z": -0.125},
 	"irons": {"eye": M4_SIGHT.y, "at": -0.02, "aim_z": -0.092},
 }
 const AKM_SIGHTS := {
 	"irons": {"eye": AKM_SIGHT.y, "at": AKM_SIGHT.z, "aim_z": -0.135},
 	"kobra": {"eye": 0.154, "at": -0.067, "mark": "chevron", "glass": Vector2(0.0164, 0.0135), "aim_z": -0.15},
-	"scope": {"eye": 0.164, "at": 0.042, "optic": true, "aim_z": -0.19},
+	"scope": {"eye": 0.164, "at": 0.042, "optic": true, "mark": "pso", "aim_z": -0.19},
 }
 ## Where the muzzle ends with something on it.
 const M4_MUZZLES := {"suppressor": -0.7285, "brake": -0.6390}
 const AKM_MUZZLES := {"suppressor": -0.7855, "brake": -0.6890}
+const M110_MUZZLES := {"suppressor": -0.8905}
+const SVD_MUZZLES := {"suppressor": -1.0055}
 ## Where the torch's lens is, and where the laser leaves its box.
 const M4_LAMP := Vector3(0.0445, 0.1435, -0.497)
 const AKM_LAMP := Vector3(0.032, 0.088, -0.532)
@@ -87,17 +98,22 @@ static func has(rifle: String) -> bool:
 
 ## The rifle's name here (`FOLDER`), from a unit's weapon key.
 static func of(weapon: String) -> String:
-	return String({"ak": "akm", "shotgun": "shotgun", "pistol": "pistol"}.get(weapon, "m4"))
+	return String({"ak": "akm", "shotgun": "shotgun", "pistol": "pistol", "m110": "m110", "svd": "svd"}.get(weapon, "m4"))
+
+
+## The rifle whose shape `rifle` has where his hands go: one hold does for both.
+static func like(rifle: String) -> String:
+	return String({"m110": "m4", "svd": "akm"}.get(rifle, rifle))
 
 
 ## The sights that go on it, by their ids.
 static func sights(weapon: String) -> Dictionary:
-	return {"ak": AKM_SIGHTS, "shotgun": SHOTGUN_SIGHTS}.get(weapon, M4_SIGHTS)
+	return {"ak": AKM_SIGHTS, "svd": AKM_SIGHTS, "shotgun": SHOTGUN_SIGHTS}.get(weapon, M4_SIGHTS)
 
 
 ## Where its muzzle is with nothing on it.
 static func muzzle_of(weapon: String) -> Vector3:
-	return {"ak": AKM_MUZZLE, "shotgun": SHOTGUN_MUZZLE}.get(weapon, M4_MUZZLE)
+	return {"ak": AKM_MUZZLE, "svd": SVD_MUZZLE, "m110": M110_MUZZLE, "shotgun": SHOTGUN_MUZZLE}.get(weapon, M4_MUZZLE)
 
 
 ## Is there a kit of fittings for it in this build?
@@ -108,7 +124,7 @@ static func has_kit(rifle: String) -> bool:
 ## Which folder a fitting's mesh is in: some came with the rifle. "" for one
 ## there's nothing to see of.
 static func _folder_of(rifle: String, part: String) -> String:
-	for folder: String in [rifle, rifle + "_kit"]:
+	for folder: String in [rifle] + ALSO.get(rifle, []):
 		if ResourceLoader.exists(FOLDER % [folder, part + ".res"]):
 			return folder
 	return ""
@@ -146,11 +162,12 @@ static func _load_rounds(mi: MeshInstance3D, folder: String, part: String) -> vo
 ## order they go on. The magazine is `add`'s.
 static func fittings(weapon: String, kit: PackedInt32Array) -> Array:
 	var out := []
-	if Loadout.carried(weapon, kit) == "shotgun":
+	var held := Loadout.carried(weapon, kit)
+	if held == "shotgun":
 		return out  # (everything on it is its own)
-	for slot: String in ["sight", "muzzle", "grip", "rail"]:
+	for slot: String in ["sight", "muzzle", "grip", "rail", "stock"]:
 		var id := Loadout.pick_id(weapon, kit, slot)
-		if weapon != "ak" and slot == "sight":
+		if held == "rifle" and slot == "sight":
 			out.append([slot, "irons_up" if id == "irons" else "irons_down"])
 			if id == "irons":
 				continue
@@ -163,7 +180,7 @@ static func fittings(weapon: String, kit: PackedInt32Array) -> Array:
 ## a player who drops in mustn't wait for them on the way down.
 static func files(rifle: String) -> PackedStringArray:
 	var out := PackedStringArray()
-	for folder: String in [rifle, rifle + "_kit"]:
+	for folder: String in [rifle] + ALSO.get(rifle, []):
 		if not ResourceLoader.exists(FOLDER % [folder, "colour.jpg"]):
 			continue
 		for part in PARTS + FITTED:
@@ -176,13 +193,25 @@ static func files(rifle: String) -> PackedStringArray:
 	return out
 
 
+## The weapons a player on `side` may have in his hands: only theirs are read
+## for a battle and kept on the graphics card (an onlooker has none).
+static func of_side(side: int) -> Array[String]:
+	if side < 0:
+		return []
+	var out: Array[String] = ["pistol"]
+	for it: Dictionary in Loadout.WEAPONS[Loadout.rifle_of(side)]:
+		out.append(of(it["as"]))
+	return out
+
+
 ## Reads them all and keeps them, as a battle's view is built.
 static func hold(rifle: String) -> void:
 	if has(rifle) and not _held.has(rifle):
 		_held[rifle] = Array(files(rifle)).map(func(path: String) -> Resource: return load(path))
 		finish(rifle)
-		if has_kit(rifle):
-			finish(rifle + "_kit")
+		for folder: String in ALSO.get(rifle, []):
+			if ResourceLoader.exists(FOLDER % [folder, "colour.jpg"]):
+				finish(folder)
 
 
 ## The rifle's parts hung on `gun`, by name (`PARTS`), the magazine `magazine`

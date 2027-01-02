@@ -127,6 +127,7 @@ const BASES := ["fob", "barracks", "factory", "helipad", "dock", "medic_tent", "
 ## What each thing is modelled on.
 const PATTERN := {
 	"rifle": "M4A1 carbine, 5.56x45 mm", "ak": "AKM assault rifle, 7.62x39 mm", "smg": "compact carbine, 5.56 mm",
+	"m110": "M110 semi-automatic sniper system, 7.62x51 mm", "svd": "SVD Dragunov, 7.62x54R",
 	"lmg": "M249 SAW, 5.56 mm (Coalition) / PKM, 7.62x54R (Rebels)", "pistol": "service pistol, 9 mm",
 	"mmg": "M240B on the M192 mount (Coalition) / PKM on its tripod (Rebels), 7.62 mm",
 	"gpmg": "M240B, 7.62x51 mm (Coalition) / PKM, 7.62x54R (Rebels), on a tripod with spare barrels and belts",

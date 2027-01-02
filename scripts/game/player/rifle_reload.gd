@@ -209,6 +209,7 @@ const M4_LIP := Vector3(0.0, 0.085, -0.135)
 const AKM_LIP := Vector3(0.0, 0.055, -0.15)
 
 const M4_SLAP := 0.665
+const AKM_LETS_GO := 0.77  # (on the SVD, whose bolt waits too: hauled back and let fly, AKM_RACK)
 const DROPPED := 0.16  # how long it takes him to leave off in the middle of it for something else (s)
 
 var hands: CommanderHands
@@ -244,7 +245,7 @@ static func time(w: Dictionary, empty: bool) -> float:
 
 ## Whether the bolt is still back on the empty magazine.
 func bolt_waits() -> bool:
-	return not akm and at < M4_SLAP
+	return at < (AKM_LETS_GO if akm else M4_SLAP)
 
 
 ## How the rifle is moved and turned for it, `reload` of the way through (-1:

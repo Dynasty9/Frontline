@@ -36,11 +36,13 @@ FINISHES = {
 }
 
 
-def receiver():
+def receiver(mouth_to=0.1390, marks=("1974", "KP 4817", "7.62x39"), gripped=True):
+    """The stamped box and what works in it. `mouth_to`: how far forward its magazine reaches;
+    `gripped`: with a grip of its own (not part of its stock, as svd.py's is)."""
     low, high = B - 0.0560, B + 0.0035
     shell = side("shell", [(-0.0720, high), (0.1960, high), (0.1960, low + 0.0060), (0.1480, low), (-0.0560, low), (-0.0720, low + 0.0120)], 0.0330, "steel")
     inside = side("inside", [(-0.0680, high + 0.01), (0.1800, high + 0.01), (0.1800, low + 0.0160), (-0.0680, low + 0.0160)], 0.0300, "steel")
-    mouth = side("mouth", [(0.0700, low - 0.01), (0.0700, low + 0.03), (0.1390, low + 0.03), (0.1390, low - 0.01)], 0.0250, "steel")
+    mouth = side("mouth", [(0.0700, low - 0.01), (0.0700, low + 0.03), (mouth_to, low + 0.03), (mouth_to, low - 0.01)], 0.0250, "steel")
     cut(shell, inside, mouth)
     # the dimple pressed in over the magazine, each side
     for s in (-1, 1):
@@ -63,9 +65,9 @@ def receiver():
     side("rail_lip", [(-0.0440, B - 0.0185), (-0.0440, B - 0.0138), (0.0350, B - 0.0138), (0.0380, B - 0.0185)], 0.0020, "steel", x=-0.0200, bevel=0.0005)
     for f, y in ((-0.0380, B - 0.0225), (0.0310, B - 0.0225), (-0.0020, B - 0.0275)):
         flip(turned("rail_rivet", [(0.0190, 0), (0.0190, 0.0028), (0.0200, 0.0024), (0.0204, 0.0012), (0.0205, 0)], "steel", x=f, y=y, sides=18, along="x"))
-    text("1974", (-0.01655, 0.1500, B - 0.0110), 0.0050, -1)
-    text("KP 4817", (-0.01655, 0.1500, B - 0.0185), 0.0050, -1)
-    text("7.62x39", (-0.01655, 0.0900, B - 0.0110), 0.0036, -1)
+    text(marks[0], (-0.01655, 0.1500, B - 0.0110), 0.0050, -1)
+    text(marks[1], (-0.01655, 0.1500, B - 0.0185), 0.0050, -1)
+    text(marks[2], (-0.01655, 0.0900, B - 0.0110), 0.0036, -1)
     # the dust cover: rolled sheet, ribbed across, cut away on the right for the bolt
     r = 0.0166
     arc = [(r, B + 0.0020)] + [(r * math.cos(a), B + 0.0095 + 0.0175 * math.sin(a)) for a in (math.pi * i / 16 for i in range(17))] + [(-r, B + 0.0020)]
@@ -88,18 +90,24 @@ def receiver():
     side("guard", [(0.0660, low + 0.0005), (0.0660, low - 0.0020), (0.0520, low - 0.0030), (0.0505, low - 0.0360), (0.0460, low - 0.0400), (-0.0080, low - 0.0400), (-0.0130, low - 0.0370), (-0.0190, low - 0.0020), (-0.0190, low + 0.0005), (-0.0165, low + 0.0005), (-0.0107, low - 0.0358), (-0.0070, low - 0.0378), (0.0450, low - 0.0378), (0.0482, low - 0.0350), (0.0500, low + 0.0005)], 0.0135, "steel", bevel=0.0005)
     side("mag_catch", [(0.0660, low - 0.0010), (0.0690, low - 0.0060), (0.0660, low - 0.0250), (0.0610, low - 0.0290), (0.0585, low - 0.0270), (0.0600, low - 0.0100), (0.0580, low - 0.0010)], 0.0110, "steel", bevel=0.0010)
     side("trigger", [(0.0170, low + 0.0040), (0.0250, low + 0.0040), (0.0225, low - 0.0080), (0.0240, low - 0.0180), (0.0290, low - 0.0280), (0.0270, low - 0.0300), (0.0205, low - 0.0235), (0.0165, low - 0.0100)], 0.0062, "steel", part="trigger", bevel=0.0012, steps=3)
-    # the grip: checkered bakelite on a long screw
-    side("grip", [(0.0140, low + 0.0010), (-0.0260, low + 0.0010), (-0.0330, low - 0.0100), (-0.0400, low - 0.0400), (-0.0560, low - 0.0860), (-0.0530, low - 0.0930), (-0.0230, low - 0.1010), (-0.0170, low - 0.0970), (-0.0060, low - 0.0560), (0.0040, low - 0.0220)], 0.0290, "bakelite", bevel=0.0070, steps=5)
-    for s in (-1, 1):
-        for i in range(17):
-            f, y = -0.0170 - 0.0016 * i, low - 0.0260 - 0.0037 * i
-            box("check", (s * 0.0143, f, y), (0.0010, 0.0215, 0.0019), "bakelite", bevel=0.0004, turn=(18, 0, 0))
+    if gripped:
+        grip("bakelite")
     # the bolt carrier under the cover, its handle out through the slot, sent back by each round
     # (short enough to stay under it, drawn right back)
     turned("carrier", [(0.0120, 0), (0.0120, 0.0128), (0.0140, 0.0138), (0.1430, 0.0138), (0.1450, 0.0126), (0.1450, 0)], "bolt", part="bolt", y=B + 0.0060, sides=32)
     side("handle_root", [(0.1180, B - 0.0010), (0.1360, B - 0.0010), (0.1360, B + 0.0110), (0.1180, B + 0.0110)], 0.0110, "bolt", part="bolt", x=0.0165, bevel=0.0018, steps=3)
     h = turned("handle", [(0.0200, 0.0040), (0.0240, 0.0044), (0.0330, 0.0058), (0.0385, 0.0060), (0.0405, 0.0048), (0.0410, 0)], "bolt", part="bolt", x=0.1270, y=B + 0.0050, sides=24, along="x")
     h.data.transform(Matrix.Translation((0.0165, 0.127, B + 0.005)) @ Matrix.Rotation(math.radians(-14), 4, "Z") @ Matrix.Rotation(math.radians(-10), 4, "Y") @ Matrix.Translation((-0.0165, -0.127, -B - 0.005)))
+
+
+def grip(material):
+    """The grip: checkered bakelite on a long screw."""
+    low = B - 0.0560
+    side("grip", [(0.0140, low + 0.0010), (-0.0260, low + 0.0010), (-0.0330, low - 0.0100), (-0.0400, low - 0.0400), (-0.0560, low - 0.0860), (-0.0530, low - 0.0930), (-0.0230, low - 0.1010), (-0.0170, low - 0.0970), (-0.0060, low - 0.0560), (0.0040, low - 0.0220)], 0.0290, material, bevel=0.0070, steps=5)
+    for s in (-1, 1):
+        for i in range(17):
+            f, y = -0.0170 - 0.0016 * i, low - 0.0260 - 0.0037 * i
+            box("check", (s * 0.0143, f, y), (0.0010, 0.0215, 0.0019), material, bevel=0.0004, turn=(18, 0, 0))
 
 
 def flip(ob):
@@ -164,12 +172,16 @@ def furniture():
     front("cap", rounded(-0.0215, B - 0.0250, 0.0215, B + 0.0120, 0.0080), 0.3820, 0.3960, "steel", bevel=0.0016, steps=3)
     rod("cap_lever", (0.0190, 0.3890, B - 0.0040), (0.0255, 0.3890, B - 0.0040), 0.0042, "steel", sides=20, chamfer=0.0008)
     side("sling_loop", [(0.3900, B - 0.0230), (0.3960, B - 0.0230), (0.4010, B - 0.0380), (0.3960, B - 0.0410), (0.3850, B - 0.0400), (0.3860, B - 0.0370), (0.3950, B - 0.0370)], 0.0030, "steel", x=-0.0160, bevel=0.0008)
-    # the stock: laminated birch, a steel plate on its butt
-    side("stock", [(-0.0680, B + 0.0010), (-0.0680, B - 0.0460), (-0.0980, B - 0.0520), (-0.1500, B - 0.0640), (-0.3000, B - 0.1120), (-0.3060, B - 0.0100), (-0.1400, B - 0.0080), (-0.0950, B - 0.0040)], 0.0400, "wood", bevel=0.0120, steps=6)
-    side("butt", [(-0.3010, B - 0.0090), (-0.2960, B - 0.1130), (-0.2990, B - 0.1150), (-0.3030, B - 0.1130), (-0.3085, B - 0.0110), (-0.3060, B - 0.0080)], 0.0405, "steel", bevel=0.0012)
-    side("tang", [(-0.0700, B + 0.0040), (-0.0700, B - 0.0040), (-0.1200, B - 0.0090), (-0.1200, B - 0.0052)], 0.0140, "steel", bevel=0.0008)
+
+
+def stock():
+    """Laminated birch, a steel plate on its butt."""
+    p = "stock"
+    side("stock", [(-0.0680, B + 0.0010), (-0.0680, B - 0.0460), (-0.0980, B - 0.0520), (-0.1500, B - 0.0640), (-0.3000, B - 0.1120), (-0.3060, B - 0.0100), (-0.1400, B - 0.0080), (-0.0950, B - 0.0040)], 0.0400, "wood", part=p, bevel=0.0120, steps=6)
+    side("butt", [(-0.3010, B - 0.0090), (-0.2960, B - 0.1130), (-0.2990, B - 0.1150), (-0.3030, B - 0.1130), (-0.3085, B - 0.0110), (-0.3060, B - 0.0080)], 0.0405, "steel", part=p, bevel=0.0012)
+    side("tang", [(-0.0700, B + 0.0040), (-0.0700, B - 0.0040), (-0.1200, B - 0.0090), (-0.1200, B - 0.0052)], 0.0140, "steel", part=p, bevel=0.0008)
     for f, y in ((-0.0860, B - 0.0005), (-0.1100, B - 0.0032)):
-        turned("tang_screw", [(0, 0), (0, 0.0040), (0.0016, 0.0036), (0.0016, 0.0012), (0.0008, 0)], "steel", x=0.0, y=f, sides=20, along="y", at=y)
+        turned("tang_screw", [(0, 0), (0, 0.0040), (0.0016, 0.0036), (0.0016, 0.0012), (0.0008, 0)], "steel", part=p, x=0.0, y=f, sides=20, along="y", at=y)
 
 
 def magazine(part="magazine", rounds=30):
@@ -214,4 +226,4 @@ def magazine(part="magazine", rounds=30):
 
 
 if __name__ == "__main__":
-    hs.run("akm", (receiver, barrel, rear_sight, furniture, magazine), FINISHES)
+    hs.run("akm", (receiver, barrel, rear_sight, furniture, stock, magazine), FINISHES)
