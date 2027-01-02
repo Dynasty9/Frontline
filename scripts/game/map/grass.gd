@@ -24,6 +24,9 @@ var bush_mat: ShaderMaterial
 var shrubs_grow := true  # (no green bush in a field shelled for months: TrenchMap.scar)
 var stone_mat: ShaderMaterial
 var clump: ArrayMesh
+## The graphics card's own choice of the tufts to draw (GrassField), or null
+## where the patches are drawn themselves.
+var field: Node3D
 var reed: ArrayMesh
 var scar_img: Image
 ## Wheel tracks a mission lays over its own ground, beside those round the
@@ -126,13 +129,20 @@ func _ready() -> void:
 		var cols: Array = Biomes.GRASS[country]
 		for k in 4:
 			mat.set_shader_parameter(["base_col", "mid_col", "tip_col", "dry_col"][k], cols[k])
+	var field_class := GpuPasses.grass_field()
+	if field_class != null:
+		mat.shader = CloudShadow.make(MapDims.shader("#define FIELD\n#define KEEP %f\n#define KEEP_FROM %f\n#define KEEP_TO %f\n" % [field_class.KEEP, field_class.THIN_FROM, field_class.THIN_TO] + code), light)
+		clump = blades(1.0, 2)  # (for the warm-up, and a patch the store has no room for)
+		field = field_class.new()
+		field.call(&"setup", mat, blades)
+		add_child(field)
 	turf = Turf.new()
 	turf.setup(self, code, light)
 	add_child(turf)
 	# (reeds: the grass's shader in a rush's own dark, bluish green, its tips
 	# browning rather than curing to straw)
 	reed_mat = ShaderMaterial.new()
-	reed_mat.shader = mat.shader
+	reed_mat.shader = mat.shader if field == null else CloudShadow.make(MapDims.shader(code), light)
 	reed_mat.set_shader_parameter("scar", scar_tex)
 	reed_mat.set_shader_parameter("base_col", Color(0.075, 0.115, 0.055))
 	reed_mat.set_shader_parameter("mid_col", Color(0.15, 0.22, 0.1))
@@ -1567,7 +1577,7 @@ func _nodes_for(job: ChunkJob) -> Array:
 	if not job.xf.is_empty():
 		var reach := GRASS_REACH_HIGH if level == 2 else GRASS_REACH
 		mat.set_shader_parameter("grass_reach", reach)
-		nodes.append(_shrinking(_mm(clump, mat, job.xf, job.cd, reach, &"Blades"), reach))
+		nodes.append(_tufts(job, reach))
 	if not job.reed_xf.is_empty():
 		nodes.append(_shrinking(_mm(reed, reed_mat, job.reed_xf, job.reed_cd, REED_REACH, &"Reeds"), REED_REACH))
 	if not job.bush_xf.is_empty():
@@ -1594,6 +1604,22 @@ func _nodes_for(job: ChunkJob) -> Array:
 	if camera and _stones.has(job.cell):
 		_shade_stones(job.cell, _stones[job.cell], camera.global_position)
 	return nodes
+
+
+## A patch's tufts: into the field's store, or drawn as a patch.
+func _tufts(job: ChunkJob, reach: float) -> Node3D:
+	if field != null:
+		var data := instance_buffer(job.xf, job.cd)
+		var bounds := AABB()
+		for i in job.xf.size():
+			var at: Vector3 = job.xf[i].origin
+			at.y = atmo.world.terrain.deform_at(at)
+			data[i * 16 + 7] = at.y
+			bounds = AABB(at, Vector3.ZERO) if i == 0 else bounds.expand(at)
+		var patch: Node3D = field.call(&"add", data, bounds.grow(3.0), reach)
+		if patch != null:
+			return patch
+	return _shrinking(_mm(clump, mat, job.xf, job.cd, reach, &"Blades"), reach)
 
 
 ## A patch's stones cast a shadow only near the camera (STONE_SHADOW_RANGE).
@@ -1748,6 +1774,52 @@ func _make_clump() -> ArrayMesh:
 			st.add_vertex(points[index])
 	# (each blade's corners shared by its triangles: 150 vertices for the
 	# graphics card to place, not 270, a clump a square metre for 100 m round)
+	st.index()
+	return st.commit()
+
+
+## The clump's blades for the field: `keep` of them, each with `sides` steps
+## up it, bending over towards its tip, rounded across to take the light.
+## UV.x is the blade's place in the order they're drawn in by (GrassField.KEEP),
+## a half at most.
+func blades(keep: float, sides: int) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 4242
+	for blade in 30:
+		var angle := rng.randf() * TAU
+		var radius := sqrt(rng.randf()) * 0.4
+		var base := Vector3(cos(angle) * radius, 0, sin(angle) * radius)
+		var yaw := rng.randf() * TAU
+		var side := Vector3(cos(yaw), 0, sin(yaw)) * rng.randf_range(0.008, 0.016)
+		var over := Vector3(-sin(yaw), 0, cos(yaw)) * rng.randf_range(0.05, 0.24) * (1.0 if rng.randf() < 0.5 else -1.0)
+		var height := rng.randf_range(0.18, 0.55)
+		if blade >= int(30 * keep):
+			continue
+		# (a curve: straight up out of the ground, over at the tip)
+		var knee := base + over * 0.1 + Vector3(0, height * 0.72, 0)
+		var tip := base + over + Vector3(0, height, 0)
+		var wide := 1.15 if sides == 1 else 1.0
+		var facing := over.normalized()
+		var at := func(i: int, edge: float) -> void:
+			var t := float(i) / sides
+			var mid := base.lerp(knee, t).lerp(knee.lerp(tip, t), t)
+			var off := side * edge * wide * (1.0 - t * t)
+			st.set_normal((Vector3.UP * 0.8 + facing * lerpf(0.25, 0.7, t) + side.normalized() * edge * 0.55).normalized())
+			st.set_uv(Vector2(blade / 60.0, mid.y / height))
+			st.set_uv2(Vector2(off.x, off.z))
+			st.add_vertex(mid + off)
+		for i in sides:
+			at.call(i, -1.0)
+			at.call(i, 1.0)
+			if i == sides - 1:
+				at.call(sides, 0.0)
+				continue
+			at.call(i + 1, -1.0)
+			at.call(i, 1.0)
+			at.call(i + 1, 1.0)
+			at.call(i + 1, -1.0)
 	st.index()
 	return st.commit()
 
@@ -1954,7 +2026,13 @@ void vertex() {
 	vec3 probe_v_t = vec3(1.0);
 #endif
 	float h = UV.y;
+#ifdef FIELD
+	// (each blade its own shade of the tuft's colour)
+	float head = fract(UV.x * 97.3 + INSTANCE_CUSTOM.g * 7.0);
+	int laid = int(INSTANCE_CUSTOM.a);
+#else
 	float head = step(0.75, UV.x);
+#endif
 	float rnd = INSTANCE_CUSTOM.g;
 	blade_v = vec4(h, head, INSTANCE_CUSTOM.r, rnd);
 	vec3 o = MODEL_MATRIX[3].xyz;
@@ -2012,6 +2090,14 @@ void vertex() {
 		VERTEX.z += dot(MODEL_MATRIX[2].xyz, broader) / dot(MODEL_MATRIX[2].xyz, MODEL_MATRIX[2].xyz);
 #else
 		VERTEX.xz -= UV2 * clamp(1.0 - pixels / max(length(UV2), 1e-4), 0.0, 0.5) * (1.0 - smoothstep(thin_from, thin_to, eye_far));
+#endif
+#ifdef FIELD
+		// Further off fewer blades stand, each broader by as much as the others
+		// left: one by one they draw in, before the tuft goes over to the mesh
+		// that hasn't got them
+		float keep = mix(1.0, KEEP, smoothstep(KEEP_FROM, KEEP_TO, eye_far));
+		float stand = clamp((keep - UV.x * 2.0) / 0.08 + 1.0, 0.0, 1.0);
+		VERTEX.xz += UV2 * (stand / keep - 1.0);
 #endif
 		// shell holes and blast scars flatten and scorch the grass
 		vec2 at = (o.xz + __MAP_HALF__) / __MAP_SIZE__;
@@ -2077,9 +2163,30 @@ void vertex() {
 			VERTEX.y *= 1.0 - snow_cover * (1.0 - thawed) * mix(bury, 1.0, banked);
 		}
 		// stand on the ground as it is now (shell holes, rims)
+#ifdef FIELD
+		VERTEX.y += (here - o.y) / max(0.05, length(MODEL_MATRIX[1].xyz));
+#else
 		VERTEX.y += here / max(0.05, length(MODEL_MATRIX[1].xyz));
+#endif
 		// each tuft laid over its own way and as far as it was (trodden, rained
 		// on, grown towards the light), so the one clump never stands twice alike
+#ifdef FIELD
+		// (with the clump it grows in, GrassField, and the wind going over the
+		// field in waves: both the same way across the ground for every tuft)
+		float way = float(laid & 63) / 64.0 * TAU;
+		vec2 over = vec2(cos(way), sin(way)) * float(laid >> 6) / 15.0 * 0.3;
+		over += vec2(cos(rnd * 43.7), sin(rnd * 43.7)) * fract(rnd * 7.31) * 0.14;
+		vec2 along = vec2(0.924, 0.382);
+		float front = dot(o.xz, along);
+		float across = dot(o.xz, vec2(-along.y, along.x));
+		float gust = 0.5 + 0.5 * sin(TIME * 1.1 - front * 0.16 + 1.3 * sin(across * 0.07 + TIME * 0.13));
+		over += along * wind * ((0.35 + 1.5 * gust * gust) + (0.25 + 0.5 * gust) * sin(TIME * 4.1 - front * 0.9 + rnd * 5.0));
+		vec2 bend = vec2(dot(MODEL_MATRIX[0].xz, over), dot(MODEL_MATRIX[2].xz, over)) / max(dot(MODEL_MATRIX[0].xyz, MODEL_MATRIX[0].xyz), 0.01);
+		VERTEX.xz += bend * h * h;
+		VERTEX.y *= 1.0 - 0.45 * min(dot(over, over), 0.6) * h;
+		NORMAL = normalize(mix(NORMAL, vec3(0.0, 1.0, 0.0), 0.3) + vec3(bend.x, 0.0, bend.y) * h * 0.5);
+		ground_v = vec4(INSTANCE_CUSTOM.b, fract(INSTANCE_CUSTOM.a), burnt, marks.b);
+#else
 		float lay = rnd * 43.7;
 		VERTEX.xz += vec2(cos(lay), sin(lay)) * fract(rnd * 7.31) * LAID * h * h;
 		float t = TIME * 1.7 + o.x * 0.21 + o.z * 0.13;
@@ -2091,6 +2198,7 @@ void vertex() {
 #endif
 		NORMAL = normalize(mix(NORMAL, vec3(0.0, 1.0, 0.0), 0.6));
 		ground_v = vec4(INSTANCE_CUSTOM.b, INSTANCE_CUSTOM.a, burnt, marks.b);
+#endif
 #ifdef TURF
 		ground_v.y -= near_only * 2.0;
 #endif
@@ -2159,7 +2267,11 @@ void fragment() {
 	// dark, sparkled as he walked, and stopped in a line where the turf does)
 	col = mix(col, mix(base_col, mid_col, 0.6), min(snow_v.z * 1.5, 1.0) * smoothstep(0.2, 0.7, h));
 #endif
+#ifdef FIELD
+	col *= 0.78 + 0.44 * head;
+#else
 	col = mix(col, head_col * (0.75 + 0.5 * rnd), head);
+#endif
 	// Round a helipad the downwash has dried it right down to straw, pale
 	// as it's beaten flat, not just its tips.
 	col = mix(col, dry_col * (1.0 + 0.2 * rnd), smoothstep(0.02, 0.3, beaten) * 0.85 * smoothstep(0.0, 0.4, h));

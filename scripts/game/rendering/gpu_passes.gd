@@ -10,6 +10,7 @@ extends Object
 const CINEMATIC := "res://scripts/game/rendering/cinematic_fx.gd"
 const SSGI := "res://scripts/game/rendering/ssgi_fx.gd"
 const CONTACT_SHADOW := "res://scripts/game/rendering/contact_shadow_fx.gd"
+const GRASS_FIELD := "res://scripts/game/rendering/grass_field.gd"
 const GROUND_CACHE := "res://scripts/game/rendering/ground_cache.gd"
 
 
@@ -30,4 +31,12 @@ static func ground_cache() -> GDScript:
 	if device() == null:
 		return null
 	var script: GDScript = load(GROUND_CACHE)
+	return script if script.call(&"usable") else null
+
+
+## The grass field's class where this machine can use it, or null.
+static func grass_field() -> GDScript:
+	if not supported():
+		return null
+	var script: GDScript = load(GRASS_FIELD)
 	return script if script.call(&"usable") else null

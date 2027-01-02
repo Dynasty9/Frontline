@@ -42,6 +42,6 @@ test("no script the browser game loads names a class its engine doesn't have", (
       }
     }
   }
-  for (const [s, why] of desktop) if (!/^scripts\/game\/rendering\/(cinematic_fx|ssgi_fx|contact_shadow_fx|compute_fx|ground_cache)\.gd$/.test(s.file.replaceAll("\\", "/"))) reached.push(`${s.file} names ${why}`);
+  for (const [s, why] of desktop) if (!/^scripts\/game\/rendering\/(cinematic_fx|ssgi_fx|contact_shadow_fx|compute_fx|grass_field|ground_cache)\.gd$/.test(s.file.replaceAll("\\", "/"))) reached.push(`${s.file} names ${why}`);
   assert.deepEqual(reached, [], "These scripts can't compile in a browser. Reach the class by path, through GpuPasses");
 });
