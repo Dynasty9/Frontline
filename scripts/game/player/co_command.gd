@@ -45,7 +45,7 @@ const ABILITY_DOING := {
 	"mortar_he": "Mortar fire mission", "pit_he": "Mortar fire mission",
 	"mortar_smoke": "Mortar smoke mission", "pit_smoke": "Mortar smoke mission",
 	"mortar_illum": "Mortar illumination mission", "pit_illum": "Mortar illumination mission",
-	"arty_he": "Artillery fire mission",
+	"arty_he": "Artillery fire mission", "drop": "Dropping in",
 }
 const ORDER_DOING := {"assault": "Ordering an attack", "defend": "Ordering a defence", "rope": "Ordering a fast-rope"}
 const ARMED_DOING := {"rope": "Fast-rope: picking the spot", "assault": "Attack-move: picking the spot"}

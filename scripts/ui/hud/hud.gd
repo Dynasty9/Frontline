@@ -47,6 +47,12 @@ func layout_minimap() -> void:
 	layers_ui.offset_right = layers_ui.offset_left + HudLayers.S
 	layers_ui.offset_bottom = -14
 	layers_ui.offset_top = -14 - lh
+	# the trackpad tools, a second column beside the layers (when they're on)
+	trackpad_ui.visible = HudTrackpad.wanted()
+	trackpad_ui.offset_left = layers_ui.offset_right + 6
+	trackpad_ui.offset_right = trackpad_ui.offset_left + HudTrackpad.S
+	trackpad_ui.offset_bottom = -14
+	trackpad_ui.offset_top = -14 - HudTrackpad.height()
 	var above := -14 - outer - 16
 	support_box.offset_right = 14 + maxf(outer, 300.0)
 	support_box.offset_bottom = above
@@ -62,7 +68,8 @@ const CARD_BTN := Vector2(144, 32)
 
 ## Where the bottom-left cluster (minimap and layer column) ends on the right.
 func minimap_right() -> float:
-	return 14 + minimap_side() + MINIMAP_PAD * 2.0 + 6 + HudLayers.S
+	var tools := 6.0 + HudTrackpad.S if trackpad_ui != null and trackpad_ui.visible else 0.0
+	return 14 + minimap_side() + MINIMAP_PAD * 2.0 + 6 + HudLayers.S + tools
 
 
 ## How the map is drawn (each toggled from the layer column by the minimap).
@@ -109,6 +116,8 @@ var alarms: HudAlarms
 var orbat: HudOrbat
 var _slow_t := 0.0
 var layers_ui: HudLayers
+var trackpad_ui: HudTrackpad  # the trackpad tools: the keys a Mac's trackpad hasn't got
+var groups_ui: HudGroups  # the control groups as chips, with the trackpad tools
 var tint: ColorRect
 var root: Control
 var top: HudTopInfo
@@ -148,6 +157,7 @@ const PROD_CATS := {
 	"air": ["Air", "Helicopters and drones."],
 }
 var sel_panel: PanelContainer
+var _sel_fits := 0  # frames left to fit it on every one: just up, its text and the card beside it are still settling
 var sel_info: HudSelInfo
 var minimap: HudMinimap
 var minimap_panel: PanelContainer
@@ -380,6 +390,17 @@ func _build_minimap() -> void:
 	layers_ui.anchor_top = 1.0
 	layers_ui.anchor_bottom = 1.0
 	root.add_child(layers_ui)
+
+	# ...and for a Mac played with its trackpad alone, the keys it hasn't got
+	trackpad_ui = HudTrackpad.new()
+	trackpad_ui.hud = self
+	trackpad_ui.anchor_top = 1.0
+	trackpad_ui.anchor_bottom = 1.0
+	root.add_child(trackpad_ui)
+	groups_ui = HudGroups.new()
+	groups_ui.hud = self
+	groups_ui.visible = false
+	root.add_child(groups_ui)
 
 
 ## The order of battle down the left, and the alarms that stand in for it.
@@ -1433,14 +1454,17 @@ func _view_process(dt: float) -> void:
 	_fit_orbat()
 	_fit_card_columns()
 	var has_sel := world.input != null and (world.input.has_units() or world.input.sel_structure != 0 or (_inspect_t > 0.0 and _inspect != null and not _inspect.gone))
+	if has_sel and not sel_panel.visible:
+		_sel_fits = 4
 	sel_panel.visible = has_sel
 	_slow_t -= rdt
 	var slow := _slow_t <= 0.0
 	if slow:
 		_slow_t = 0.1
-	if has_sel and slow:
-		_fit_sel_panel()
 	card_panel.visible = card.get_child_count() > 0
+	if has_sel and (slow or _sel_fits > 0):
+		_sel_fits -= 1
+		_fit_sel_panel()
 	_card_active()
 	if menu_panel.visible:
 		menu_panel.show_context()
@@ -1453,7 +1477,10 @@ func _view_process(dt: float) -> void:
 		top.queue_redraw()
 		orbat.queue_redraw()
 		layers_ui.queue_redraw()
+		if trackpad_ui.visible:
+			trackpad_ui.queue_redraw()
 		coop_roster.queue_redraw()
+	_place_groups()
 	_place_notices()
 	toasts.tick(rdt)
 	radio.tick(rdt)
@@ -1498,6 +1525,25 @@ func _fit_card_columns() -> void:
 	var cols := clampi(int((room - 15.0) / (CARD_BTN.x + 12.0)), 2, 3)
 	if card.columns != cols:
 		card.columns = cols
+
+
+## The control-group chips: with the trackpad tools, beside the head of their
+## column, clear of the selection panel, so a chip stays under the pointer when
+## its group comes up and a second click lands on it too.
+func _place_groups() -> void:
+	var want := trackpad_ui.visible and world.local_team >= 0 and world.input != null \
+			and (not world.input.groups.is_empty() or world.input.has_units())
+	groups_ui.visible = want
+	if not want:
+		return
+	var w := groups_ui.want_w()
+	var x := minimap_right() + 10.0
+	var bottom := trackpad_ui.position.y + HudGroups.H
+	if sel_panel.visible:
+		bottom = minf(bottom, sel_panel.position.y - 6.0)
+	groups_ui.position = Vector2(x, bottom - HudGroups.H)
+	groups_ui.size = Vector2(w, HudGroups.H)
+	groups_ui.queue_redraw()
 
 
 ## The selection panel: as tall as its info, between the minimap and the command card.
@@ -1777,6 +1823,8 @@ func mode_text() -> String:
 				return "Left-click to throw a grenade"
 			"smoke":
 				return "Left-click to throw smoke"
+			"drop":
+				return "Your soldier: click where he should come down, then kit him out  -  right-click cancels"
 			"mortar_he", "pit_he":
 				return "Left-click: mortar fire mission (HE)"
 			"arty_he":

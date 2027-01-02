@@ -49,6 +49,8 @@ var test_hold := {}
 var buying := false  # (Trench Assault) what supply buys is up
 ## The controls card (the help key).
 var card := false
+var pad := TrackpadStick.new()  # two fingers walk him, a hard pinch in brings up the actions
+var actions: HudHandActions  # the keys' actions as buttons, while they're up
 ## How he means to hold himself (`Soldier.Post`): the crouch and prone keys
 ## toggle it, the sprint key stands him up.
 var stance := Soldier.Post.STAND
@@ -115,6 +117,7 @@ func enter(soldier: Soldier) -> void:
 	view_i = 0
 	test_hold = {}
 	card = false
+	pad.reset()
 	buying = false
 	stance = Soldier.Post.STAND
 	ads = 0.0
@@ -152,6 +155,10 @@ func leave() -> void:
 		return
 	set_process(false)
 	set_process_unhandled_input(false)
+	Keys.untouch_all()
+	if is_instance_valid(actions):
+		actions.queue_free()
+		actions = null
 	if hud:
 		hud.queue_free()
 		hud = null
@@ -243,8 +250,9 @@ func _read() -> void:
 		return
 	if _typing():
 		return
-	c.throttle = _axis("foot_fwd", "foot_back")
-	c.strafe = _axis("foot_right", "foot_left")
+	pad.tick(get_process_delta_time())
+	c.throttle = clampf(_axis("foot_fwd", "foot_back") + pad.throttle, -1.0, 1.0)
+	c.strafe = clampf(_axis("foot_right", "foot_left") + pad.steer, -1.0, 1.0)
 	_crouch_held = Keys.held("foot_crouch_hold")
 	var shift := Keys.held("foot_sprint")
 	if not shift:
@@ -258,6 +266,8 @@ func _read() -> void:
 			["foot_grenade", PilotInput.SMOKE], ["foot_jump", PilotInput.JUMP], ["foot_melee", PilotInput.MELEE]]:
 		if Keys.held(String(pair[0])):
 			c.buttons |= int(pair[1])
+	if _at_buttons():
+		c.buttons &= ~(PilotInput.FIRE | PilotInput.AIM)
 	c.lift = _lift(want_sprint and not c.has(PilotInput.AIM) and not c.has(PilotInput.FIRE))
 
 
@@ -288,6 +298,17 @@ func _unhandled_input(ev: InputEvent) -> void:
 		var rel := (ev as InputEventMouseMotion).relative * PilotView.look_per_pixel(world.cam.cam.fov)
 		look(-rel.x, -rel.y)
 		return
+	if ev is InputEventMagnifyGesture:
+		# the fingers drawn hard together: the actions
+		if pad.pinch((ev as InputEventMagnifyGesture).factor) == TrackpadStick.TOGETHER:
+			_pinched_in()
+		get_viewport().set_input_as_handled()
+		return
+	if ev is InputEventPanGesture:
+		if TrackpadStick.on():
+			pad.slide((ev as InputEventPanGesture).delta)
+		get_viewport().set_input_as_handled()
+		return
 	if not ev.is_pressed() or ev.is_echo() or _typing():
 		return
 	if ev is InputEventKey and (ev as InputEventKey).keycode == KEY_ESCAPE:
@@ -298,7 +319,28 @@ func _unhandled_input(ev: InputEvent) -> void:
 	if buying and _buy(ev):
 		get_viewport().set_input_as_handled()
 		return
-	match Keys.action_for(ev, ["foot_map", "foot_use", "foot_view", "foot_crouch", "foot_prone", "foot_mark", "foot_supply", "foot_light", "help"]):
+	if act(Keys.action_for(ev, ["foot_map", "foot_use", "foot_view", "foot_crouch", "foot_prone", "foot_mark", "foot_supply", "foot_light", "help"])):
+		get_viewport().set_input_as_handled()
+
+
+
+## The keys' actions as buttons (HudHandActions), or with the trackpad tools
+## off just the way back to the map.
+func _pinched_in() -> void:
+	if not TrackpadStick.on():
+		pilot.release()
+	elif not is_instance_valid(actions):
+		actions = HudHandActions.open(self, world, hud, act, pilot.release)
+
+
+## Whether the pointer is on those buttons, so a click isn't a trigger.
+func _at_buttons() -> bool:
+	return is_instance_valid(actions)
+
+
+## Does one of the actions a key press means here: true if ID was one.
+func act(id: String) -> bool:
+	match id:
 		"foot_map":
 			pilot.release()
 		"foot_supply":
@@ -330,8 +372,8 @@ func _unhandled_input(ev: InputEvent) -> void:
 		"help":
 			card = not card
 		_:
-			return
-	get_viewport().set_input_as_handled()
+			return false
+	return true
 
 
 ## (Trench Assault) A number key with the supply strip up buys what it's on.

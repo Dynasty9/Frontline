@@ -17,7 +17,7 @@ static func clear_line(pi: PlayerInput) -> void:
 static func update_line(pi: PlayerInput, gp: Vector3) -> void:
 	var def: Dictionary = Defs.BUILDINGS[pi.place_kind]
 	pi.line_items.clear()
-	var lay := line_layout(pi.place_kind, pi.place_a, gp, not Input.is_key_pressed(KEY_ALT))
+	var lay := line_layout(pi.place_kind, pi.place_a, gp, not pi.alt_held())
 	if lay.is_empty():
 		for g: Variant in pi._line_ghosts:
 			g.visible = false
@@ -177,5 +177,5 @@ static func confirm_place(pi: PlayerInput, keep: bool) -> void:
 	gp.y = 0.0
 	pi.world.send_cmd({"t": "build", "kind": pi.place_kind, "pos": gp, "yaw": pi.place_yaw, "squads": pi.sel_squads})
 	Sfx.ui("click")
-	if not (keep or pi.place_kind in PlayerInput.LINE_KINDS and Input.is_key_pressed(KEY_SHIFT)):
+	if not (keep or pi.place_kind in PlayerInput.LINE_KINDS and pi.shift_held()):
 		pi.cancel_modes()

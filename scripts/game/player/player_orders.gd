@@ -204,6 +204,17 @@ static func use_ability_at(pi: PlayerInput, gp: Vector3, to: Vector3) -> void:
 		Sfx.ui("click")
 		pi.ability = ""
 		return
+	if pi.ability == "drop":
+		# to the barracks, and from there his soldier over that spot (or straight
+		# back into the one he has on the field), as the key does
+		pi._marker(gp, Color(0.85, 0.85, 0.85))
+		Sfx.ui("click")
+		pi.ability = ""
+		if pi.world.hud:
+			pi.world.hud.open_barracks(gp)
+		else:
+			pi.world.send_cmd({"t": "drop", "pos": gp})
+		return
 	var round_kind := pi.ability.get_slice("_", 1)  # he, smoke or illum
 	var fm := fm_command(pi, gp, to)
 	match pi.ability:

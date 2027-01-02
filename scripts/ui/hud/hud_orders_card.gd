@@ -82,6 +82,8 @@ static func vehicles(hud: Hud, inp: PlayerInput, key: String, roe: int, prio: in
 		button(hud, "Take back", Keys.label("take_back"), "Take the selected vehicles back from the XO.", func() -> void: inp.take_back())
 	if inp.selection_has_arty():
 		button(hud, "Fire mission", Keys.label("fire_mission"), "Artillery: click a spot in range for a salvo there, or drag a line to spread it along one; while aiming, %s again opens the sheaf over an area and Shift+wheel sets the rounds. They also fire on their own at anything your side has spotted." % Keys.label("fire_mission"), func() -> void: inp.ability = "arty_he")
+	if inp.sel_vehicles.size() == 1:
+		button(hud, "Take controls", Keys.label("pilot_enter"), "Into the seat yourself: you drive, fly or steer it and lay its guns until you hand it back.", func() -> void: inp.take_controls())
 	button(hud, "Hold", Keys.label("hold"), "Stop moving.", func() -> void: inp.hold())
 	button(hud, "Retreat", Keys.label("retreat"), "Drive back to the nearest FOB.", func() -> void: inp.retreat())
 	vehicle_orders(hud, inp)
