@@ -4,7 +4,7 @@ extends ComputeFx
 ## bits are read, not isnan(): Metal may compile that away.
 
 const MOST := 12  # bad pixels whose place is kept
-const COUNT := "#version 450
+const COUNT := """#version 450
 layout(local_size_x = 8, local_size_y = 8) in;
 layout(set = 0, binding = 0) uniform sampler2D color_tex;
 layout(set = 0, binding = 1) uniform sampler2D depth_tex;
@@ -29,7 +29,7 @@ void main() {
 		at[n] = vec4(vec2(px), texelFetch(depth_tex, px, 0).r, nan ? 1.0 : 2.0);
 	}
 }
-"
+"""
 
 var rd: RenderingDevice
 var result := PackedByteArray()  # the last frame's count, as the shader lays it out

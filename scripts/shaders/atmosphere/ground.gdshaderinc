@@ -32,13 +32,10 @@ float ground_view_d(vec3 at, vec3 cam) {
 	return distance(cam, at);
 #endif
 }
-// A colour or a normal that isn't a number, told by its bits (isnan() may be
-// compiled away on Metal). One texel of it in the cache is one black dot in the
-// picture, but caught by the mountains' reflection (Atmosphere._terrain_probe)
-// it spreads through the whole of it and every lit surface on the map goes black.
-bool ground_unreal(vec3 a, vec3 b, vec3 c, float d) {
-	float all = dot(a, vec3(1.0)) + dot(b, vec3(1.0)) + dot(c, vec3(1.0)) + d;
-	return (floatBitsToUint(all) & 0x7F800000u) == 0x7F800000u;
+// Whether a direction isn't a number, told by its bits (isnan() may be compiled
+// away on Metal).
+bool ground_unreal(vec3 v) {
+	return (floatBitsToUint(dot(v, vec3(1.0))) & 0x7F800000u) == 0x7F800000u;
 }
 #ifdef GROUND_BAKE
 uniform int ground_bake_pass = 0;
@@ -46,17 +43,6 @@ uniform int ground_bake_pass = 0;
 // [col.rgb] / [ao, rough, spec + 2 where it's kept] / [n.x, n.z, puddle] /
 // [rock_damp, wet_k, ring_on + grey's 16ths]
 vec3 ground_bake_pack(vec3 col, float ao, vec3 n, float rough, float spec, float pud, float damp, float wet_k, float ring_on, float grey, bool keep) {
-	// (not kept: the live ground is drawn there instead)
-	if (ground_unreal(col, n, vec3(ao, rough, spec), pud + damp + wet_k + ring_on + grey)) {
-		return vec3(0.0);
-	}
-#ifdef GC_BAKE_BIG
-	// (nor anything the cache's half floats can't hold: it would go in as
-	// infinity, and the cubic read makes nothing of two of those)
-	if (max(max(max(abs(col.r), abs(col.g)), abs(col.b)), max(abs(rough), abs(ao))) > 1000.0 || abs(pud) + abs(damp) + abs(wet_k) + abs(spec) > 1000.0) {
-		return vec3(0.0);
-	}
-#endif
 	if (ground_bake_pass == 0) {
 		return col;
 	}
@@ -188,9 +174,6 @@ bool ground_cache_read(vec2 p, float dist, vec2 fdx, vec2 fdy, out vec3 col, out
 	// soft across: the grain of the turf and the small stones smoothed away.)
 	float lx = length(fdx);
 	float ly = length(fdy);
-#ifdef GC_SLOPE
-	if (ground_unreal(vec3(lx, ly, 0.0), vec3(0.0), vec3(0.0), 0.0)) { GROUND_CACHE_NOT(1.0, 1.0, 1.0) }
-#endif
 	vec2 along = lx > ly ? fdx : fdy;
 	float footprint = max(min(lx, ly), 1e-5);
 	float reach_out = 0.5 * max(lx, ly);
@@ -293,18 +276,14 @@ bool ground_cache_read(vec2 p, float dist, vec2 fdx, vec2 fdy, out vec3 col, out
 		wet_k = d.y;
 		grey = floor(d.z) / 15.0;
 		ring_on = fract(d.z) * 2.0;
-#ifdef GC_READ_ALL
-		if (ground_unreal(col, n, vec3(ao, rough, spec), pud + damp + wet_k + ring_on + grey)) { GROUND_CACHE_NOT(1.0, 0.0, 1.0) }
-#endif
-#ifdef GC_READ_COL
-		if (ground_unreal(col, vec3(0.0), vec3(0.0), 0.0)) { GROUND_CACHE_NOT(1.0, 0.0, 1.0) }
-#endif
-#ifdef GC_READ_N
-		if (ground_unreal(n, vec3(0.0), vec3(0.0), 0.0)) { GROUND_CACHE_NOT(1.0, 0.0, 1.0) }
-#endif
-#ifdef GC_READ_REST
-		if (ground_unreal(vec3(ao, rough, spec), vec3(0.0), vec3(0.0), pud + damp + wet_k + ring_on + grey)) { GROUND_CACHE_NOT(1.0, 0.0, 1.0) }
-#endif
+		// (here and there the normal comes out of the cache as no number at all.
+		// It is one black dot in the picture, but caught by the mountains'
+		// reflection, Atmosphere._terrain_probe, it spread through all of that and
+		// every lit surface on the map went black. Of all that's read only this
+		// needs looking at, and looking at everything cost 0.3 ms a frame.)
+		if (ground_unreal(n)) {
+			GROUND_CACHE_NOT(1.0, 0.0, 1.0)
+		}
 #ifdef GROUND_CACHE_WHY
 		col = mix(col, vec3(0.6, 0.0, 0.0), 0.6);
 		// (and with the ring paint on, cyan: proof the switch reaches the ground)
