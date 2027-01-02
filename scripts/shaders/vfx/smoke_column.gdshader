@@ -59,8 +59,11 @@ vec3 outward(vec3 p) {
 	return vec3(p.x * a.x - p.z * a.y, p.y, p.x * a.y + p.z * a.x);
 }
 
+// (narrower at its foot out of a window, and in a mission's films, which look
+// at it from close by)
 float girth(float h) {
-	return form.y * mix(0.5, 1.0, smoothstep(0.0, form.y * 2.0, h)) + form.z * h;
+	float foot = mix(reach.w > 0.0 ? 0.5 : 0.75, 0.5, filmed);
+	return form.y * mix(foot, 1.0, smoothstep(0.0, form.y * mix(1.5, 2.0, filmed), h)) + form.z * h;
 }
 
 // where its middle is at a height: bent over by the wind, and snaking a little
@@ -241,9 +244,11 @@ void fragment() {
 		// (what is still flame isn't smoke yet, and nothing of it reaches the end
 		// of what is searched, which would cut it off)
 		// (it comes off the middle of its fire first, and raggedly: beginning at one
-		// height all across, it hung over the fire with a flat underside)
+		// height all across, it hung over the fire with a flat underside, which
+		// shows in a film's close shots)
 		float risen = h - form.y * (0.35 * far2 * (1.0 - smoothstep(0.0, form.y * 4.0, h)) + 0.35 * billows(q, k));
-		float d = smoothstep(0.0, edge, body) * smoothstep(1.82, 1.1, far2) * smoothstep(0.0, form.y * 0.7 + 0.2, risen);
+		float begun = mix(smoothstep(form.y * 0.1, form.y * 1.3 + 0.4, h), smoothstep(0.0, form.y * 0.7 + 0.2, risen), filmed);
+		float d = smoothstep(0.0, edge, body) * smoothstep(1.82, 1.1, far2) * begun;
 		if (d > 0.01) {
 			// (the same soot in more and more air)
 			float thick = young.a * mix(1.0, old.a, sqrt(u)) * 5.0 / r;
