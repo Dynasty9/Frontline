@@ -17,7 +17,7 @@ const BASE := {
 	"nuke_boom": 140.0, "big_boom": 124.0, "ac105": 122.0, "cannon": 120.0, "tank_report": 120.0, "explosion": 118.0,
 	"boom_sub_0": 116.0, "boom_sub_1": 116.0, "small_boom": 112.0, "cook_off": 112.0, "mortar": 112.0, "collapse": 110.0,
 	"ac40": 112.0, "brrt": 112.0, "ac": 110.0, "ac25": 110.0, "hmg": 108.0, "launch": 108.0, "minigun": 106.0, "gmg": 104.0,
-	"sniper": 104.0, "mg": 103.0, "rifle": 103.0, "smg": 99.0, "pistol": 98.0,
+	"sniper": 104.0, "shotgun": 104.0, "mg": 103.0, "rifle": 103.0, "smg": 99.0, "pistol": 98.0,
 	"snap_0": 106.0, "snap_1": 106.0, "snap_2": 106.0, "whistle": 100.0, "arty_whistle": 102.0,
 	"debris_rain_0": 96.0, "debris_rain_1": 96.0,
 	"step": 76.0, "step2": 76.0, "land": 82.0, "brass": 82.0, "click": 72.0, "mag_in": 78.0, "mag_out": 78.0,

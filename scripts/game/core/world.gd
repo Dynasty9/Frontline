@@ -310,8 +310,8 @@ static func view_assets() -> PackedStringArray:
 		for path: String in SoldierModel.clip_files():
 			if path not in paths:
 				paths.append(path)
-		paths.append_array(ViewmodelRifle.files("m4"))
-		paths.append_array(ViewmodelRifle.files("akm"))
+		for gun in ViewmodelRifle.ALL:
+			paths.append_array(ViewmodelRifle.files(gun))
 		paths.append_array(FirstPersonArms.files())
 	return paths
 
@@ -792,8 +792,8 @@ func _breathe(text: String, frac: float) -> void:
 func _build_view_base() -> void:
 	Pictures.hold()
 	if not InfantryAssets.gameplay_model.is_empty():
-		ViewmodelRifle.hold("m4")
-		ViewmodelRifle.hold("akm")
+		for gun in ViewmodelRifle.ALL:
+			ViewmodelRifle.hold(gun)
 		FirstPersonArms.keep()
 	atmo = Atmosphere.new()
 	atmo.name = "Atmosphere"
