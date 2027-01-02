@@ -76,7 +76,7 @@ const M4_SIGHTS := {
 const AKM_SIGHTS := {
 	"irons": {"eye": AKM_SIGHT.y, "at": AKM_SIGHT.z, "aim_z": -0.135},
 	"kobra": {"eye": 0.154, "at": -0.067, "mark": "chevron", "glass": Vector2(0.0164, 0.0135), "aim_z": -0.15},
-	"scope": {"eye": 0.164, "at": 0.042, "optic": true, "mark": "pso", "lens": 0.0147, "clear": 0.335, "aim_z": -0.19},
+	"scope": {"eye": 0.164, "at": 0.042, "optic": true, "mark": "pso", "lens": 0.0147, "clear": 0.38, "aim_z": -0.19},
 }
 ## Where the muzzle ends with something on it.
 const M4_MUZZLES := {"suppressor": -0.7285, "brake": -0.6390}

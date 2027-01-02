@@ -140,7 +140,8 @@ func draw_hud(ci: CanvasItem, size: Vector2) -> void:
 	var aloft := CommanderBody.in_air(s)
 	if not aloft:
 		_draw_hurt(ci, size)
-	part_heading(ci, size)
+	if not cv.scoped():
+		part_heading(ci, size)  # (it would lie across the scope's eyepiece)
 	if aloft:
 		_draw_landing(ci, size)
 		# (light: his own hands and the ground he lands on are behind it)

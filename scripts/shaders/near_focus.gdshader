@@ -11,7 +11,7 @@ uniform float scaled = 0.25;  // what he holds is drawn this much smaller and ne
 const float SOFT = 0.00105;  // the blur of a thing a metre off, of the view's height
 const float MOST = 0.0085;
 const float HELD = 1.25;  // nothing he holds is further from his eye (m)
-const int TAPS = 14;
+const int TAPS = 24;
 
 void vertex() {
 	POSITION = vec4(VERTEX.xy * 2.0, 1.0, 1.0);
@@ -32,8 +32,21 @@ void fragment() {
 	float here = off(SCREEN_UV, INV_PROJECTION_MATRIX);
 	float mine = blur(here);
 	float reach = MOST * much;
-	// (a pixel's own turn of the ring, so that what's left of the steps is grain)
-	float spin = fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715)))) * 6.2831853;
+	if (mine <= 0.0) {
+		// (most of the view is nowhere near it: felt for first, all round)
+		float near = HELD;
+		for (int i = 0; i < 6; i++) {
+			float a = 1.0471976 * float(i) + 0.3;
+			vec2 way = vec2(cos(a), sin(a)) * shape;
+			near = min(near, min(off(SCREEN_UV + way * reach, INV_PROJECTION_MATRIX), off(SCREEN_UV + way * reach * 0.45, INV_PROJECTION_MATRIX)));
+		}
+		if (near >= HELD) {
+			discard;
+		}
+	}
+	// (a pixel's own turn of the ring, by no more than from one tap to the next:
+	// what's left of the steps is a grain too fine to see)
+	float spin = fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715)))) * 0.8;
 	vec3 sum = vec3(0.0);
 	float weight = 0.0;
 	float held = 0.0;
@@ -48,7 +61,7 @@ void fragment() {
 		if (mine > 0.0 && there == 0.0) {
 			w = smoothstep(r - 0.0012, r, mine);  // (what's behind its edge shows through there)
 		}
-		sum += textureLod(screen_tex, uv, 0.0).rgb * w;
+		sum += textureLod(screen_tex, uv, clamp(log2(reach * VIEWPORT_SIZE.y * 0.28), 0.0, 1.6)).rgb * w;
 		weight += w;
 	}
 	if (mine <= 0.0 && held <= 0.0) {

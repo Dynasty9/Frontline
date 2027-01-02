@@ -37,7 +37,8 @@ void fragment() {
 	ALBEDO = albedo.rgb * texture(albedo_tex, UV).rgb * (painted ? COLOR.rgb : vec3(1.0)) * sun;
 	NORMAL_MAP = texture(normal_tex, UV).rgb;
 	AO = ao / max(sun, 0.01);
-	ROUGHNESS = roughness * dot(texture(roughness_tex, UV), roughness_from);
+	// (never a mirror: a worn edge that near the lens catches a low sun like a lit strip)
+	ROUGHNESS = max(roughness * dot(texture(roughness_tex, UV), roughness_from), 0.34);
 	METALLIC = metallic * dot(texture(metallic_tex, UV), metallic_from);
 	SPECULAR = specular;
 	// CLOUD_FRAGMENT (the probes' terms)
