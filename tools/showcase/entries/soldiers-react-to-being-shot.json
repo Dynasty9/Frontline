@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/soldiers-react-to-being-shot.md",
+  "summary": "A man who's hit staggers to keep his feet, grabs the wound, and puts a hand out as he goes down. The wounded lie holding it instead of dropping into one fixed pose.",
+  "medium": "text",
+  "stage": "text",
+  "rationale": "Text until its clip is recorded on a real graphics card: --scenario=wounds, a squad shot on cue in the open.",
+  "source_ref": "HEAD",
+  "sources": [],
+  "output": null
+}
