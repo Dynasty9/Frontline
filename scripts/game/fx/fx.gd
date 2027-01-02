@@ -127,7 +127,8 @@ func _prewarm() -> void:
 func own_blow(man: Soldier, dir: Vector3) -> void:
 	_struck = man.eid
 	_struck_t = 0.9
-	_blow_lands(man.position + Vector3(0, 1.2, 0))
+	# (on the side he's struck: inside him nobody would see the dust fly)
+	_blow_lands(man.position + Vector3(0, 1.25, 0) - dir * 0.3)
 	if man.model != null and man.model.skinned != null:
 		man.model.skinned.hit(dir, 0.85, true)
 

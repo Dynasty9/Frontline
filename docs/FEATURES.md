@@ -3766,6 +3766,11 @@ paratroopers', `paradrop.gd`).
   crawls, his free hand reaching out ahead and hauling him after it (`CrawlReach`); leaned over in a slide. A magazine
   change he breaks off is eased down from wherever he'd got to. Crouching and getting up throw its weight about as a step does. Only this computer's
   picture: where his rounds go is the host's and doesn't change.
+- **Thrown by a blast.** Close to a burst he's flung off his feet and sees it: his head goes back and over in the air, the
+  ground comes up hard, and he's up again 1.15 s later with his weapon back in his shoulder (`BlastThrow`; the host has
+  him down for exactly as long, where a man of the battle's own is dazed for 2.5 to 5 s).
+- **What he hears** is timed from his own ears, on foot and in a seat; the commander above hears from the ground he's
+  looking at (`Sfx.ear_at`).
 - **Walls.** The map's squares are too coarse for a man seen from inside his own head, so the walls themselves stop him
   0.46 m off and he slides along them (`CommanderBody.beside_walls`, his player's man only). So does what stands in a room: wardrobes, settees, tables, a
   shop's shelving and counter (`RoomStands`, worked out from the house alone, so a host that draws nothing agrees). Within

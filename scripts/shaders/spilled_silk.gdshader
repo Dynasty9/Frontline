@@ -9,6 +9,7 @@ uniform sampler2D gores : source_color, repeat_disable, filter_linear_mipmap_ani
 uniform vec3 colour : source_color = vec3(0.2, 0.23, 0.15);
 uniform vec3 sunlit : source_color = vec3(0.12, 0.14, 0.09); // what the sun shows through it
 uniform float wide = 3.667; // the open canopy's size over FlareViews.canopy's
+uniform vec3 near_zenith = vec3(0.45, 0.5, 0.58); // the sky's light from overhead (linear: NearLight.follow)
 instance uniform float spilt = 1.0; // 0 open .. 1 lying as it will
 varying float limp;
 
@@ -43,7 +44,13 @@ void vertex() {
 void fragment() {
 	ALBEDO = colour * texture(gores, UV).rgb;
 	ROUGHNESS = mix(0.95, 0.68, limp); // (nylon: a dull sheen along its folds)
-	// (under it the grass threw its green up as if the sun were in there)
-	AO = FRONT_FACING ? 1.0 : 0.45;
+	if (!FRONT_FACING) {
+		// Its underside is lit by the sky glowing through the nylon. The engine has
+		// it in the cloth's own shadow, with nothing but the green off the grass.
+		float grey = dot(sunlit, vec3(0.2126, 0.7152, 0.0722));
+		EMISSION = near_zenith * mix(vec3(grey), sunlit, 0.5) * texture(gores, UV).rgb * mix(9.0, 2.5, limp);
+		ALBEDO *= 0.35;
+		AO = 0.1;
+	}
 	BACKLIGHT = sunlit;
 }

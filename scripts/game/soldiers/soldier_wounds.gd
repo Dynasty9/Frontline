@@ -214,6 +214,8 @@ static func fling_tick(s: Soldier, dt: float) -> void:
 		s.act = Soldier.Act.IDLE
 		if s.life == Soldier.Life.ALIVE:
 			s.dazed_t = s.world.rng.randf_range(2.5, 5.0)
+			if s.ctl_peer != 0:
+				s.dazed_t = BlastThrow.UP  # (he's in a player's hands: down for as long as his player sees, then his own man again)
 			s.world.stat("dazed")
 			s.posture = Soldier.Post.STAND
 			s.task_t = 0.0

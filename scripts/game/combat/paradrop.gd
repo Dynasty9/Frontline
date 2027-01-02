@@ -365,6 +365,7 @@ static func lying_cloth(team: int) -> ShaderMaterial:
 		m.set_shader_parameter("colour", air.albedo_color)
 		m.set_shader_parameter("sunlit", air.backlight)
 		m.set_shader_parameter("wide", CANOPY_R / 0.9)
+		NearLight.follow(m)  # (the sky shining through it)
 		_gores[t] = m
 	return _gores[t]
 
