@@ -1268,8 +1268,8 @@ To record lines that are new or have changed:
 ```
 godot --headless --path . -s tools/voices/dump_lines.gd -- build/voices/tables.json    # the scripts' tables of lines
 python tools/voices/lines.py build/voices          # who reads what: script.json, and requests_NNN.json for what isn't recorded yet
-python tools/voices/speak.py build/voices          # the soldiers' lines, read on this computer (about 5 s a line; stop and start it freely)
-#   ...the radio's and the briefings': send each request, and save its recording as build/voices/session_NNN.mp3
+python tools/voices/speak.py build/voices          # the third Rebel's shouts and most of the radio, read on this computer (about 5 s a line; stop and start it freely)
+#   ...everybody else's: send each request, and save its recording as build/voices/session_NNN.mp3
 python tools/voices/cut.py build/voices --report   # finds each line, cuts it out, levels it, packs the voices
 python tools/voices/lines.py build/voices --again  # requests for the lines the recording got wrong
 ```
@@ -1279,12 +1279,12 @@ python tools/voices/lines.py build/voices --again  # requests for the lines the 
 The files keep every line that's still in the scripts, so only the new ones need recording. `lines.py --all` asks for
 the whole script again, for a new cast.
 
-What soldiers shout is read by [`speak.py`](../tools/voices/speak.py), with Chatterbox (`pip install chatterbox-tts
-faster-whisper librosa soundfile`, Python 3.11), in the manner of a short breathless reference for each voice
-(`tools/voices/refs/`), so a man sounds under fire rather than on a stage. Reference voices that are high and strained
-copy well; very deep ones come out robotic. A new reference is ten seconds of nothing but shouts. `cut.py` then sets how
-loud each line is by how it's said (a whisper is about 9 dB under a shout; the radio has one level), takes the long
-pauses out of shouts, and makes whispers.
+The third Rebel's shouts, and the lines of Overlord, Watchman, Mercer, Lancer 6 and the cell leader, are read by [`speak.py`](../tools/voices/speak.py), with Chatterbox (`pip install chatterbox-tts
+faster-whisper librosa soundfile`, Python 3.11), in the manner of a short reference (`tools/voices/refs/`).
+It was tried for all eight soldiers. For the other seven, a listening model (Qwen2.5-Omni) found the same lines less real and less
+clear than the first recordings, and calm lines and whispers far worse, so listen to the two side by side before
+giving it another voice. `cut.py` then sets how loud each line is by how it's said (a whisper is about 9 dB under a
+shout; the radio has one level) and takes the long pauses out of shouts.
 
 The requests are for ElevenLabs v4 dialogue through Higgsfield; the cast is at the top of
 [`lines.py`](../tools/voices/lines.py). `cut.py` needs `torch`, `torchaudio`, `librosa`, `soundfile`, `faster-whisper`

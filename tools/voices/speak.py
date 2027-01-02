@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-"""Records what the soldiers shout, with a voice model that runs on this machine.
+"""Records a soldier's shouts and the radio, with a voice model that runs on this machine.
 
-    python tools/voices/speak.py build/voices                          # every shout there's no take of yet
-    python tools/voices/speak.py build/voices --voices rebels_1,rebels_2 --part 0/2
+    python tools/voices/speak.py build/voices                          # every line read here there's no take of yet
+    python tools/voices/speak.py build/voices --part 0/2
     python tools/voices/speak.py build/voices --often                  # only the lines heard all the time
 
 Chatterbox (MIT, https://github.com/resemble-ai/chatterbox) reads each line the
 way the reference recording of the voice does (tools/voices/refs/: computer-made
-too, nobody real): breathless, under fire, with the Rebels' accents. A listener
+too, nobody real): breathless, under fire. A listener
 (Whisper) writes down what it hears, and a take with wrong words is read again.
 Takes go to build/voices/spoken/<voice>/, where cut.py finds them.
 Needs chatterbox-tts, faster-whisper, librosa and soundfile.
@@ -29,19 +29,22 @@ from chatterbox.tts import ChatterboxTTS
 from faster_whisper import WhisperModel
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from lines import ALL_VOICES, ARMIES, HINT, OFTEN, leaves, parts_of, plain  # noqa: E402
+from lines import ALL_VOICES, HINT, OFTEN, leaves, parts_of, plain  # noqa: E402
 
 REFS = Path(__file__).resolve().parent / "refs"
 TRIES = 4
 SHORT = 28  # letters: shouts up to this long are read RUN at a time
 RUN = 4
 SAME = 0.8  # how alike (0-1) the words heard and the words written must be
-## Whose way of shouting a voice borrows, where its own reference is only its sound.
-MANNER = {"coalition_3": "coalition_2", "rebels_2": "coalition_2"}
+## The voices whose shouts are read here. (The others' came out worse than the actors' they'd replace.)
+## (Only his shouts: talk read after a reference that shouts is shrill, and a cry of pain one long shriek.)
+READ_HERE = ["rebels_3"]
+## The voices on the radio read here: all they say but the numbers and squares, which there are good takes of.
+RADIO_HERE = ["overlord", "watchman", "mercer", "lancer", "cell_leader"]
+LONG = 180  # letters: the model loses its way in more than this at once, so a briefing is read a few sentences at a time
+PAUSE = 0.3  # s between those
 ## how a line's said -> [how much feeling, how closely it keeps to the reference's pace]
-FEELING = {"[shouting]": [0.8, 0.3], "[in pain, shouting]": [1.1, 0.3], "[screaming in pain]": [1.3, 0.3],
-           "[terrified, pleading]": [1.1, 0.3], "[laughing]": [0.9, 0.3]}
-CALM = [0.35, 0.5]
+FEELING = {"[shouting]": [0.8, 0.3], "radio": [1.1, 0.3], "briefing": [0.8, 0.35]}
 
 
 class Reader:
@@ -51,16 +54,11 @@ class Reader:
         self.voice = ""
 
     def be(self, voice):
-        """Takes on a voice: its sound, and the manner of its reference or another's."""
+        """Takes on a voice: the sound and the manner of its reference."""
         if voice == self.voice:
             return
         self.voice = voice
         self.model.prepare_conditionals(str(REFS / (voice + ".flac")))
-        if voice in MANNER:
-            own = self.model.conds
-            self.model.prepare_conditionals(str(REFS / (MANNER[voice] + ".flac")))
-            self.model.conds.gen = own.gen
-            self.model.conds.t3.speaker_emb = own.t3.speaker_emb
 
     def heard(self, wave):
         wave = librosa.resample(np.pad(wave, 6000), orig_sr=self.model.sr, target_sr=16000)
@@ -68,12 +66,20 @@ class Reader:
         return " ".join(p.text for p in parts)
 
     def read(self, voice, words, how):
-        """The best of a few takes, and how well its words fit (0-1)."""
+        """The best of a few takes of a line, and how well its words fit (0-1)."""
         self.be(voice)
-        feeling, pace = FEELING.get(how, CALM)
+        waves, fits = [], []
+        for part in parts_read(re.sub("[<>]", "", words)):
+            wave, fit = self.read_part(part, how)
+            waves += [librosa.effects.trim(wave, top_db=40)[0], np.zeros(int(PAUSE * self.model.sr), dtype=np.float32)]
+            fits.append(fit)
+        return np.concatenate(waves[:-1]), min(fits)
+
+    def read_part(self, words, how):
+        feeling, pace = FEELING[how]
         best, fit = None, -1.0
         good = 0.9 if "|" in words else SAME  # (one word wrong in a run of them shows less)
-        words = re.sub("[<>]", "", words).replace("|", " ")
+        words = words.replace("|", " ")
         for i in range(TRIES):
             torch.manual_seed(zlib.crc32(words.encode()) + i)
             wave = self.model.generate(words, exaggeration=feeling, cfg_weight=pace)[0].numpy()
@@ -88,6 +94,16 @@ class Reader:
         return best, fit
 
 
+def parts_read(words):
+    """A long text a few sentences at a time."""
+    out = [""]
+    for sentence in re.split(r"(?<=[.!?])\s+", words):
+        if out[-1] and len(out[-1]) + len(sentence) > LONG:
+            out.append("")
+        out[-1] = (out[-1] + " " + sentence).strip()
+    return out
+
+
 def wanted(src, voices, often):
     """[voice, line, words, how], the ones heard most first (and the parts of a sentence that go with them)."""
     script = json.loads((src / "script.json").read_text(encoding="utf-8"))
@@ -99,8 +115,11 @@ def wanted(src, voices, often):
         for key, (words, how) in takes.items():
             if voice not in voices or "|" in words and key[:5] != "#set:":  # (a square's parts are read together)
                 continue
-            # (the Coalition's talk is fine as it was read, but for the man whose first voice was a film trailer's)
-            if how not in FEELING and voice.startswith(ARMIES[0]) and voice != "coalition_4":
+            if voice in RADIO_HERE:
+                if key[0] == "#":
+                    continue
+                how = "briefing" if key[0] == "=" else "radio"
+            elif how != "[shouting]":
                 continue
             rank = 0 if key in usual or key[0] == "#" or "@" in key else 1 if key in common else 2
             if rank < 2 or not often:
@@ -126,7 +145,7 @@ def together(lines, done):
         rank, voice, key, words, how = line
         if all((voice, k) in done for k in parts_of(key)):
             continue
-        if how not in FEELING or len(words) > SHORT or re.search("[,|<]", key + words):
+        if how != "[shouting]" or len(words) > SHORT or re.search("[,|<]", key + words):
             out.append(line)
         else:
             runs.setdefault((-1 if key[0] == "#" else rank, voice, how), []).append((key, words))
@@ -140,7 +159,7 @@ def together(lines, done):
 def main():
     ask = argparse.ArgumentParser()
     ask.add_argument("src", type=Path)
-    ask.add_argument("--voices", default=",".join("%s_%d" % (a, i) for a in ARMIES for i in range(1, 5)))
+    ask.add_argument("--voices", default=",".join(READ_HERE + RADIO_HERE))
     ask.add_argument("--often", action="store_true")
     ask.add_argument("--part", default="0/1", help="which share of the lines, to run several side by side")
     ask.add_argument("--device", default="cpu")

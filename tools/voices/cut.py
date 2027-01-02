@@ -483,7 +483,11 @@ def write(banks, script, done):
     {voice: {line: [[start, length] or the kind of part that goes there, ...]}}"""
     OUT.mkdir(parents=True, exist_ok=True)
     index = {}
+    before = json.loads((OUT / "voices.json").read_text(encoding="utf-8"))["voices"] if (OUT / "voices.json").exists() else {}
     for voice, lines in sorted(banks.items()):
+        if all((voice, key) in done for key in lines) and len(lines) == len(before[voice]):
+            index[voice] = before[voice]  # (nothing new: its file isn't packed again, which would wear the sound)
+            continue
         sound, t = [], 0
         index[voice] = {}
         for key, clips in sorted(lines.items()):
