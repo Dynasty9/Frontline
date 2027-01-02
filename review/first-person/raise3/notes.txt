@@ -1,0 +1,23 @@
+Parachute landing, third pass, commit 1170f09e9, Cinematic, 1600x900. raise.webm is 22.3 s from second 2 of raise3. walk-off.webm is 3.3 s from second 15 of raisego, where he walks as soon as he is let. letting-go-every-frame starts at 15.80 s.
+GPU ms a frame: standing at the line-up 24.48 (main d1e7856b5: 24.50), lying prone in the tall grass 22.12 (main: 21.84).
+
+[raise3]
+python3 tools/launch.py film --timeout 1800 --engine=--write-movie --engine=build/fp/raise3.avi --engine=--fixed-fps --engine=60 -- --scenario=lineup --seed=3 --play --drop=0,20 --nohud --pilot-view=Eyes "--pilot-track=at:0/at:9,strafe:0/at:10,strafe:1/at:12,strafe:0/at:18,strafe:0,aim:0,pitch:0/at:19.5,strafe:0,aim:-1.95,pitch:-0.25/at:60,strafe:0,aim:-1.95,pitch:-0.25" --quit-after=24.4
+
+[raisego]
+python3 tools/launch.py film --timeout 1800 --engine=--write-movie --engine=build/fp/raisego.avi --engine=--fixed-fps --engine=60 -- --scenario=lineup --seed=3 --play --drop=0,20 --nohud --pilot-view=Eyes "--pilot-track=at:0/at:9,strafe:0/at:10,strafe:1/at:12,strafe:0/at:15.9,strafe:0,throttle:0/at:15.91,strafe:0,throttle:1/at:60,strafe:0,throttle:1" --quit-after=18.4
+
+[gpulineup]
+python3 tools/launch.py film --timeout 900 -- --scenario=lineup --seed=3 --play --drop=0\,20 --pilot-view=Eyes --nohud --pilot-track=at:0\,aim:0/at:60\,aim:0 --gpu-bench=r2-stride3/gpulineup.json --gpu-bench-at=20 --gpu-bench-only=ssao
+
+[gpuprone]
+python3 tools/launch.py film --timeout 900 -- --scenario=lineup --seed=3 --play --drop=0\,20 --pilot-view=Eyes --nohud --pilot-track=at:0\,throttle:0\,lift:0\,aim:0/at:18.5\,throttle:0\,lift:0\,aim:0.7/at:18.51\,throttle:0\,lift:-1\,aim:0.7/at:60\,throttle:0\,lift:-1\,aim:0.7 --gpu-bench=r2-stride3/gpuprone.json --gpu-bench-at=22 --gpu-bench-only=ssao
+
+sha256
+d4bce484e6f4e748d047ff0eae5d05bd4997f6f343f8eca2e4a5315796ae7eb4  letting-go-every-frame.jpg
+f3a40559f49fa8fc350a0507512e11b13e8da3034c22ddcebb9234fdb9305f59  parachute-on-ground.jpg
+04da298696bb8387669e394d6c6a069d403bab7f462745557d6315bff29518d4  raise.jpg
+bafe65a438fafa3b40319c10487c2ef53040fd50251bb10ffead660773aa49b8  raise.webm
+c599df33f4728b4e2dcc4d9822acc2a556dc5d5ee18e7aa7bac4685a874c5aeb  touchdown-sheet.jpg
+b004e47e65c23b22f90ee1ae790a5f1b05e175effabe337480ad99679c5bd5b5  walk-off-sheet.jpg
+bafc0cb679d03db27100d1c2f7da3a3c71f2aaa606f9db2a3ac7581a6ad274a0  walk-off.webm
