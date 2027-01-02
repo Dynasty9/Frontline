@@ -1,0 +1,14 @@
+Grenade throws, commit 1c9132d1c, Cinematic, 1600x900. m67.webm is 2.5 s and f1.webm 4 s, each from second 17.7 of its take. The every-frame sheets start at 18.55 s, m67-release-close at 18.783 s.
+
+[tap4]
+python3 tools/launch.py film --timeout 1800 --engine=--write-movie --engine=build/fp/tap4.avi --engine=--fixed-fps --engine=60 -- --scenario=hidden --static --mood=golden --play --team=0 --seed=3 --drop-after=0.2 --drop=24,-79 "--set=edge_pan:false" --pilot-view=Eyes "--pilot-track=at:1,aim:3.14,pitch:0.1/at:18,aim:3.14,pitch:0.1,smoke:1/at:18.1,aim:3.14,pitch:0.1/at:45,aim:3.14,pitch:0.1" --quit-after=25.5
+
+[f14]
+python3 tools/launch.py film --timeout 1800 --engine=--write-movie --engine=build/fp/f14.avi --engine=--fixed-fps --engine=60 -- --scenario=hidden --static --mood=golden --play --team=1 --seed=3 --drop-after=0.2 --drop=-14,-45 "--set=edge_pan:false" --pilot-view=Eyes "--pilot-track=at:1,aim:3.14,pitch:0.1/at:18,aim:3.14,pitch:0.1,smoke:1/at:18.1,aim:3.14,pitch:0.1/at:45,aim:3.14,pitch:0.1" --quit-after=25.5
+
+sha256
+ce7babde0c9724c7c6a7ab018bbaf278e294d7268ded2ce5b6c2af08ab944265  f1-every-frame.jpg
+80900a974d7659057136528b61394c9f6caffc13d1c493661ebea2ded94107f9  f1.webm
+f2a530836422b5f82511d6494c5864c22f769a5f54645ee863a326585045c118  m67-every-frame.jpg
+9bbd2b27b460002253726bf634f3a7869ec382659f0922e0e91a4a76c3769db3  m67-release-close.jpg
+deeea49b759b22227aa42246f39f8f02ef36748d0d1a59620ca30d5491bd8189  m67.webm
