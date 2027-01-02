@@ -893,7 +893,8 @@ func _build_small(kind: String) -> GeometryInstance3D:
 			pm.damping_min = 2.0
 			pm.damping_max = 3.0
 			pm.scale_curve = _curve([Vector2(0, 0.4), Vector2(1, 1.0)])
-			pm.color_ramp = _ramp([0.0, 0.1, 1.0], [Color(0.5, 0.45, 0.37, 0.0), Color(0.5, 0.45, 0.37, 0.7), Color(0.55, 0.5, 0.43, 0.0)])
+			# (knocked out of what was hit, so there at once: fading in, it came a tenth of a second late)
+			pm.color_ramp = _ramp([0.0, 0.03, 1.0], [Color(0.5, 0.45, 0.37, 0.4), Color(0.5, 0.45, 0.37, 0.7), Color(0.55, 0.5, 0.43, 0.0)])
 			pm.scale_min *= DUST_GROW
 			pm.scale_max *= DUST_GROW
 			p = _sys(5, 1.4, pm, dust_smoke_mat)
