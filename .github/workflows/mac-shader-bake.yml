@@ -1,8 +1,9 @@
 # A trial, run by hand or by a pull request that changes this file: the Mac app
 # exported on a Mac, with its shaders compiled (Godot's shader baker). The
 # release exports it on Linux, where Metal's compiler doesn't run, so a Mac
-# player's first start after an update compiles every shader itself. Makes the
-# app both ways to compare. Publishes nothing.
+# player's first start after an update compiles every shader itself. Compiled,
+# they are packed together (tools/shader_archive.py) into an app exported as the
+# release's is. Publishes nothing.
 name: Mac shader bake trial
 
 on:
@@ -12,6 +13,8 @@ on:
       - .github/workflows/mac-shader-bake.yml
       - tools/shader_book.py
       - scripts/test/shader_book.gd
+      - tools/shader_archive.py
+      - scripts/autoload/compiled_shaders.gd
 
 concurrency:
   group: mac-shader-bake-${{ github.ref }}
@@ -81,12 +84,6 @@ jobs:
           "$GODOT" --headless --path . --import > import.log 2>&1 || { tail -50 import.log; exit 1; }
           if grep -E "SCRIPT ERROR|Parse Error" import.log; then exit 1; fi
 
-      - name: Export as the release does
-        run: |
-          mkdir -p build/plain build/baked
-          time "$GODOT" --headless --path . --export-release "macOS" build/plain/Frontline-macos-plain.zip > plain.log 2>&1 || { tail -50 plain.log; exit 1; }
-          ls -la build/plain
-
       # (the baker sees only materials saved as files, and the game makes most
       # of its shaders in code: tools/shader_book.py)
       - name: Collect the battles' shaders for the baker
@@ -115,23 +112,39 @@ jobs:
           git diff export_presets.cfg
           rm -rf .godot/exported
           # how far it is, once a minute: a run cut short says where it was
+          mkdir -p build
           touch baked.log
           (while sleep 60; do date -u +%H:%M:%S; tail -1 baked.log | cut -c1-120; done) & progress=$!
           trap 'kill $progress' EXIT
-          time "$GODOT" --path . --rendering-driver metal --audio-driver Dummy --export-release "macOS" build/baked/Frontline-macos-baked.zip > baked.log 2>&1 || { tail -80 baked.log; exit 1; }
-          ls -la build/baked
+          time "$GODOT" --path . --rendering-driver metal --audio-driver Dummy --export-pack "macOS" build/baked.pck > baked.log 2>&1 || { tail -80 baked.log; exit 1; }
+          ls -la build
           grep -iE "metal|shader|error|warn" baked.log | cut -c1-200 | sort | uniq -c | sort -rn | head -60
           grep -qi "baking shaders" baked.log
           if grep -E "SHADER ERROR|Shader compilation failed" baked.log; then exit 1; fi
           if grep -i "limited to SPIR-V" baked.log; then exit 1; fi
+
+      # (the app itself is exported as a release is, on macOS 13 too, where it
+      # leaves the archive alone and compiles its own)
+      - name: Export the app with them packed together
+        run: |
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install -q zstandard==0.26.0
+          time "$RUNNER_TEMP/venv/bin/python" tools/shader_archive.py build/baked.pck assets/compiled_shaders/metal.shaders
+          "$RUNNER_TEMP/venv/bin/python" tools/shader_archive.py --check "$GODOT" build/baked.pck assets/compiled_shaders/metal.shaders
+          git checkout export_presets.cfg
+          sed -i '' 's/^application\/bundle_identifier="io.github.dynasty9.frontline"$/application\/bundle_identifier="io.github.dynasty9.frontline.trial"/' export_presets.cfg
+          grep -qx 'application/bundle_identifier="io.github.dynasty9.frontline.trial"' export_presets.cfg
+          rm -rf .godot/exported
+          time "$GODOT" --headless --path . --export-release "macOS" build/Frontline-macos-trial.zip > app.log 2>&1 || { tail -50 app.log; exit 1; }
+          ls -la build
 
       - uses: actions/upload-artifact@v7
         if: ${{ always() }}
         with:
           name: mac-shader-bake
           path: |
-            build/plain/*.zip
-            build/baked/*.zip
+            build/*.zip
+            assets/compiled_shaders/metal.shaders
             *.log
           retention-days: 7
           compression-level: 0

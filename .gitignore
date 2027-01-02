@@ -25,3 +25,5 @@ tools/arena/entries/local/
 
 # the shaders battles use, collected for an export (tools/shader_book.py)
 assets/shader_book/
+# ...and, compiled for the Mac, packed together (tools/shader_archive.py)
+assets/compiled_shaders/
