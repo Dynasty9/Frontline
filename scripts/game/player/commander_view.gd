@@ -32,7 +32,6 @@ const EYE := CommanderBody.EYE
 const CLIMB_IN := 34.0
 const CLIMB_HOLD := 0.07  # past his rifle's next round, before it starts to settle back (s)
 const FOV_KICK := 0.9  # and each round nudges the view in by this much (degrees)
-const SHELL_SHOCK := preload("res://scripts/shaders/shell_shock.gdshader")
 
 var pilot: Pilot
 var world: World
@@ -92,10 +91,7 @@ var _was_throw := false
 var _jab_t := 0.0  # into a stroke with the rifle's butt (s), as it's drawn
 var _dry := false  # the trigger held on an empty magazine
 var _punch := Vector3.ZERO  # the camera knocked off his line (pitch, yaw, roll, rad), by a shot or a hit, springing back
-var shock := 0.0  # how stunned he is by a shell close by (1 just hit, back to 0 over a few seconds)
-var _shock_layer: CanvasLayer
-var _shock_mat: ShaderMaterial
-var _shock_clock := 0.0
+var under: UnderFire  # what being shot at, hit and shelled does to him
 
 
 func _ready() -> void:
@@ -142,6 +138,8 @@ func enter(soldier: Soldier) -> void:
 	hud = CommanderHud.new()
 	hud.cv = self
 	add_child(hud)
+	under = UnderFire.new()
+	add_child(under)
 	set_process(true)
 	set_process_unhandled_input(true)
 	_place(0.0)
@@ -155,10 +153,9 @@ func leave() -> void:
 	if hud:
 		hud.queue_free()
 		hud = null
-	if _shock_layer:
-		_shock_layer.queue_free()
-		_shock_layer = null
-	shock = 0.0
+	if under:
+		under.queue_free()
+		under = null
 	if _spot:
 		_spot.queue_free()
 		_spot = null
@@ -200,9 +197,10 @@ func _process(dt: float) -> void:
 	_follow(dt)
 	_read()
 	_feel(dt)
+	under.tick(dt, clampf(float(kit().hp), 0.0, 1.0))
 	_place(dt)
 	_point()
-	_tick_shock(dt)
+	under.show_it(view_name() == EYES)
 
 
 static func _axis(plus: String, minus: String) -> float:
@@ -687,9 +685,11 @@ func _climb(dt: float, w: Dictionary) -> void:
 
 
 ## He's been hit, from `from` (a direction on the ground, toward whoever
-## hurt him): his head is knocked away from it (the HUD calls this as it sees
-## his health drop).
-func flinch(from: Vector3) -> void:
+## hurt him), and lost `share` of his health: his head is knocked away from it
+## (the HUD calls this as it sees his health drop).
+func flinch(from: Vector3, share := 0.0) -> void:
+	if under != null:
+		under.hit(share)
 	if view_name() != EYES:
 		return
 	var aim := Defs.flat(aim_dir()).normalized()
@@ -699,9 +699,10 @@ func flinch(from: Vector3) -> void:
 
 ## A shell bursting close to him: the blast knocks his head back and to one
 ## side, and for a few seconds after he's stunned: his sight blurred and
-## drained of colour (SHELL_SHOCK), the battle heard as if through cotton and
-## a high ringing in his ears (Sfx.shell_shock), all fading as he comes to.
-## The closer and heavier, the worse; a grenade a few metres off is enough.
+## drained of colour and earth on the glass (UnderFire), the battle heard as if
+## through cotton and a high ringing in his ears (Sfx.shell_shock), all fading
+## as he comes to. The closer and heavier, the worse; a grenade a few metres
+## off is enough. Further off he only feels the ground jump.
 func blast_near(p: Vector3, size: float) -> void:
 	if not is_instance_valid(s) or s.life != Soldier.Life.ALIVE:
 		return
@@ -709,6 +710,7 @@ func blast_near(p: Vector3, size: float) -> void:
 	var d := eye.distance_to(p)
 	var reach := 4.0 + 7.0 * size
 	if d >= reach:
+		under.shaken(d, size)
 		return
 	var k := pow(1.0 - d / reach, 1.4) * clampf(size, 0.4, 1.5)
 	if Settings.get_v("shake"):
@@ -717,8 +719,44 @@ func blast_near(p: Vector3, size: float) -> void:
 		_punch += Vector3(0.07 * k, side * 0.04 * k, side * 0.04 * k)
 		# (a barrage's bursts mustn't add up into a spin: he's knocked, not rolled over)
 		_punch = Vector3(clampf(_punch.x, -0.12, 0.12), clampf(_punch.y, -0.08, 0.08), clampf(_punch.z, -0.06, 0.06))
-	shock = minf(1.0, maxf(shock, k))
+	under.stunned(k, glass_at(p), UnderFire.EARTH[world.fx.gunfx.ground_kind(p)])
 	Sfx.shell_shock(k)
+
+
+## A round fired from `from` passes him, `past` the nearest it comes to his
+## eyes and `onward` the way it's going: he hears it, and if it's the
+## enemy's he ducks.
+func round_past(past: Vector3, onward: Vector3, hostile: bool, snd: String) -> void:
+	var eye := world.cam.cam.global_position
+	var miss := eye.distance_to(past)
+	if miss >= UnderFire.PASS_R:
+		return
+	Sfx.pass_by(past, miss, onward, Fx.SNAPS.has(snd))
+	if hostile and s.life == Soldier.Life.ALIVE:
+		under.passed(miss, (past - eye).dot(Defs.flat(aim_dir()).cross(Vector3.UP).normalized()), float(Fx.CAL.get(snd, 1.0)))
+
+
+## A round goes into `p` (`impact` a Fx.HIT_*) in `late` seconds: close by him,
+## what it throws up spatters the glass.
+func round_struck(impact: int, p: Vector3, snd: String, late: float) -> void:
+	var d := world.cam.cam.global_position.distance_to(p)
+	if d >= UnderFire.STRIKE_R or not (impact in [Fx.HIT_DIRT, Fx.HIT_SAND, Fx.HIT_STONE]):
+		return
+	var kind := world.fx.gunfx.ground_kind(p) if impact == Fx.HIT_DIRT else (GunFx.DRY if impact == Fx.HIT_SAND else GunFx.STONE)
+	under.struck(d, glass_at(p), UnderFire.EARTH[kind], float(Fx.CAL.get(snd, 1.0)), late)
+	Sfx.play("patter_%d" % (randi() % 2), p, lerpf(-4.0, -16.0, d / UnderFire.STRIKE_R), 1.0, &"Effects", false, late + 0.16)
+
+
+## Whereabouts in his sight `p` is (0 to 1 across and down; held near the edge
+## for what's just outside it), or `Vector2.INF` behind him.
+func glass_at(p: Vector3) -> Vector2:
+	var cam := world.cam.cam
+	var to := cam.global_transform.basis.inverse() * (p - cam.global_position)
+	if to.z > -0.15 * to.length():
+		return Vector2.INF
+	var up := tan(deg_to_rad(cam.fov) * 0.5)
+	var at := Vector2(to.x / (-to.z * up * 1.78), to.y / (to.z * up)) * 0.5 + Vector2(0.5, 0.5)
+	return at.clamp(Vector2(-0.05, 0.0), Vector2(1.05, 1.1))
 
 
 ## The laser's dot, on the first thing the rifle points at: the way it points
@@ -769,32 +807,6 @@ func _point() -> void:
 	_spot.global_position = from + dir * maxf(near - 0.03 - near * 0.002, 0.2)
 
 
-func _tick_shock(dt: float) -> void:
-	if shock <= 0.0 and _shock_layer == null:
-		return
-	shock = maxf(0.0, shock - dt / 4.0)
-	_shock_clock += dt
-	if _shock_layer == null:
-		_shock_layer = CanvasLayer.new()
-		_shock_layer.layer = -1  # (over the battle, under his HUD)
-		var rect := ColorRect.new()
-		rect.set_anchors_preset(Control.PRESET_FULL_RECT)
-		rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		_shock_mat = ShaderMaterial.new()
-		_shock_mat.shader = SHELL_SHOCK
-		rect.material = _shock_mat
-		_shock_layer.add_child(rect)
-		add_child(_shock_layer)
-	# (eased: the worst of it passes quickly, the last of it lingers)
-	var amount := shock * shock * (3.0 - 2.0 * shock) if Settings.get_v("shake") else 0.0
-	_shock_layer.visible = amount > 0.005 and view_name() == EYES
-	_shock_mat.set_shader_parameter("amount", amount)
-	_shock_mat.set_shader_parameter("clock", _shock_clock)
-	if shock <= 0.0:
-		_shock_layer.queue_free()
-		_shock_layer = null
-
-
 func _place(_dt: float) -> void:
 	var cam := world.cam.cam
 	var at := drawn()
@@ -832,6 +844,8 @@ func _place(_dt: float) -> void:
 	if inside:
 		basis = basis * Basis(Vector3.BACK, sin(step) * 0.006 * stride * (1.0 - ads)) * Basis.from_euler(_punch + Vector3(-_knees * 0.45, 0.0, 0.0))
 	cam.global_transform = Transform3D(basis, eye)
+	if inside and under != null:
+		cam.basis = cam.basis * Basis.from_euler(under.jolt(ads))
 	Sfx.ear = Vector3.INF  # (by his own ears, not from the ground the commander last looked at)
 	cam.fov = fov
 	cam.near = CommanderHands.NEAR if inside else 0.1

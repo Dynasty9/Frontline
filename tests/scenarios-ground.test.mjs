@@ -98,6 +98,18 @@ scenarioTests([
     },
   },
   {
+    scenario: "underfire",
+    seed: 3,
+    secs: 50,
+    does: "two machine guns and a pair of shells work on one man, for what he sees and hears of it",
+    check: async (f) => {
+      f.atLeast("underfire_by", 28, "rounds went past him");
+      f.atLeast("underfire_ground", 9, "a burst went in at his feet");
+      f.atLeast("underfire_hit", 2, "and two rounds were meant for him");
+      f.atLeast("underfire_shell", 2, "then the shells");
+    },
+  },
+  {
     scenario: "strikes",
     seed: 1,
     secs: 14,

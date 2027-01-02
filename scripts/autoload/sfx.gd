@@ -227,6 +227,20 @@ func _recipes() -> Array:
 		["snap_0", SynthBattle.snap],
 		["snap_1", SynthBattle.snap],
 		["snap_2", SynthBattle.snap],
+		# rounds going past a player on foot, and what his own body does (UnderFire)
+		["crack_0", SynthBattle.crack],
+		["crack_1", SynthBattle.crack],
+		["crack_2", SynthBattle.crack],
+		["whiz_0", SynthBattle.whiz],
+		["whiz_1", SynthBattle.whiz],
+		["whiz_2", SynthBattle.whiz],
+		["patter_0", SynthBattle.patter],
+		["patter_1", SynthBattle.patter],
+		["hit_body", SynthBattle.hit_body],
+		["heart", SynthBattle.heart],
+		["breath_0", SynthBattle.breath],
+		["breath_1", SynthBattle.breath],
+		["breath_2", SynthBattle.breath],
 		["far_mg_0", SynthBattle.far_mg],
 		["far_mg_1", SynthBattle.far_mg],
 		["far_mg_2", SynthBattle.far_mg],
@@ -377,7 +391,11 @@ func travel_time(pos: Vector3) -> float:
 	var e := ear_at()
 	if e == Vector3.INF:
 		return 0.0
-	var d := e.distance_to(pos)
+	return travel_time_of(e.distance_to(pos))
+
+
+## And from `d` metres off.
+func travel_time_of(d: float) -> float:
 	return 0.0 if d < TRAVEL_FROM else minf(d / SOUND_SPEED, MAX_TRAVEL)
 
 
@@ -543,6 +561,35 @@ func snap(at: Vector3, miss: float) -> void:
 		return
 	_snap_ms = now
 	_play_now(sound, at, lerpf(2.0, -10.0, clampf(miss / 6.0, 0.0, 1.0)), 1.0, &"Effects")
+
+
+## A round going past the player on foot, `miss` metres from his ear at its
+## nearest (`past`) and going `onward`. A fast one cracks, and right by his head
+## the crack is a slap; then the air it tore is heard going away on its far
+## side, so he can tell which way it went. A `fast` one is over the speed of
+## sound: the rest only hiss by. Each round is heard for itself, down to a
+## machine gun's rate.
+const PASS_GAP := 45  # (ms)
+func pass_by(past: Vector3, miss: float, onward: Vector3, fast: bool) -> void:
+	if not enabled:
+		return
+	var now := Time.get_ticks_msec()
+	if now - _snap_ms < PASS_GAP:
+		return
+	_snap_ms = now
+	if _debug:
+		print("SOUND pass miss=%.1f fast=%s" % [miss, fast])
+	var near := 1.0 - clampf(miss / 6.0, 0.0, 1.0)
+	if fast:
+		var close := miss < 2.0
+		var sharp := stream(("crack_%d" if close else "snap_%d") % (randi() % 3))
+		if sharp:
+			_play_now(sharp, past, lerpf(-10.0, 3.0, near), 1.0, &"Effects")
+	if miss < 4.0:
+		var air := "whiz_%d" % (randi() % 3)
+		if stream(air):
+			_due.append([now + (25 if fast else 0), false, air, past + onward * 4.0, lerpf(-16.0, -3.0 if fast else 0.0, near), 1.0, &"Effects"])
+			set_process(true)
 
 
 func _play_now(sound: AudioStream, pos: Vector3, vol_db: float, pitch: float, bus: StringName) -> void:

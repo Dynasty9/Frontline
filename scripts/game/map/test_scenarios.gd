@@ -147,6 +147,8 @@ func lay_out(sname: String) -> void:
 			_strikes()
 		"shelling":
 			_shelling()
+		"underfire":
+			_underfire()
 		"smoke":
 			_smoke()
 		"breach":
@@ -1470,6 +1472,85 @@ func _shelling() -> void:
 			for at: Vector3 in [Vector3(22, 0, 2), Vector3(25, 0, 9), Vector3(19, 0, 13)]:
 				at.y = world.ground_y(at)
 				world.combat.explode(at, {"dmg": 60.0, "radius": 6.0, "size": 2.2, "vfx": "fuel", "team": -1}))
+
+
+## what it is to be shot at, for the player's own man on foot (UnderFire;
+## --play --drop=0,0 --pilot-view=Eyes, his hands held off the triggers).
+## Once he's down two machine guns across the field work on him, each round
+## laid where it's wanted: a few wide of him, a burst round his ears, one into
+## the ground at his feet, one that hits him and one that hits him badly;
+## then a shell well off and one close. With no player a rifleman stands in.
+func _underfire() -> void:
+	var guns: Array[Soldier] = []
+	for x: float in [-16.0, 13.0]:
+		gen._spawn("sandbags", Vector3(x, 0, -60), 0.0, 1, {"size": Vector3(4, 1, 0.9)})
+		guns.append(world.spawn("soldier", {"utype": "pk_gunner", "team": 1, "owner": b, "pos": Vector3(x, 0, -61.5), "yaw": PI,
+			"name": "G%d" % guns.size(), "dpose": [Soldier.Post.CROUCH, Soldier.Act.IDLE, 0, 0.0]}))
+	gen._spawn("low_wall", Vector3(-7, 0, -5), 0.0, -1, {"size": Vector3(4, 1, 0.5)})
+	var stand_in: Soldier = world.spawn("soldier", {"utype": "rifleman", "team": 0, "owner": a, "pos": Vector3(9, 0, 4), "yaw": 0.0,
+		"name": "S", "dpose": [Soldier.Post.STAND, Soldier.Act.IDLE, 0, 0.0]})
+	# [when, what, and for a round: how far to his right, and how high, it goes
+	# by; for one into the ground, how far to his right and in front of him]
+	var acts := []
+	for r: Array in [[2.0, -3.2], [2.7, 2.1], [3.3, -1.2], [3.8, 0.7]]:
+		acts.append([r[0], "by", r[1], 0.15])
+	for i in 14:
+		acts.append([5.5 + i * 0.085, "by", 1.6 * sin(i * 1.9) + 0.4, 0.35 * cos(i * 2.3)])
+	for i in 9:
+		acts.append([8.0 + i * 0.1, "ground", -2.2 + i * 0.5, 3.4 - 0.15 * i])
+	acts.append([10.4, "hit", 0.28, 0.0])
+	for i in 10:
+		acts.append([11.0 + i * 0.09, "by", 1.3 * cos(i * 2.1), 0.3])
+	acts.append([13.2, "hit", 0.42, 0.0])
+	acts.append([17.5, "shell", 9.0, 33.0])
+	acts.append([20.0, "shell", 3.0, 7.5])
+	var at := [0, -1.0]  # which is next, and when he came down
+	var go := func(again: Callable) -> void:
+		if not is_instance_valid(world) or world.winner >= 0 or int(at[0]) >= acts.size():
+			return
+		world.timer(0.03, true, true).timeout.connect(again.bind(again))
+		var him: Soldier = null
+		for s: Soldier in world.soldiers:
+			if s.ctl_peer != 0 and s.life == Soldier.Life.ALIVE and not CommanderBody.in_air(s):
+				him = s
+		if him == null and world.time > 25.0:
+			him = stand_in
+		if him == null:
+			return
+		if float(at[1]) < 0.0:
+			at[1] = world.time
+		while int(at[0]) < acts.size() and world.time - float(at[1]) >= float(acts[at[0]][0]):
+			_under_fire(him, guns[int(at[0]) % 2], acts[at[0]])
+			at[0] = int(at[0]) + 1
+	world.timer(1.0, true, true).timeout.connect(go.bind(go))
+
+
+## One of `_underfire`'s rounds or shells at `him`, from `gun`.
+func _under_fire(him: Soldier, gun: Soldier, act: Array) -> void:
+	var w: Dictionary = Defs.WEAPONS["gpmg"]
+	var eye := CommanderBody.eye(him)
+	var muzzle := gun.position + Vector3(0, 1.1, 0.6)
+	var right := Defs.flat(eye - muzzle).normalized().cross(Vector3.UP) * -1.0
+	var x: float = act[2]
+	var y: float = act[3]
+	match String(act[1]):
+		"by":
+			var past := eye + right * x + Vector3.UP * y
+			world.combat.fire_bullet(gun, muzzle, past + (past - muzzle).normalized() * 30.0, null, w, 1.0, 1.0)
+			world.stat("underfire_by")
+		"ground":
+			var spot := him.position + right * x + Defs.flat(muzzle - eye).normalized() * y
+			spot.y = world.ground_y(spot)
+			world.combat.fire_bullet(gun, muzzle, spot + (spot - muzzle).normalized() * 0.5, null, w, 1.0, 1.0)
+			world.stat("underfire_ground")
+		"hit":
+			world.combat.fire_bullet(gun, muzzle, him.center_point(), him, w, 1.0, x * him.max_hp / float(w.dmg))
+			world.stat("underfire_hit")
+		"shell":
+			var burst := him.position + right * x + Defs.flat(muzzle - eye).normalized() * y
+			burst.y = world.ground_y(burst)
+			world.combat.explode(burst, {"dmg": 4.0, "radius": 5.0, "size": 1.3, "team": -1})
+			world.stat("underfire_shell")
 
 
 ## every kind of smoke and dust side by side, set off on cue, to look

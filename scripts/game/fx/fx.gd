@@ -357,9 +357,13 @@ func _shot(from: Vector3, to: Vector3, impact: int, sound: String, src: Variant)
 	if span.length() < 0.05:
 		return
 	var dir := span.normalized()
-	if SNAPS.has(snd):
-		_near_miss(from, span)
 	var own := src is Soldier and (src as Soldier).hide_model
+	var afoot: CommanderView = world.pilot.cview if world.pilot and world.pilot.cview and world.pilot.cview.s != null else null
+	if afoot != null:
+		if not own:
+			_past_him(afoot, from, span, snd, src is Entity and (src as Entity).is_hostile_to(afoot.s.team))
+	elif SNAPS.has(snd):
+		_near_miss(from, span)
 	if cd_from <= 230.0 and not own and not pellet:
 		gunfx.muzzle(from, dir, snd, cd_from, breech, brass)
 		if (snd == "hmg" or snd == "ac") and world.cam and Settings.get_v("shake"):
@@ -385,6 +389,8 @@ func _shot(from: Vector3, to: Vector3, impact: int, sound: String, src: Variant)
 	gunfx.impact(impact, to, -dir, float(CAL.get(snd, 1.0)), cd_to, t)
 	if cd_to < HIT_HEARD:
 		_hit_sound(impact, to, float(CAL.get(snd, 1.0)), cd_to, t)
+	if afoot != null and not own:
+		afoot.round_struck(impact, to, snd, t)
 	# now and then a round skips off: off steel or stone, or off the ground
 	# when it came in low (not a grenade, which bursts where it strikes)
 	var rk := 0.0 if snd == "gmg" else (0.14 if impact == HIT_METAL or impact == HIT_STONE else (0.04 if impact == HIT_DIRT and dir.y > -0.3 else 0.0))
@@ -765,6 +771,18 @@ func _near_miss(from: Vector3, span: Vector3) -> void:
 	var miss := past.distance_to(ear)
 	if miss < 6.0:
 		Sfx.snap(past, miss)
+
+
+## (view) The same for a player on foot, who hears each round for itself and the
+## slow ones hiss by too. (One fired right beside him is lost in its own bang.)
+const BESIDE := 9.0
+func _past_him(cv: CommanderView, from: Vector3, span: Vector3, snd: String, hostile: bool) -> void:
+	var eye := world.cam.cam.global_position
+	if from.distance_to(eye) < BESIDE:
+		return
+	var t := (eye - from).dot(span) / span.length_squared()
+	if t > 0.0 and t < 1.0:
+		cv.round_past(from + span * t, span.normalized(), hostile, snd)
 
 
 func _ricochet(p: Vector3, dir: Vector3) -> void:

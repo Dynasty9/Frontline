@@ -556,6 +556,8 @@ FL_DEBUG_PILOT_SIGHT=ring|reflex|station|telescope (env)  a car's Sight view sho
                                                       fuel_spill_fire, collapse_dust)
 --scenario=shelling                                   a minute's barrage (220 shells and a napalm drop) on a meadow, to see the
                                                       ground it leaves: earth turned over, holes running together, soot (shell_landed)
+--scenario=underfire --play --drop=0,0 --pilot-view=Eyes   what the player on foot sees and hears of being shot at, hit and
+                                                      shelled: every round laid past, in front of or into him
 --scenario=strikes                                    a tank hit again and again, shells bursting overhead, a hulk brewing up and a
                                                       house losing its walls, on cue, to look at (shot_impact, collapse_dust)
 --scenario=smoke                                      every kind of smoke and dust side by side, on cue, to look at: a grenade's, a

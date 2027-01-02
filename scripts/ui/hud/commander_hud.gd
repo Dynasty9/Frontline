@@ -89,7 +89,7 @@ func _news(dt: float) -> void:
 	if _hp_seen >= 0.0 and float(t.hp) < _hp_seen - 0.004:
 		_hurt_t = 1.4
 		_hurt_from = -Vector3(float(t.hurt_x), 0.0, float(t.hurt_z))
-		cv.flinch(_hurt_from)
+		cv.flinch(_hurt_from, _hp_seen - float(t.hp))
 	_hits_seen = float(t.hits)
 	_kills_seen = float(t.kills)
 	_heads_seen = float(t.heads)
@@ -462,11 +462,12 @@ func _draw_hit(ci: CanvasItem, size: Vector2) -> void:
 
 
 ## Hurt: an arc at the edge of the glass the way the round came, fading; and
-## the whole edge reddening as he weakens.
+## over his shoulder the whole edge reddening as he weakens (through his own
+## eyes his sight does that itself: UnderFire).
 func _draw_hurt(ci: CanvasItem, size: Vector2) -> void:
 	var hp := clampf(float(kit().hp), 0.0, 1.0)
 	var low := clampf((0.4 - hp) / 0.4, 0.0, 1.0) * 0.55 + clampf(_hurt_t - 0.9, 0.0, 0.5) * 0.5
-	if low > 0.01:
+	if low > 0.01 and cv.view_name() != CommanderView.EYES:
 		_vignette(ci, size, UiKit.fa(UiKit.BAD, low), 150.0 * k)
 	if _hurt_t <= 0.0 or _hurt_from.length_squared() < 0.0001:
 		return
