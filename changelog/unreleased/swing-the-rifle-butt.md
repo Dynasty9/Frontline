@@ -14,3 +14,4 @@ caption = "The rifle hauled back and swung round, the pistol hammered one-handed
 - **Keep moving.** It used to stop you dead for half a second. Now you strike at a walk or a run.
 - **It breaks off a reload.** Caught with an empty rifle and a man in your face, strike him and start the reload again after.
 - **Over the wall.** Your left hand comes off the rifle, slaps down on the stone and takes your weight as you go over.
+- **Too close to a burst.** A blast that throws you now puts you on your back: your head snaps over, the ground comes up hard, and you're up again with your rifle in a little over a second. You used to slide away standing, then stand dazed for up to five.
