@@ -37,9 +37,10 @@ const DRY_PISTOL := [
 	[0.28, Vector3(-0.05, 0.122, 0.045), Vector3(0.4, 0.15, -0.5), AWAY],
 	[0.49, Vector3(-0.05, 0.125, 0.045), Vector3(0.43, 0.14, -0.46), EASE],
 	[0.57, Vector3(-0.05, 0.11, 0.04), Vector3(0.38, 0.1, -0.36), EASE],
-	[0.68, Vector3(-0.05, 0.06, -0.02), Vector3(0.34, -0.08, 0.1), EASE],
-	[0.755, Vector3(-0.05, 0.062, 0.01), Vector3(0.4, -0.06, 0.06), BLOW],
-	[0.8, Vector3(-0.05, 0.045, -0.04), Vector3(0.18, -0.08, 0.1), AWAY],
+	# (its muzzle turned to his left, so that his hand comes over it straight from his elbow)
+	[0.68, Vector3(-0.015, 0.03, -0.14), Vector3(0.26, 0.32, -0.04), EASE],
+	[0.755, Vector3(-0.005, 0.034, -0.105), Vector3(0.3, 0.37, -0.08), BLOW],
+	[0.8, Vector3(-0.015, 0.03, -0.12), Vector3(0.14, 0.28, -0.02), AWAY],
 	[0.95, Vector3.ZERO, Vector3.ZERO, EASE],
 	[1.0, Vector3.ZERO, Vector3.ZERO, EASE],
 ]
@@ -149,12 +150,17 @@ func _magazine_when() -> Array:
 	return DRY_BOX if dry else KEPT_BOX
 
 
+## (its slide goes home another way: no catch to slap)
+func _slap(_reload: float, _eased := 1.0) -> void:
+	pass
+
+
 func _heard_when() -> Array:
 	return DRY_HEARD if dry else KEPT_HEARD
 
 
 func _both(reload: float, his: bool) -> void:
-	hand_along(DRY_OTHER if dry else KEPT_OTHER, reload, 1.0)
+	hand_along(DRY_OTHER if dry else KEPT_OTHER, reload, smoothstep(0.0, 1.0, much))
 	if his:
 		var way: Array = DRY_OTHER if dry else KEPT_OTHER
 		var i := step_of(way, reload)
@@ -186,11 +192,11 @@ func hand_along(way: Array, u: float, eased: float) -> void:
 
 
 ## He looks it over, `u` of the way through and `much` of him at it.
-func looked_over(u: float, much: float) -> void:
-	hand_along(LOOK_OTHER, u, much)
+func looked_over(u: float, at_it: float) -> void:
+	hand_along(LOOK_OTHER, u, at_it)
 	drawn_back = 0.0
 	if u > 0.58 and u < 0.84:
-		drawn_back = clampf((hands.support.transform.origin.z - _on[SLIDE].at.origin.z) / SLIDE_BACK, 0.0, PEEK) * much
+		drawn_back = clampf((hands.support.transform.origin.z - _on[SLIDE].at.origin.z) / SLIDE_BACK, 0.0, PEEK) * at_it
 
 
 ## His other hand comes to it as he brings it up, `away` of the way off still.

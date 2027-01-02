@@ -20,12 +20,27 @@ func _through(h: CommanderHands, w: Dictionary) -> Array[String]:
 	var frames := ceili(h.reload_time * 60.0)
 	var before := h.support.transform.origin
 	var fastest := 0.0
+	var bent := _bent(h)
+	var snapped_by := 0.0
 	for i in frames:
 		h.pose(1.0 / 60.0, 0.0, 0.0, float(i) / frames, 0.0, 0.0, Vector2.ZERO)
 		fastest = maxf(fastest, before.distance_to(h.support.transform.origin))
 		before = h.support.transform.origin
+		var now := _bent(h)
+		for n in now.size():
+			snapped_by = maxf(snapped_by, bent[n].angle_to(now[n]))
+		bent = now
+	check(snapped_by < 0.6, "nor do his arm and fingers (%.2f rad in a frame)" % snapped_by)
 	check(fastest < 0.14, "his hand never jumps (%.3f m in a frame)" % fastest)
 	return heard
+
+
+## How his other hand's forearm and fingers are turned.
+func _bent(h: CommanderHands) -> Array[Quaternion]:
+	var out: Array[Quaternion] = []
+	for bone in h.support.skeleton.get_bone_count():
+		out.append(h.support.skeleton.get_bone_pose_rotation(bone))
+	return out
 
 
 func test_each_blow_is_heard_once_and_in_order() -> void:
@@ -106,6 +121,37 @@ func test_quicker_with_rounds_left() -> void:
 
 ## A look at his weapon ends by itself, or the moment he's asked for anything
 ## else, and leaves everything where it was.
+## He leaves off wherever he's got to (a grenade, his pistol, a blow): the lot is
+## eased down, never there one frame and back at the hip the next.
+func test_left_off_halfway_it_never_jumps() -> void:
+	if not FirstPersonArms.has():
+		return
+	for weapon: String in ["rifle", "ak", "sidearm"]:
+		for got: float in [0.12, 0.35, 0.6, 0.72]:
+			for empty: bool in [false, true]:
+				var h := _hands(weapon, empty)
+				var rest := h.gun.transform
+				h.reload_time = 2.0
+				for i in ceili(got * 120.0):
+					h.pose(1.0 / 60.0, 0.0, 0.0, i / 120.0, 0.0, 0.0, Vector2.ZERO)
+				var gun := h.gun.transform.origin
+				var hand := (h.gun.transform * h.support.transform).origin
+				var gun_by := 0.0
+				var hand_by := 0.0
+				for i in 15:
+					h.pose(1.0 / 60.0, 0.0, 0.0, -1.0, 0.0, 0.0, Vector2.ZERO)
+					var now := (h.gun.transform * h.support.transform).origin
+					gun_by = maxf(gun_by, gun.distance_to(h.gun.transform.origin))
+					hand_by = maxf(hand_by, hand.distance_to(now))
+					gun = h.gun.transform.origin
+					hand = now
+				var what := "%s, %s, left off at %.2f" % [weapon, "empty" if empty else "rounds left", got]
+				check(gun_by < 0.035, "%s: the weapon doesn't jump (%.3f m in a frame)" % [what, gun_by])
+				check(hand_by < 0.09, "%s: nor his hand (%.3f m in a frame)" % [what, hand_by])
+				check(h.gun.transform.origin.distance_to(rest.origin) < 0.02 and h.magazine.visible, "%s: and it's back as he holds it" % what)
+				h.free()
+
+
 func test_a_look_at_it_ends_at_once() -> void:
 	if not FirstPersonArms.has():
 		return

@@ -112,14 +112,33 @@ static func grenade(pr: Projectile, smoke: bool) -> void:
 		Res.mi(pr._tumbler, Res.cyl(0.011, 0.013, 0.03, 8), steel, Vector3(0, 0.071, 0), Vector3.ZERO, false)
 	else:
 		var body := Res.mat(Color(0.19, 0.22, 0.14), 0.7)
-		Res.mi(pr._tumbler, Res.sphere(0.032, 10), body, Vector3.ZERO, Vector3.ZERO, false)
-		# (the seam round its middle, where the two halves of the body meet)
-		Res.mi(pr._tumbler, Res.cyl(0.0326, 0.0326, 0.004, 12), Res.mat(Color(0.14, 0.16, 0.1), 0.7), Vector3.ZERO, Vector3.ZERO, false)
+		var rebels := pr.team == 1
+		var egg := Res.mi(pr._tumbler, Res.sphere(0.032, 10), body, Vector3.ZERO, Vector3.ZERO, false)
+		if rebels:
+			# (an F1: an egg of cast iron, its ribs standing out round it)
+			egg.scale = Vector3(0.84, 1.16, 0.84)
+			for i in 3:
+				var out := 0.0285 if i == 1 else 0.026
+				Res.mi(pr._tumbler, Res.cyl(out, out, 0.009, 8), body, Vector3(0, (i - 1) * 0.0135, 0), Vector3.ZERO, false)
+		# (an M67's seam round its middle, where the two halves of the body meet)
+		if not rebels:
+			Res.mi(pr._tumbler, Res.cyl(0.0326, 0.0326, 0.004, 12), Res.mat(Color(0.14, 0.16, 0.1), 0.7), Vector3.ZERO, Vector3.ZERO, false)
 		Res.mi(pr._tumbler, Res.cyl(0.01, 0.012, 0.026, 8), steel, Vector3(0, 0.04, 0), Vector3.ZERO, false)
 		Res.mi(pr._tumbler, Res.box(Vector3(0.012, 0.008, 0.016)), steel, Vector3(0, 0.056, 0.004), Vector3.ZERO, false)
 	var h := float(pr.eid) * 12.9898
 	pr._tumble_axis = Vector3(sin(h), sin(h * 1.7) * 0.4, cos(h)).normalized()
 	pr._tumbler.basis = Basis(pr._tumble_axis, fposmod(h, TAU)).scaled(Vector3.ONE * Projectile.GRENADE_DRAWN)
+
+
+## A grenade out of the player's own hand is the one he was holding, `like` it
+## to the last rib, and the size of life till it's well away from him.
+static func as_thrown(pr: Projectile, like: MeshInstance3D) -> void:
+	for part in pr._tumbler.get_children():
+		part.free()
+	like.transform = Transform3D.IDENTITY
+	like.visible = true
+	pr._tumbler.add_child(like)
+	pr._from_hand = 0.0
 
 
 ## The blur behind a falling shell (pointing down -Z): two crossed blades a

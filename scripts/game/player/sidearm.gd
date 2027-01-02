@@ -48,6 +48,16 @@ static func put(s: Soldier, out: bool) -> void:
 	s.mag = s.side_rounds.x
 	s.reserve = s.side_rounds.y
 	s.side_rounds = now
+	# (a host that is also someone's own game is sent nothing: what's seen of him changes here)
+	if s.model != null:
+		s.model.draw_sidearm(out)
+
+
+## (host) His pistol out of his hand, if that's where it is: he's been given his own weapon back.
+static func put_by(s: Soldier) -> void:
+	if s.side_out:
+		put(s, false)
+		s.world.push_props(s, {"side": false})
 
 
 ## What he's born with in it.

@@ -48,7 +48,11 @@ const TO_RING := [
 	[HandGrenade.PIN, Vector3(-0.27, -0.24, 0.03), Vector3(0.0, 0.2, 0.2), 0.0, EASE],
 ]
 const PULLED := 0.375  # when the pin comes away (s)
-const LEVER_LASTS := 0.4  # how long the lever is seen going
+const LEVER_LASTS := 0.3  # how long the lever is seen going: off over his head, and not down past him again (s)
+## The grenade flies on from his fingers as he sees it till the battle's own one
+## is there to take its place (`handed_over`); if none comes, this long (s).
+const ALONE := 0.3
+const GATHERS := 0.07  # it's seen to gather its speed over about this long (s): at full speed from the first it was half its size a frame on
 
 var thing: Node3D
 var body: MeshInstance3D
@@ -64,7 +68,12 @@ var _open: FirstPersonArms.Hold
 var _open_right: FirstPersonArms.Hold
 var _was := HandGrenade.Step.NONE
 var _was_t := 0.0
+var _flies: MeshInstance3D  # the grenade just out of his hand
+var _flies_from := Transform3D.IDENTITY
+var _flies_t := -1.0  # and since when (s)
+var _handed := false  # the battle's own one has it from here
 var _flown := -1.0  # how long the lever's been gone (s)
+var _flew_from := Transform3D.IDENTITY  # and where the grenade was as it went
 var _clock := 0.0
 var _sway := Vector2.ZERO
 
@@ -102,6 +111,14 @@ func _build(team: int, look: SkinnedRifleman) -> void:
 	_open_right = FirstPersonArms.hold("open")
 	for m in thing.find_children("*", "MeshInstance3D", true, false):
 		(m as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_flies = MeshInstance3D.new()
+	_flies.mesh = body.mesh
+	for i in body.get_surface_override_material_count():
+		_flies.set_surface_override_material(i, body.get_surface_override_material(i))
+	_flies.material_override = body.material_override
+	_flies.cast_shadow = body.cast_shadow
+	_flies.visible = false
+	add_child(_flies)
 	visible = false
 
 
@@ -118,6 +135,7 @@ func pose(dt: float, it: HandGrenade, step: float, stride: float, turn: Vector2)
 	visible = it.busy()
 	if not visible:
 		_was = HandGrenade.Step.NONE
+		_flies_t = -1.0
 		return
 	_clock += dt
 	_tell(it)
@@ -151,21 +169,61 @@ func pose(dt: float, it: HandGrenade, step: float, stride: float, turn: Vector2)
 	_sway = _sway.lerp(Vector2(clampf(turn.x * 0.02, -0.06, 0.06), clampf(turn.y * 0.02, -0.05, 0.05)), 1.0 - exp(-dt * 10.0))
 	at += Vector3(sin(step) * 0.009, -absf(cos(step)) * 0.011 + sin(_clock * 1.7) * 0.002, 0.0) * maxf(stride, 0.3)
 	rot += Vector3(_sway.y, _sway.x, sin(step) * 0.02 * stride)
+	if it.step == HandGrenade.Step.PIN and _was != it.step:
+		_handed = false
+		_flies_t = -1.0
+	elif it.step == HandGrenade.Step.AFTER and _was == HandGrenade.Step.ARM and not _handed:
+		_flies_t = 0.0
+		_flies_from = thing.transform * body.transform
+		_fresh = true
 	thing.transform = Transform3D(Basis.from_euler(rot), at)
 	_fingers(dt, it)
+	_fly(dt)
 	_was = it.step
 
 
 var _from: Array = [READY[0], READY[1]]
 
 
+var _fresh := false  # just let go of
+
+
+## The grenade on its way from his open hand, this frame.
+func _fly(dt: float) -> void:
+	if _flies_t >= 0.0:
+		_flies_t = _flies_t + dt if _flies_t < ALONE else -1.0
+	_flies.visible = _flies_t >= 0.0 and not _handed
+	if _flies.visible:
+		_flies.transform = Transform3D(Basis(Vector3.RIGHT, -_flies_t * 14.0) * _flies_from.basis, _flies_from.origin + _gone(_flies_t))
+		if _fresh:
+			# (it didn't come here from wherever the last one went: no smear across the picture)
+			_fresh = false
+			RenderingServer.instance_teleport(_flies.get_instance())
+
+
+## How far it's gone from his hand, `t` after it left.
+static func _gone(t: float) -> Vector3:
+	return HandGrenade.thrown(Vector3.FORWARD) * (t - GATHERS * (1.0 - exp(-t / GATHERS)))
+
+
+## The battle's own grenade is there: it's that one he sees from now on. Where
+## his own had got to (in the world), for that one to be drawn on from.
+func handed_over() -> Vector3:
+	_handed = true
+	_flies.visible = false
+	body.visible = false
+	var view := get_parent_node_3d()
+	# (drawn small and near, it looks to be as far off as it would be full size)
+	return view.global_transform * (_flies_from.origin + _gone(_flies_t) if _flies_t >= 0.0 else thing.position)
+
+
 ## Which finger does what: his right closed on it till it goes, his left at the
 ## ring, the pin on that finger as it's drawn, the lever on its way.
 func _fingers(dt: float, it: HandGrenade) -> void:
 	var gone := it.step == HandGrenade.Step.AFTER
-	body.visible = not gone
+	body.visible = not gone and not _handed
 	right.transform = _grip.at
-	var opening := smoothstep(0.86, 1.0, it.t / HandGrenade.ARM) * 0.5 if it.step == HandGrenade.Step.ARM else (1.0 if gone else 0.0)
+	var opening := smoothstep(0.7, 1.0, it.t / HandGrenade.ARM) * 0.7 if it.step == HandGrenade.Step.ARM else (lerpf(0.7, 1.0, smoothstep(0.0, 0.3, it.t / HandGrenade.AFTER)) if gone else 0.0)
 	right.bend(_grip.toward(_open_right, opening))
 	# (his left has the ring on its finger as it goes, and isn't seen again)
 	left.visible = it.step == HandGrenade.Step.PIN
@@ -187,8 +245,14 @@ func _fingers(dt: float, it: HandGrenade) -> void:
 		lever.transform = Transform3D.IDENTITY
 	else:
 		var spin := Basis(Vector3(0.9, 0.2, 0.35).normalized(), _flown * 19.0)
-		var way := Vector3(-0.55, 1.5, 0.35) * _flown + Vector3.DOWN * 4.9 * _flown * _flown
-		lever.transform = Transform3D(Basis.IDENTITY, way) * _about(Vector3(0.0, 0.03, 0.025), spin)
+		var way := Vector3(-0.7, 2.7, 0.35) * _flown + Vector3.DOWN * 4.9 * _flown * _flown
+		# (it's on its own from there, whatever his arm does next)
+		lever.transform = thing.transform.affine_inverse() * _flew_from * Transform3D(Basis.IDENTITY, way) * _about(Vector3(0.0, 0.03, 0.025), spin)
+
+
+## The grenade itself, for the battle's own one to look the same as it leaves him.
+func likeness() -> MeshInstance3D:
+	return _flies.duplicate() as MeshInstance3D
 
 
 ## Where the ring hangs on it.
@@ -208,6 +272,7 @@ func _tell(it: HandGrenade) -> void:
 		_was_t = it.t
 	elif it.live() and _flown < 0.0:
 		_flown = 0.0
+		_flew_from = thing.transform
 		sounded.emit("own_spoon")
 	if it.step == HandGrenade.Step.ARM and it.t >= HandGrenade.ARM * 0.45 and _was_t >= 0.0:
 		_was_t = -1.0
