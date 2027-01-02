@@ -1794,7 +1794,9 @@ func apply_grade(look_i: int, contrast_mul: float, saturation_mul := 1.0) -> voi
 	env.adjustment_contrast = float(lk[1]) * contrast_mul
 	var sat := float(lk[2])
 	if li == 0:
-		sat = by_mood(SATURATION, 1.1)
+		# (a look the player has picked is left as he picked it)
+		sat = by_mood(SATURATION, 1.1) * PersonGrade.saturation(by_mood, _person)
+		env.adjustment_contrast *= PersonGrade.contrast(by_mood, _person)
 	env.adjustment_saturation = sat * saturation_mul
 	if post_rect and post_rect.material:
 		var pm := post_rect.material as ShaderMaterial
@@ -2276,6 +2278,7 @@ func _view_process(_dt: float) -> void:
 		_snowfall.follow(world.cam.cam)
 	if _sand:
 		_sand.follow(world.cam.cam, world.cam.focus_pos)
+	_ease_person(_dt)
 	_apply_haze(world.cam.dist)
 	if _fresh_air > 0:
 		_fresh_air -= 1
@@ -2608,6 +2611,22 @@ const FOG_SCATTER := {"rain_night": 0.0, "rain_dusk": 0.04, "sandstorm": 0.05, "
 const FOG_SCATTER_K := 0.12
 
 
+## How far the view is someone's own eyes (PersonGrade): 0 on the map, 1 in
+## person, eased as the fog of war's shade is (FogView.person_after).
+var _person := 0.0
+
+
+## The grade follows the camera down to a man's eyes and back. (Photo mode
+## has a grade of its own, and a nuclear pall's colour is drained afresh.)
+func _ease_person(dt: float) -> void:
+	var to := FogView.person_after(_person, FogView.in_person(world), dt)
+	if to == _person or (world.photo != null and world.photo.active):
+		return
+	_person = to
+	_apply_look()
+	_pall_on = false
+
+
 func _apply_haze(distance: float) -> void:
 	var volume_k := haze_distance_factor(distance)
 	var fog := _fog_plan
@@ -2680,6 +2699,7 @@ func _set_depth_fog(fog: FogPlan, distance: float, k: float, volume_k: float) ->
 	fog.fog_sun_scatter = by_mood(FOG_SCATTER, FOG_SCATTER_K)
 	fog.volumetric_fog_sky_affect = by_mood(FOG_SKY, 0.15)
 	fog.volumetric_fog_density = by_mood(VOLUME_FOG, 0.0011) * VOLUME_STRENGTH * volume_k
+	PersonGrade.thicken(fog, by_mood, _person)
 	if air:
 		air.apply_env(fog)
 

@@ -320,7 +320,7 @@ func _cine_tick(dt: float) -> void:
 	p[14] = 1.2
 	p[15] = 2.2
 	# local exposure and eye adaptation strengths; the scene's exposure; the frame time
-	p[16] = 1.0
+	p[16] = PersonGrade.shade_lift(atmo.by_mood, atmo._person)
 	p[17] = 1.0
 	p[18] = atmo.env.tonemap_exposure
 	p[19] = dt
