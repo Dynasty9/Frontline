@@ -69,6 +69,8 @@ Options (before `--`):
     --no-queue          don't wait for a turn in the machine-wide queue, nor cap the run
     --window W          how a rendered profile hides its window: hidden (default) or
                         minimized (the fallback above, on any system)
+    --keep              keep this run's raw film and stills: otherwise tools/takes.py clears films
+                        a day after they were made and stills after three, sooner if the disk is short
     --dry-run           print the command and exit
 
 Examples:
@@ -100,6 +102,7 @@ REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import machine_queue  # noqa: E402
 import mac_hidden  # noqa: E402
+import takes  # noqa: E402
 
 # the fallback hidden window: start minimized and unfocusable (main.gd's --offscreen moves it away)
 MINIMIZED_OVERRIDE = """[display]
@@ -477,6 +480,7 @@ def main() -> int:
 	label = f"launch.py {a.profile} " + " ".join(game)[:120]
 	turn = machine_queue.slot(kind, label.strip(), low) if kind else contextlib.nullcontext()
 	with turn as s:
+		began = time.time()
 		proc = _start(cmd, project, hidden and os.name == "nt" and not offscreen_flag, low, s)
 		try:
 			return proc.wait(timeout=a.timeout)
@@ -487,6 +491,9 @@ def main() -> int:
 		except KeyboardInterrupt:
 			_kill_tree(proc, s)
 			return 130
+		finally:
+			if hidden and not a.keep:
+				takes.after_run(cmd, began)
 
 
 def _make_output_folders(cmd: list[str]) -> None:
@@ -533,6 +540,7 @@ def _parse_args() -> tuple[argparse.Namespace, list[str]]:
 	ap.add_argument("--setting", action="append", default=[])
 	ap.add_argument("--timeout", type=float)
 	ap.add_argument("--window", choices=["hidden", "minimized"], default="hidden")
+	ap.add_argument("--keep", action="store_true")
 	ap.add_argument("--dry-run", action="store_true")
 	ap.add_argument("--no-queue", action="store_true")
 	a = ap.parse_args(argv)

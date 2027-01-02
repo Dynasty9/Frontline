@@ -327,7 +327,9 @@ func test_a_man_down_isnt_written_over_the_sight() -> void:
 ## and the first of each is the rifle as issued.
 func test_a_kit_is_what_the_lists_have() -> void:
 	eq(Loadout.clean("rifle", null), Loadout.issued(), "no word: as issued")
-	eq(Loadout.clean("rifle", [2, 99, -1, 1.0, "x"]), PackedInt32Array([2, 0, 0, 1, 0, 0, 0]), "nonsense: as issued, slot by slot")
+	eq(Loadout.clean("rifle", [7, 2, 99, -1, 1.0, "x"]), PackedInt32Array([0, 2, 0, 0, 1, 0, 0, 0]), "nonsense: as issued, slot by slot")
+	eq(Loadout.clean("rifle", [2, 1, 0, 0, 0, 1, 1]), PackedInt32Array([0, 2, 1, 0, 0, 0, 1, 1]), "a kit kept from before there was a weapon to choose")
+	eq(Loadout.clean("rifle", [1, 2, 1, 2, 1, 1, 1, 0]), PackedInt32Array([1, 0, 1, 0, 1, 0, 1, 0]), "what doesn't go on a shotgun isn't hung on it")
 	for rifle: String in ["rifle", "ak"]:
 		var w: Dictionary = Defs.WEAPONS[rifle]
 		var plain := Loadout.weapon(rifle, w, Loadout.issued())
@@ -361,7 +363,7 @@ func test_what_hangs_on_the_rifle_changes_it() -> void:
 ## His kit goes to every player's computer with him, and comes back the same.
 func test_his_kit_crosses_the_wire() -> void:
 	var o := _man(Vector3.ZERO)
-	var kit := PackedInt32Array([1, 1, 0, 2, 1, 2, 1])
+	var kit := PackedInt32Array([0, 1, 1, 0, 2, 1, 2, 1])
 	o.apply_props({"kit": kit})
 	eq(o.loadout, kit, "taken")
 	eq(o.get_props().get("kit"), kit, "and told on")
@@ -369,3 +371,122 @@ func test_his_kit_crosses_the_wire() -> void:
 	check(not other.get_props().has("kit"), "nothing told of a man with none")
 	o.free()
 	other.free()
+
+
+func _shotgun(slot := "", n := 0) -> PackedInt32Array:
+	var kit := Loadout.issued()
+	kit[0] = 1
+	if slot != "":
+		kit[Loadout.SLOTS.find(slot)] = n
+	return kit
+
+
+## A shotgun in his hands instead of his side's rifle: its own rounds, its own
+## fittings, and the same whichever side he's on.
+func test_a_shotgun_is_a_shotgun() -> void:
+	for rifle: String in ["rifle", "ak"]:
+		var own: Dictionary = Defs.WEAPONS[rifle]
+		var w := Loadout.weapon(rifle, own, _shotgun())
+		eq([w.mag, w.pellets, w.snd, w.shells], [8, 9, "shotgun", true], rifle + ": eight shells of nine pellets")
+		var slug := Loadout.weapon(rifle, own, _shotgun("magazine", 1))
+		eq([slug.pellets, slug.cart], [1, "12 gauge slug"], "or one slug")
+		check(float(slug.spread) < float(w.spread) * 0.2 and float(slug.range) > float(w.range), "that flies truer and further")
+		for slot in Loadout.SLOTS.slice(1, Loadout.RIFLE_SLOTS):
+			for n in range(1, Loadout.choices(rifle, slot, _shotgun()).size()):
+				check(not Loadout.changes(rifle, _shotgun(), slot, n).is_empty(), "%s %d: does something" % [slot, n])
+	check(Loadout.weapon("rifle", Defs.WEAPONS.rifle, _shotgun("pouches", 1)).ammo < 60, "his pouches hold shells, not a rifleman's rounds")
+	var shell := ViewmodelCarbine.case(ViewmodelCarbine.BUCK_12).get_aabb().size
+	near(shell.y, 0.0692, 0.0003, "a fired 12 gauge shell's length")
+	near(shell.x, 0.0222, 0.0003, "and its rim")
+
+
+## Shell by shell: empty, the first goes in at the port; then up the tube till
+## it's full, he's out of them, or he'd rather shoot.
+func test_it_is_loaded_a_shell_at_a_time() -> void:
+	const S := ShellLoad.Step
+	eq(ShellLoad.first(0), S.PORT, "empty: in at the port")
+	eq(ShellLoad.first(3), S.RAISE, "not empty: rolled over")
+	eq(ShellLoad.next(S.PORT, 1, 8, 20, false), S.RAISE, "then the tube")
+	eq(ShellLoad.next(S.PORT, 1, 8, 20, true), S.NONE, "or he shoots it")
+	eq(ShellLoad.next(S.SHELL, 7, 8, 20, false), S.SHELL, "one more")
+	eq(ShellLoad.next(S.SHELL, 8, 8, 20, false), S.LOWER, "full")
+	eq(ShellLoad.next(S.SHELL, 4, 8, 0, false), S.LOWER, "no more in his pouches")
+	eq(ShellLoad.next(S.SHELL, 4, 8, 9, true), S.LOWER, "stopped to shoot")
+	eq(ShellLoad.next(S.LOWER, 4, 8, 9, false), S.NONE, "and back at his shoulder")
+
+
+## The player's own hands keep step with the host's word of it, a tenth of a
+## second old and told ten times a second, and never go back.
+func test_his_hands_keep_step_with_the_host() -> void:
+	const DT := 1.0 / 60.0
+	var host := [ShellLoad.first(0), 0.0, 0, 12]  # what he's at, how far through (s), in the gun, in his pouches
+	var said := [[ShellLoad.Step.NONE, 0.0, 0, 12]]
+	var hands := ShellLoad.new()
+	var went: Array[ShellLoad.Step] = []
+	var backward := 0
+	for frame in 60 * 9:
+		if host[0] != ShellLoad.Step.NONE:
+			host[1] += DT
+			if host[1] >= float(ShellLoad.TIME[host[0]]):
+				if ShellLoad.adds(host[0]):
+					host[2] += 1
+					host[3] -= 1
+				host[0] = ShellLoad.next(host[0], host[2], 8, host[3], false)
+				host[1] = 0.0
+		if frame % 6 == 0:
+			var part: float = host[1] / float(ShellLoad.TIME[host[0]]) if host[0] != ShellLoad.Step.NONE else 0.0
+			said.append([host[0], part, host[2], host[3]])
+		var told: Array = said[maxi(said.size() - 2, 0)]
+		var was := hands.u
+		var at := hands.step
+		hands.follow(DT, told[0], told[1], told[2], 8, told[3], false)
+		if hands.step != at:
+			went.append(hands.step)
+		elif hands.u < was - 0.02 and not (hands.u < 0.1 and was > 0.9):
+			backward += 1
+	eq(host[2], 8, "full")
+	eq(hands.step, ShellLoad.Step.NONE, "both done")
+	eq(backward, 0, "his hands never jumped back")
+	eq(went.slice(0, 3), [ShellLoad.Step.PORT, ShellLoad.Step.RAISE, ShellLoad.Step.SHELL], "in order")
+
+
+## After each shot he hauls the pump back, the empty flies, and it's slammed
+## home before the next; after the last it stays open for a shell dropped in.
+func test_he_works_the_pump_after_every_shot() -> void:
+	var h := CommanderHands.make(0, "rifle", null, _shotgun())
+	if h.pump == null:
+		h.free()
+		return  # (no infantry pack in this build)
+	add_child(h)
+	var heard: Array[String] = []
+	h.pump.sounded.connect(func(what: String) -> void: heard.append(what))
+	var go := func(seconds: float) -> void:
+		for i in ceili(seconds * 60.0):
+			h.pose(1.0 / 60.0, 0.0, 0.0, -1.0, 0.0, 0.0, Vector2.ZERO)
+	go.call(0.5)
+	var rest := h.support.position.z
+	h.fired(3.0, 0.0)
+	go.call(0.1)
+	check(h.pump.back == 0.0 and not h.flash.cases[1].visible, "the shot first")
+	go.call(0.26)
+	check(h.pump.back > 0.95 and h.flash.cases[1].visible, "hauled back, the empty out")
+	near(h.support.position.z - rest, ViewmodelRifle.PUMP_BACK, 0.006, "his hand with it")
+	go.call(0.3)
+	near(h.pump.back, 0.0, 0.001, "and home")
+	check(ViewmodelRifle.PUMP_HOME < float(Defs.WEAPONS.shotgun.interval), "before he can fire again")
+	eq(heard, ["pump_back", "pump_home"] as Array[String], "both heard, once")
+	h.fired(3.0, 0.0)
+	h.empty = true
+	go.call(1.5)
+	check(h.pump.back == 1.0, "the last: it stays open")
+	heard.clear()
+	for i in 90:
+		var now := h.pump.load_now
+		now.step = ShellLoad.Step.PORT if i < 78 else ShellLoad.Step.NONE
+		now.u = i / 78.0 if i < 78 else 0.0
+		h.empty = i < 78
+		go.call(0.01)
+	eq(heard, ["shell_drop", "pump_home"] as Array[String], "one dropped in and the pump slammed on it")
+	near(h.pump.back, 0.0, 0.001, "shut")
+	near(h.support.position.z, rest, 0.004, "his hand back where it was")
+	h.free()

@@ -530,6 +530,8 @@ var fire_t: float:
 	set(v):
 		body.fire_now = v
 var burst_left := 0
+var load_step := ShellLoad.Step.NONE  # (a gun loaded a shell at a time) which part of it he's at
+var load_stop := false  # and he's to leave it at that: his player wants to shoot
 var reload_t: float:
 	get:
 		return body.get_reload_now()
@@ -3458,15 +3460,31 @@ func _shoot(aim_pt: Vector3, aim_ent: Entity, moving: bool, cover_fire: bool, st
 func _start_reload() -> void:
 	if reserve <= 0 or reload_t > 0.0:
 		return
-	reload_t = float(cur_weapon().get("reload", 2.0))
+	var w := cur_weapon()
+	reload_t = float(w.get("reload", 2.0))
+	if w.has("shells"):
+		# (a shell at a time: ShellLoad)
+		load_step = ShellLoad.first(mag)
+		load_stop = false
+		reload_t = float(ShellLoad.TIME[load_step]) + (ShellLoad.AFTER_SHOT if mag <= 0 and world.time - last_shot_t < ShellLoad.AFTER_SHOT else 0.0)
 	burst_left = 0
 	if world.rng.randf() < 0.3:
 		say(line(Personality.RELOAD, Barks.RELOAD))
 
 
 func _finish_reload() -> void:
+	var full := int(cur_weapon().get("mag", 30))
+	if load_step != ShellLoad.Step.NONE:
+		# (one shell in, or his gun rolled over or back: and on to the next step of it)
+		if ShellLoad.adds(load_step) and mag < full and reserve > 0:
+			mag += 1
+			reserve -= 1
+		load_step = ShellLoad.next(load_step, mag, full, reserve, load_stop)
+		reload_t = maxf(reload_t, -World.SIMULATION_STEP) + float(ShellLoad.TIME[load_step]) if load_step != ShellLoad.Step.NONE else 0.0
+		ctl_news = true
+		return
 	# (the rounds left in the old magazine stay his: only what's missing is taken)
-	var take := mini(maxi(int(cur_weapon().get("mag", 30)) - mag, 0), reserve)
+	var take := mini(maxi(full - mag, 0), reserve)
 	mag += take
 	reserve -= take
 
@@ -4350,6 +4368,7 @@ func _begin_model() -> void:
 	_making = SoldierModel.new()
 	if not loadout.is_empty():
 		_making.armour = Loadout.pick_id(udef.weapon, loadout, "armour")
+		_making.carries = Loadout.carried(udef.weapon, loadout)
 	_making.visible = false
 	add_child(_making)
 	_making.begin(utype, team, eid * 31 + 7)

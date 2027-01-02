@@ -303,7 +303,7 @@ const MOUNT_KICK := {"mg": 0.012, "minigun": 0.004, "hmg": 0.026, "gmg": 0.032, 
 
 
 ## How heavy a round each gun fires, for what it does where it lands.
-const CAL := {"pistol": 0.6, "quiet": 1.0, "smg": 0.75, "rifle": 1.0, "minigun": 0.9, "mg": 1.1, "sniper": 1.4, "hmg": 1.8, "gmg": 1.3, "ac": 2.4}
+const CAL := {"pistol": 0.6, "quiet": 1.0, "smg": 0.75, "shotgun": 0.7, "pellet": 0.7, "rifle": 1.0, "minigun": 0.9, "mg": 1.1, "sniper": 1.4, "hmg": 1.8, "gmg": 1.3, "ac": 2.4}
 
 
 ## What a round that stopped in `st` at hp looks like going in.
@@ -341,15 +341,18 @@ func _shot(from: Vector3, to: Vector3, impact: int, sound: String, src: Variant)
 		snd = String(Defs.WEAPONS.get(String(v.vdef.mg), {}).get("look", sound))
 		breech = v.breech_world()
 		brass = String(v.vdef.mg) != "coax"  # (a coax spits its cases inside the turret)
-	_kick(src, snd)
+	# (the rest of a charge of shot goes with its first pellet: one report, one flash, nine strikes)
+	var pellet := snd == "pellet"
+	if not pellet:
+		_kick(src, snd)
 	var cd_from := _cam_d(from)
 	var cd_to := _cam_d(to)
 	if cd_from > 230.0 and cd_to > 230.0:
 		return
 	# (the player's own rifle is heard as he pulls the trigger, not when the
 	# host's word of the round gets back: CommanderView._fired)
-	if world.pilot == null or world.pilot.cview == null or world.pilot.cview.s == null or world.pilot.cview.s != src:
-		Sfx.play(snd, from, {"mg": -2.0, "sniper": 1.0, "quiet": -14.0}.get(snd, -4.0))
+	if not pellet and (world.pilot == null or world.pilot.cview == null or world.pilot.cview.s == null or world.pilot.cview.s != src):
+		Sfx.play(snd, from, {"mg": -2.0, "sniper": 1.0, "shotgun": 0.0, "quiet": -14.0}.get(snd, -4.0))
 	var span := to - from
 	if span.length() < 0.05:
 		return
@@ -357,7 +360,7 @@ func _shot(from: Vector3, to: Vector3, impact: int, sound: String, src: Variant)
 	if SNAPS.has(snd):
 		_near_miss(from, span)
 	var own := src is Soldier and (src as Soldier).hide_model
-	if cd_from <= 230.0 and not own:
+	if cd_from <= 230.0 and not own and not pellet:
 		gunfx.muzzle(from, dir, snd, cd_from, breech, brass)
 		if (snd == "hmg" or snd == "ac") and world.cam and Settings.get_v("shake"):
 			# a heavy gun hammering away right by the camera: you feel it
